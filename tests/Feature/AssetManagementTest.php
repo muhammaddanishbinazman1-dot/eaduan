@@ -2927,7 +2927,7 @@ class AssetManagementTest extends TestCase
         $this->assertDatabaseHas('maintenance', ['m_ID' => $maintenanceId, 'm_status' => 'Selesai']);
     }
 
-    public function test_open_complaint_uses_current_asset_cost_and_completion_freezes_its_previous_cost(): void
+    public function test_open_complaint_excludes_its_own_costs_and_completion_freezes_its_previous_cost(): void
     {
         $this->createAssetTables();
         $this->createManager();
@@ -2949,15 +2949,33 @@ class AssetManagementTest extends TestCase
         $this->withSession($this->managerSession());
         $page = $this->get(route('asset.index'))->assertOk();
 
-        $this->put(route('asset.update', ['assetId' => 'ICT-1001']), [
+        $updateUrl = route('asset.update', ['assetId' => 'ICT-1001']);
+        $input = [
             ...$this->assetOwnerInput(),
-            'asset_version' => $page->viewData('assets')->first()->edit_version,
             'complaint_filter' => (string) $firstComplaint,
             'asset_name' => 'Komputer pejabat', 'asset_type' => 'Desktop',
-            'brand' => 'Acer', 'asset_cost' => 3000, 'asset_status' => 'Selesai',
+            'brand' => 'Acer', 'asset_cost' => 3000,
             'date_received' => '2025-01-20', 'maintenance_record_id' => $firstMaintenance,
-            'maintenance_status' => 'Selesai', 'm_date' => '2026-10-10',
-            'm_cost' => 400, 'estimated_m_cost' => 450, 'staff_review' => 'Pembaikan selesai',
+            'm_date' => '2026-10-10', 'estimated_m_cost' => 450, 'staff_review' => 'Pemeriksaan aset',
+        ];
+        $this->put($updateUrl, [
+            ...$input,
+            'asset_version' => $page->viewData('assets')->first()->edit_version,
+            'asset_status' => 'Dalam Penyelenggaraan', 'maintenance_status' => 'Dalam Proses Penyelenggaraan',
+            'm_cost' => 150,
+        ])->assertSessionHasNoErrors();
+        $inProgress = $this->get(route('asset.index', [
+            'open_asset' => 'ICT-1001',
+            'complaint_id' => ['ICT-1001' => (string) $firstComplaint],
+            'detail_complaint_id' => ['ICT-1001' => (string) $openComplaint],
+        ]))->assertOk()->viewData('assets')->first();
+        $this->assertSame(500.0, (float) $inProgress->selected_previous_m_total);
+        $this->assertSame(650.0, (float) $inProgress->detail_selected_previous_m_total);
+        $this->assertDatabaseHas('asset', ['asset_ID' => 'ICT-1001', 'asset_m_grandtotal' => 650]);
+
+        $this->put($updateUrl, [
+            ...$input, 'asset_version' => $inProgress->edit_version,
+            'asset_status' => 'Selesai', 'maintenance_status' => 'Selesai', 'm_cost' => 400,
         ])->assertSessionHasNoErrors();
 
         $page = $this->get(route('asset.index', [
@@ -2971,12 +2989,14 @@ class AssetManagementTest extends TestCase
         $this->assertSame(500.0, (float) $asset->detail_selected_previous_m_total);
         $this->assertDatabaseHas('maintenance', ['m_ID' => $openMaintenance, 'previous_m_total' => 500]);
 
+        DB::table('maintenance')->where('m_ID', $olderOpenMaintenance)->update(['m_cost' => 25]);
         DB::table('maintenance')->where('m_ID', $openMaintenance)->update([
-            'm_cost' => 150, 'estimated_m_cost' => 200, 'staff_review' => 'Pembaikan siap',
+            'm_cost' => 125, 'estimated_m_cost' => 200, 'staff_review' => 'Pembaikan siap',
         ]);
         DB::table('asset')->where('asset_ID', 'ICT-1001')->update(['asset_m_grandtotal' => 1050]);
         $this->get(route('asset.index', ['category' => 'maintenance']))
-            ->assertSee('<dt>Kos terdahulu</dt><dd>RM 1,050.00</dd>', false)
+            ->assertSee('<dt>Kos terdahulu</dt><dd>RM 900.00</dd>', false)
+            ->assertDontSee('<dt>Kos terdahulu</dt><dd>RM 1,050.00</dd>', false)
             ->assertSee('<dt>Kos terdahulu</dt><dd>RM 500.00</dd>', false);
 
         $this->post(route('asset.complaint.status.update', [
@@ -2990,6 +3010,107 @@ class AssetManagementTest extends TestCase
         $this->assertDatabaseHas('maintenance', ['m_ID' => $olderMaintenance, 'previous_m_total' => 0, 'm_status' => 'Selesai']);
         $this->assertDatabaseHas('maintenance', ['m_ID' => $olderOpenMaintenance, 'previous_m_total' => null, 'm_status' => 'Baru']);
         $this->assertDatabaseHas('asset', ['asset_ID' => 'ICT-1001', 'asset_m_grandtotal' => 1050]);
+    }
+
+    public function test_entering_actual_cost_on_one_open_complaint_does_not_change_its_own_previous_cost(): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+        $this->createAsset();
+        $complaintA = $this->createComplaint('ICT-1001', 'Aduan A');
+        $complaintB = $this->createComplaint('ICT-1001', 'Aduan B');
+        $maintenanceA = $this->createMaintenance($complaintA, 'ICT-1001', 'Dalam Proses Penyelenggaraan');
+        $maintenanceB = $this->createMaintenance($complaintB, 'ICT-1001', 'Dalam Proses Penyelenggaraan');
+        DB::table('asset')->where('asset_ID', 'ICT-1001')->update(['asset_status' => 'Dalam Penyelenggaraan']);
+        $this->withSession($this->managerSession());
+
+        $displayedPreviousCosts = function () use ($complaintA, $complaintB) {
+            $asset = $this->get(route('asset.index', [
+                'open_asset' => 'ICT-1001',
+                'complaint_id' => ['ICT-1001' => (string) $complaintA],
+                'detail_complaint_id' => ['ICT-1001' => (string) $complaintB],
+            ]))->assertOk()->viewData('assets')->first();
+
+            return [
+                'a' => (float) $asset->selected_previous_m_total,
+                'b' => (float) $asset->detail_selected_previous_m_total,
+                'version' => $asset->edit_version,
+            ];
+        };
+        $saveCostOnA = function (int|float $cost, string $version) use ($complaintA, $maintenanceA): void {
+            $this->put(route('asset.update', ['assetId' => 'ICT-1001']), [
+                ...$this->assetOwnerInput(),
+                'asset_version' => $version,
+                'complaint_filter' => (string) $complaintA,
+                'asset_name' => 'Komputer pejabat', 'asset_type' => 'Desktop',
+                'brand' => 'Acer', 'asset_cost' => 3000, 'asset_status' => 'Dalam Penyelenggaraan',
+                'date_received' => '2025-01-20', 'maintenance_record_id' => $maintenanceA,
+                'maintenance_status' => 'Dalam Proses Penyelenggaraan', 'm_date' => '2026-10-10',
+                'm_cost' => $cost, 'estimated_m_cost' => 450, 'staff_review' => 'Pemeriksaan aset',
+            ])->assertSessionHasNoErrors();
+        };
+
+        $before = $displayedPreviousCosts();
+        $this->assertSame(0.0, $before['a']);
+        $this->assertSame(0.0, $before['b']);
+
+        $saveCostOnA(150, $before['version']);
+        $afterFirstSave = $displayedPreviousCosts();
+        $this->assertSame(0.0, $afterFirstSave['a'], 'Kos terdahulu aduan A berubah selepas kos A sendiri direkod.');
+        $this->assertSame(150.0, $afterFirstSave['b']);
+        $this->assertDatabaseHas('asset', ['asset_ID' => 'ICT-1001', 'asset_m_grandtotal' => 150]);
+
+        $saveCostOnA(400, $afterFirstSave['version']);
+        $afterSecondSave = $displayedPreviousCosts();
+        $this->assertSame(0.0, $afterSecondSave['a'], 'Kos terdahulu aduan A berubah selepas kos A dikemas kini.');
+        $this->assertSame(400.0, $afterSecondSave['b']);
+        $this->assertDatabaseHas('asset', ['asset_ID' => 'ICT-1001', 'asset_m_grandtotal' => 400]);
+
+        $this->get(route('asset.index', ['category' => 'maintenance']))
+            ->assertOk()
+            ->assertSee('<dt>Kos terdahulu</dt><dd>RM 0.00</dd>', false)
+            ->assertDontSee('<dt>Kos terdahulu</dt><dd>RM 400.00</dd>', false);
+        $this->assertDatabaseHas('maintenance', ['m_ID' => $maintenanceA, 'm_cost' => 400]);
+        $this->assertDatabaseHas('maintenance', ['m_ID' => $maintenanceB, 'm_cost' => null]);
+    }
+
+    public function test_completed_complaint_previous_cost_stays_frozen_when_other_complaint_cost_changes(): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+        $this->createAsset();
+        $complaintA = $this->createComplaint('ICT-1001', 'Aduan A');
+        $complaintB = $this->createComplaint('ICT-1001', 'Aduan B');
+        $maintenanceA = $this->createMaintenance($complaintA, 'ICT-1001', 'Dalam Proses Penyelenggaraan');
+        $maintenanceB = $this->createMaintenance($complaintB, 'ICT-1001', 'Dalam Proses Penyelenggaraan');
+        DB::table('maintenance')->where('m_ID', $maintenanceA)->update([
+            'm_cost' => 300, 'estimated_m_cost' => 300, 'staff_review' => 'Siap',
+        ]);
+        DB::table('maintenance')->where('m_ID', $maintenanceB)->update([
+            'm_cost' => 80, 'estimated_m_cost' => 80, 'staff_review' => 'Siap',
+        ]);
+        DB::table('asset')->where('asset_ID', 'ICT-1001')->update([
+            'asset_status' => 'Dalam Penyelenggaraan', 'asset_m_grandtotal' => 380,
+        ]);
+        $this->withSession($this->managerSession());
+
+        $this->post(route('asset.complaint.status.update', [
+            'assetId' => 'ICT-1001', 'complaintId' => $complaintA,
+        ]), ['m_status' => 'Selesai', 'm_date' => '2026-10-11'])->assertSessionHas('status_updated');
+
+        $this->assertDatabaseHas('maintenance', ['m_ID' => $maintenanceA, 'm_status' => 'Selesai', 'previous_m_total' => 80]);
+
+        DB::table('maintenance')->where('m_ID', $maintenanceB)->update(['m_cost' => 999]);
+
+        $asset = $this->get(route('asset.index', [
+            'open_asset' => 'ICT-1001',
+            'complaint_id' => ['ICT-1001' => (string) $complaintA],
+            'detail_complaint_id' => ['ICT-1001' => (string) $complaintB],
+        ]))->assertOk()->viewData('assets')->first();
+
+        $this->assertSame(80.0, (float) $asset->selected_previous_m_total, 'Kos terdahulu aduan selesai tidak boleh berubah.');
+        $this->assertSame(300.0, (float) $asset->detail_selected_previous_m_total);
+        $this->assertDatabaseHas('maintenance', ['m_ID' => $maintenanceA, 'previous_m_total' => 80]);
     }
 
     public function test_stale_license_edit_does_not_overwrite_a_renewal(): void
