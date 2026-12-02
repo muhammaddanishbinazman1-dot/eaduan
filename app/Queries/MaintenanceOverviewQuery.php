@@ -60,8 +60,7 @@ class MaintenanceOverviewQuery
                     'c.c_description', 'c.nama', 'c.department', 'c.c_reporter_position',
                     'c.c_damage_date', 'c.c_date',
                 ])
-                // Samakan kos yang dipaparkan dengan butiran aduan pada aset.
-                ->selectRaw("CASE WHEN m.m_status = 'Selesai' THEN m.previous_m_total ELSE a.asset_m_grandtotal END AS previous_m_total")
+                ->selectRaw(AssetDetailsQuery::PREVIOUS_MAINTENANCE_COST_SQL.' AS previous_m_total')
                 ->get();
 
             $history = DB::table('maintenance_status_history as h')

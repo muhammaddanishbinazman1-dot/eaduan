@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Queries\AssetDetailsQuery;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -201,8 +202,7 @@ class GeneratedReportController extends Controller
                 'reviewer.Staff_Name as reviewer_name',
                 'reviewer.Staff_Position as reviewer_position',
             ])
-            // Ambil nilai semasa untuk laporan baharu bagi aduan yang masih terbuka.
-            ->selectRaw("CASE WHEN m.m_status = 'Selesai' THEN m.previous_m_total ELSE a.asset_m_grandtotal END AS previous_m_total")
+            ->selectRaw(AssetDetailsQuery::PREVIOUS_MAINTENANCE_COST_SQL.' AS previous_m_total')
             ->first();
     }
 

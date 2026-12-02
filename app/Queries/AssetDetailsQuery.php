@@ -2,12 +2,25 @@
 
 namespace App\Queries;
 
+use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class AssetDetailsQuery
 {
+    /**
+     * Bagi aduan terbuka (c), jumlahkan kos sebenar kod aduan lain pada aset yang sama.
+     * Rekod penyelenggaraan (m) yang selesai menggunakan nilai tersimpan ketika ditutup.
+     */
+    public const PREVIOUS_MAINTENANCE_COST_SQL = <<<'SQL'
+        CASE WHEN m.m_status = 'Selesai' THEN m.previous_m_total
+             ELSE (SELECT COALESCE(SUM(other_m.m_cost), 0)
+                   FROM maintenance AS other_m
+                   WHERE other_m.asset_ID = c.asset_ID AND other_m.c_ID <> c.c_ID)
+        END
+        SQL;
+
     public function licenseRenewalHistory(LengthAwarePaginator $assets): Collection
     {
         // Ambil sejarah pembaharuan lesen untuk aset pada halaman ini.
@@ -28,7 +41,7 @@ class AssetDetailsQuery
             ->keyBy('asset_ID');
     }
 
-    public function maintenanceRecords(LengthAwarePaginator $assets): Collection
+    public function maintenanceRecords(LengthAwarePaginator $assets, bool $includePreviousCost): Collection
     {
         $maintenanceRecordsByAsset = collect();
 
@@ -63,6 +76,8 @@ class AssetDetailsQuery
                     'c.c_date as complaint_date',
                     'review_staff.Staff_Name as staff_review_author'
                 )
+                ->when($includePreviousCost, fn (Builder $query) => $query
+                    ->selectRaw(self::PREVIOUS_MAINTENANCE_COST_SQL.' AS displayed_previous_m_total'))
                 ->orderByDesc('m.m_ID')
                 ->get()
                 ->groupBy('asset_ID');

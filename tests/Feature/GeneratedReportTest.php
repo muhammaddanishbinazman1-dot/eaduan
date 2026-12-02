@@ -118,6 +118,15 @@ class GeneratedReportTest extends TestCase
     {
         $this->createTables();
         $this->seedData();
+        DB::table('asset')->insert(['asset_ID' => 'PC2', 'asset_name' => 'Komputer lain']);
+        DB::table('complaint')->insert([
+            ['c_ID' => 2, 'asset_ID' => 'PC1', 'c_title' => 'Aduan lain', 'c_description' => 'Kos berasingan', 'nama' => 'Pengadu'],
+            ['c_ID' => 3, 'asset_ID' => 'PC2', 'c_title' => 'Aset lain', 'c_description' => 'Kos aset lain', 'nama' => 'Pengadu'],
+        ]);
+        DB::table('maintenance')->insert([
+            ['c_ID' => 2, 'asset_ID' => 'PC1', 'm_cost' => 872, 'm_status' => 'Dalam Proses Penyelenggaraan'],
+            ['c_ID' => 3, 'asset_ID' => 'PC2', 'm_cost' => 75, 'm_status' => 'Dalam Proses Penyelenggaraan'],
+        ]);
         DB::table('asset')->where('asset_ID', 'PC1')->update(['asset_m_grandtotal' => 900]);
         DB::table('maintenance')->where('m_ID', 2)->update([
             'm_status' => 'Dalam Proses Penyelenggaraan', 'previous_m_total' => 500,
@@ -126,13 +135,16 @@ class GeneratedReportTest extends TestCase
         $report = ['name' => 'Laporan', 'form_type' => 'KEW.PA-10', 'asset_id' => 'PC1', 'complaint_id' => 1];
 
         $this->post(route('report.generated.store'), $report)->assertSessionHasNoErrors();
+        DB::table('maintenance')->where('c_ID', 2)->update(['m_cost' => 1022]);
         DB::table('asset')->where('asset_ID', 'PC1')->update(['asset_m_grandtotal' => 1050]);
         DB::table('maintenance')->where('m_ID', 2)->update(['m_status' => 'Selesai']);
         $this->post(route('report.generated.store'), $report)->assertSessionHasNoErrors();
 
         $costCell = '<td class="field-label">Jumlah Kos Penyelenggaraan Terdahulu</td><td class="field-colon">:</td><td class="field-value">';
-        $this->get(route('report.generated.show', 1))->assertSee($costCell.'RM 900.00</td>', false);
+        $this->get(route('report.generated.show', 1))->assertSee($costCell.'RM 872.00</td>', false);
         $this->get(route('report.generated.show', 2))->assertSee($costCell.'RM 500.00</td>', false);
+        $this->post(route('report.generated.store'), [...$report, 'asset_id' => 'PC2', 'complaint_id' => 3])->assertSessionHasNoErrors();
+        $this->get(route('report.generated.show', 3))->assertSee($costCell.'RM 0.00</td>', false);
     }
 
     public function test_it_rejects_an_aduan_that_does_not_belong_to_the_selected_asset(): void

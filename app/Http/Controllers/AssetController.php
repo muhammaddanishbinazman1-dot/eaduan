@@ -163,7 +163,9 @@ class AssetController extends Controller
         });
 
         $disposalsByAsset = $assetDetailsQuery->disposals($assets);
-        $maintenanceRecordsByAsset = $assetDetailsQuery->maintenanceRecords($assets);
+        $hasComplaintSelection = array_diff($complaintSelections, ['all']) !== [];
+        $includePreviousCost = $hasComplaintSelection || array_diff($detailComplaintSelections, ['all']) !== [];
+        $maintenanceRecordsByAsset = $assetDetailsQuery->maintenanceRecords($assets, $includePreviousCost);
 
         // Data ringkas ini digunakan oleh borang kemaskini, bukan untuk butiran pengadu.
         $maintenanceRecordOptionsByAsset = $maintenanceRecordsByAsset->map(
@@ -215,9 +217,6 @@ class AssetController extends Controller
                 'Kod aduan yang dipilih tidak sah untuk aset ini.'
             ));
         }
-
-        $hasComplaintSelection = collect($complaintSelections)
-            ->contains(fn ($selectedComplaintId) => $selectedComplaintId !== 'all');
 
         $assetIdsWithComplaints = DB::table('complaint')->whereIn('asset_ID', $assets->getCollection()->pluck('asset_ID'))
             ->distinct()->pluck('asset_ID')->all();
@@ -314,10 +313,7 @@ class AssetController extends Controller
                 $asset->detail_selected_complaint_damage_date = $detailMaintenanceRecord?->complaint_damage_date;
                 $asset->detail_selected_complaint_description = $detailMaintenanceRecord?->complaint_description;
                 $asset->detail_selected_complaint_date = $detailMaintenanceRecord?->complaint_date;
-                // Aduan terbuka membaca jumlah semasa tanpa menulis semula rekod sejarah.
-                $asset->detail_selected_previous_m_total = $asset->detail_selected_complaint_status === 'Selesai'
-                    ? $detailMaintenanceRecord->previous_m_total
-                    : $asset->asset_m_grandtotal;
+                $asset->detail_selected_previous_m_total = $detailMaintenanceRecord?->displayed_previous_m_total;
                 $asset->detail_selected_estimated_m_cost = $detailMaintenanceRecord?->estimated_m_cost;
                 $asset->detail_maintenance_date = $detailRecords
                     ->filter(fn ($record) => $record->m_date !== null)
@@ -369,9 +365,7 @@ class AssetController extends Controller
             $asset->selected_complaint_damage_date = $selectedMaintenanceRecord?->complaint_damage_date;
             $asset->selected_complaint_description = $selectedMaintenanceRecord?->complaint_description;
             $asset->selected_complaint_date = $selectedMaintenanceRecord?->complaint_date;
-            $asset->selected_previous_m_total = $asset->selected_complaint_status === 'Selesai'
-                ? $selectedMaintenanceRecord->previous_m_total
-                : $asset->asset_m_grandtotal;
+            $asset->selected_previous_m_total = $selectedMaintenanceRecord?->displayed_previous_m_total;
             $asset->selected_estimated_m_cost = $selectedMaintenanceRecord?->estimated_m_cost;
             $selectedMaintenanceStatus = $selectedMaintenanceRecord->m_status ?? 'Baru';
             if (! in_array($category, ['network', 'server'], true)) {
