@@ -1,0 +1,509 @@
+:is(.portal-mobile-layout, .notice-page) .dashboard-mobile-only {
+    display: none;
+}
+
+.portal-mobile-layout :is(.dashboard-rail-links, .dashboard-rail-brand) {
+    display: contents;
+}
+
+@media (max-width: 700px) {
+    /* Elakkan 100vh pada html dan body menambah ruang di bawah pembalut 100dvh. */
+    html:has(> body.portal-mobile-layout),
+    body.portal-mobile-layout {
+        height: auto;
+        min-height: 0;
+        background: #fff;
+    }
+
+    .portal-mobile-layout {
+        --dashboard-gutter: 16px;
+        --dashboard-inline: max(var(--dashboard-gutter), env(safe-area-inset-left), env(safe-area-inset-right));
+    }
+
+    .portal-mobile-layout .dashboard-desktop-label {
+        display: none;
+    }
+
+    :is(.portal-mobile-layout, .notice-page) .dashboard-mobile-only {
+        display: revert;
+    }
+
+    /* Baris terakhir menyediakan ruang sebenar untuk navigasi dan kawasan selamat. */
+    .portal-mobile-layout :is(.shell, .urus-shell) {
+        display: grid;
+        height: 100dvh;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        column-gap: 0;
+        padding-block-start: env(safe-area-inset-top);
+        overflow: hidden;
+        background: #fff;
+    }
+
+    .portal-mobile-layout .rail {
+        display: contents;
+    }
+
+    .portal-mobile-layout .dashboard-rail-brand {
+        display: flex;
+        min-height: 64px;
+        grid-area: 1 / 1;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding-inline: calc(var(--dashboard-inline) + 48px);
+        background: #f5f7fa;
+    }
+
+    .portal-mobile-layout .rail .logo {
+        width: 32px;
+        height: 40px;
+        padding: 0;
+        border-radius: 0;
+    }
+
+    .portal-mobile-layout .rail .portal-brand {
+        min-width: 0;
+        flex: 0 1 auto;
+        padding: 8px 0;
+        border-left: 0;
+        color: var(--portal-navy);
+        overflow-wrap: anywhere;
+        text-align: center;
+    }
+
+    .portal-mobile-layout .portal-brand span:last-child {
+        color: #52647d;
+    }
+
+    .portal-mobile-layout .rail > form,
+    .portal-mobile-layout .portal-header-toggle {
+        display: none;
+    }
+
+    :is(.portal-mobile-layout, .notice-page) .dashboard-drawer-open:not([hidden]) {
+        z-index: 1;
+        display: grid;
+        width: 48px;
+        height: 48px;
+        grid-area: 1 / 1;
+        place-items: center;
+        align-self: center;
+        justify-self: start;
+        margin-inline-start: var(--dashboard-inline, 0px);
+        border: 1px solid var(--portal-border);
+        border-radius: 8px;
+        background: #fff;
+        color: var(--portal-navy);
+        cursor: pointer;
+    }
+
+    :is(.portal-mobile-layout, .notice-page) .dashboard-drawer-icon {
+        font-size: 1.375rem;
+        line-height: 1;
+    }
+
+    .portal-mobile-layout .dashboard-rail-links {
+        display: grid;
+        grid-area: 3 / 1 / 4 / -1;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        padding: 4px var(--dashboard-inline) max(4px, env(safe-area-inset-bottom));
+        border-top: 1px solid var(--portal-border);
+        background: #fff;
+    }
+
+    .portal-mobile-layout .rail a.rail-link {
+        min-height: 52px;
+        height: auto;
+        flex-direction: column;
+        gap: 4px;
+        padding: 4px 2px;
+        border: 0;
+        border-top: 2px solid transparent;
+        border-radius: 0;
+        background: transparent;
+        color: var(--portal-navy);
+        font-size: 0.75rem;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .portal-mobile-layout .rail a.rail-link[aria-current="page"] {
+        border-top-color: var(--portal-navy);
+        background: #eaf0f8;
+        color: var(--portal-navy);
+        font-weight: 750;
+    }
+
+    .portal-mobile-layout .rail a.rail-link:not(.active):hover {
+        background: #edf3fa;
+        color: var(--portal-navy);
+        box-shadow: none;
+        transform: none;
+    }
+
+    .portal-mobile-layout .rail a.rail-link[title="Maklumat Staf"] > span:first-child {
+        filter: grayscale(1) brightness(0.55);
+    }
+
+    .portal-mobile-layout :is(.main, .urus-main) {
+        grid-area: 2 / 1 / 3 / -1;
+        min-width: 0;
+        overflow-y: auto;
+        scroll-padding-block: 8px;
+    }
+
+    .portal-mobile-layout .dash-content {
+        flex: 1 0 auto;
+        overflow: visible;
+    }
+
+    .portal-mobile-layout .topbar {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 16px;
+        padding: 16px var(--dashboard-inline);
+        overflow-wrap: anywhere;
+    }
+
+    .portal-mobile-layout .topbar h1 {
+        font-size: 1.5rem;
+    }
+
+    .portal-mobile-layout .topbar .greet {
+        color: #52647d;
+        font-size: 0.875rem;
+    }
+
+    .portal-mobile-layout .topbar .who {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        order: -1;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.875rem;
+    }
+
+    .portal-mobile-layout .topbar .av {
+        display: none;
+    }
+
+    /* Panel mengambil ruang sendiri di bawah kedua-dua butang. */
+    .portal-mobile-layout .topbar .who .notif {
+        display: contents;
+    }
+
+    .portal-mobile-layout .topbar .who .notif-wrap {
+        display: contents;
+    }
+
+    .portal-mobile-layout .topbar .who .notif-toggle {
+        position: relative;
+        min-width: 48px;
+        min-height: 48px;
+        grid-row: 1;
+        flex-direction: column;
+        justify-content: center;
+        gap: 4px;
+        padding: 8px;
+        border-radius: 8px;
+        background: #edf3fa;
+        font-size: 0.875rem;
+        font-weight: 650;
+    }
+
+    .portal-mobile-layout .topbar .who .notif-toggle[aria-expanded="true"] {
+        border-color: var(--portal-navy);
+        box-shadow: inset 0 -2px var(--portal-navy);
+    }
+
+    .portal-mobile-layout .topbar .notif-bell {
+        font-size: 1.125rem;
+    }
+
+    .portal-mobile-layout .topbar .badge {
+        position: absolute;
+        inset-block-start: 2px;
+        inset-inline-end: 2px;
+        margin: 0;
+        padding-inline: 4px;
+    }
+
+    /* Label kekal dalam nama butang dan dipaparkan di bawah ikon pada telefon. */
+    .portal-mobile-layout .dashboard-notif-label {
+        order: 1;
+    }
+
+    .portal-mobile-layout .topbar .notif-panel {
+        position: static;
+        width: 100%;
+        max-width: none;
+        max-height: min(208px, 30dvh);
+        grid-area: 2 / 1 / 3 / -1;
+        box-shadow: none;
+        overscroll-behavior-y: contain;
+        overflow-wrap: anywhere;
+    }
+
+    .portal-mobile-layout .notif-panel .notif-item {
+        display: grid;
+        min-height: 48px;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: baseline;
+        gap: 4px 8px;
+        padding: 8px 12px;
+        border-bottom-color: var(--portal-border);
+        background: #fff;
+        color: var(--portal-ink);
+    }
+
+    .portal-mobile-layout .notif-panel .notif-item.unread {
+        background: #f1f5fb;
+    }
+
+    .portal-mobile-layout .notif-panel .notif-item:is(.unread, .read):is(:hover, :focus-visible) {
+        background: #e5eef9;
+    }
+
+    /* Hadkan pratonton secara visual dan kekalkan teks asal pada item. */
+    .portal-mobile-layout .notif-panel :is(.notif-title, .notif-desc) {
+        min-width: 0;
+        grid-column: 1 / -1;
+        margin: 0;
+    }
+
+    .portal-mobile-layout .notif-panel .notif-title {
+        display: -webkit-box;
+        overflow: hidden;
+        font-size: 0.875rem;
+        line-height: 1.35;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+    }
+
+    .portal-mobile-layout .notif-panel .notif-desc {
+        overflow: hidden;
+        color: #455870;
+        font-size: 0.8125rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .portal-mobile-layout .notif-panel .notif-desc:empty {
+        display: none;
+    }
+
+    .portal-mobile-layout .notif-panel .notif-date,
+    .portal-mobile-layout .notif-panel .notif-item.unread::after {
+        margin: 0;
+        color: #52647d;
+        font-size: 0.75rem;
+        line-height: 1.4;
+    }
+
+    .portal-mobile-layout .notif-panel .notif-item.unread::after {
+        grid-column: 2;
+        font-weight: 650;
+        content: "Belum dibaca";
+    }
+
+    :is(.portal-mobile-layout, .notice-page) .dashboard-drawer {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: min(80vw, 320px);
+        height: 100dvh;
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+        border: 0;
+        overflow-y: auto;
+        background: #003566;
+        color: #fff;
+    }
+
+    :is(.portal-mobile-layout, .notice-page) .dashboard-drawer[open] {
+        display: flex;
+        flex-direction: column;
+        animation: dashboard-drawer-enter 220ms ease-out;
+    }
+
+    :is(.portal-mobile-layout, .notice-page) .dashboard-drawer::backdrop {
+        background: rgb(11 28 53 / 50%);
+    }
+
+    :is(.portal-mobile-layout, .notice-page) .dashboard-drawer-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 16px;
+    }
+
+    :is(.portal-mobile-layout, .notice-page) .dashboard-drawer-heading h2 {
+        margin: 0;
+        font-size: 1.125rem;
+    }
+
+    :is(.portal-mobile-layout, .notice-page) .dashboard-drawer-role {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 16px;
+        padding: 8px;
+        border: 1px solid rgb(255 255 255 / 35%);
+        border-radius: 8px;
+        overflow-wrap: anywhere;
+    }
+
+    :is(.portal-mobile-layout, .notice-page) .dashboard-drawer nav {
+        margin-bottom: 24px;
+    }
+
+    :is(.portal-mobile-layout, .notice-page) .dashboard-drawer :is(a, button) {
+        display: flex;
+        min-height: 48px;
+        align-items: center;
+        padding: 8px;
+        color: #fff;
+        font: inherit;
+        overflow-wrap: anywhere;
+    }
+
+    :is(.portal-mobile-layout, .notice-page) .dashboard-drawer a {
+        border-bottom: 1px solid rgb(255 255 255 / 24%);
+        text-decoration: none;
+    }
+
+    :is(.portal-mobile-layout, .notice-page) .dashboard-drawer a[aria-current="page"] {
+        border-inline-start: 3px solid #fff;
+        background: rgb(255 255 255 / 13%);
+        font-weight: 700;
+    }
+
+    :is(.portal-mobile-layout, .notice-page) .dashboard-drawer button {
+        border: 1px solid rgb(255 255 255 / 55%);
+        border-radius: 8px;
+        background: transparent;
+        cursor: pointer;
+    }
+
+    :is(.portal-mobile-layout, .notice-page) .dashboard-drawer-logout {
+        width: 100%;
+        flex-shrink: 0;
+        justify-content: center;
+        gap: 8px;
+        margin-top: auto;
+    }
+
+    :is(.portal-mobile-layout, .notice-page) .dashboard-drawer button.dashboard-drawer-close {
+        width: 48px;
+        justify-content: center;
+        font-size: 1.5rem;
+        line-height: 1;
+    }
+
+    :is(.portal-mobile-layout, .notice-page) .dashboard-drawer :is(a, button):focus-visible,
+    :is(.portal-mobile-layout, .notice-page) .dashboard-drawer-open:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: -3px;
+    }
+
+    .portal-mobile-layout .footer {
+        margin-top: auto;
+        padding: 16px var(--dashboard-inline);
+        border-top: 1px solid var(--portal-border);
+        background: #f5f7fa;
+        color: #52647d;
+        font-size: 0.8125rem;
+    }
+
+    .portal-mobile-layout :is(.rail .logout, .rail a.rail-link, .dashboard-complaint-link):focus-visible {
+        outline: 2px solid var(--portal-navy);
+        outline-offset: -2px;
+    }
+
+    :is(.portal-records-mobile, .staff-page, .notice-page) .record-pagination-bar {
+        align-items: center;
+        gap: 8px;
+        margin-top: 16px;
+        padding-inline: 0;
+    }
+
+    :is(.portal-records-mobile, .staff-page, .notice-page) .record-pagination-summary {
+        font-size: 0.8125rem;
+        text-align: center;
+    }
+
+    /* Guna rupa kawalan desktop dengan sasaran sentuh 44px dan kiraan yang lebih pendek. */
+    :is(.portal-records-mobile, .staff-page, .notice-page) .record-pagination-nav {
+        position: relative;
+        width: max-content;
+        max-width: 100%;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin-inline: auto;
+    }
+
+    :is(.portal-records-mobile, .staff-page, .notice-page) .record-pagination-control {
+        flex-basis: 44px;
+        min-height: 44px;
+    }
+
+    :is(.portal-records-mobile, .staff-page, .notice-page) .record-pagination-count {
+        min-width: 44px;
+        min-height: 44px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        padding-inline: 4px;
+        font-size: 0.8125rem;
+    }
+
+    :is(.portal-records-mobile, .staff-page, .notice-page) .record-pagination-count-full {
+        display: none;
+    }
+
+    :is(.portal-records-mobile, .staff-page, .notice-page) .record-pagination-count-short {
+        display: inline;
+    }
+
+    :is(.portal-records-mobile, .staff-page, .notice-page) .record-pagination-jump {
+        position: static;
+        min-width: 0;
+    }
+
+    :is(.portal-records-mobile, .staff-page, .notice-page) .record-pagination-jump-form {
+        inset-inline: 0;
+        top: auto;
+        bottom: calc(100% + 8px);
+        width: auto;
+    }
+
+    :is(.portal-records-mobile, .staff-page, .notice-page) .record-pagination-jump-form input {
+        min-height: 48px;
+        font-size: 1rem;
+    }
+
+    .portal-mobile-layout .dashboard-skip {
+        position: absolute;
+        z-index: 20;
+        transform: translateY(-150%);
+        padding: 16px;
+        background: #fff;
+        color: var(--portal-navy);
+    }
+
+    .portal-mobile-layout .dashboard-skip:focus {
+        transform: none;
+    }
+}
+
+@keyframes dashboard-drawer-enter {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :is(.portal-mobile-layout, .notice-page) .dashboard-drawer[open] { animation: none; }
+}

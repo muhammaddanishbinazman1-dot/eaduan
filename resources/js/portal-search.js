@@ -1,0 +1,385 @@
+export function initPortalSearch(showSystemAlert, prepareLiveResults) {
+    // Hantar carian selepas menaip berhenti seketika dan tapis sebaik pilihan berubah.
+    const asyncSearchLoaders = new Map();
+    let refreshLiveSearch;
+
+    const sources = [
+        ...document.querySelectorAll('[data-auto-submit-search]'),
+        ...document.querySelectorAll('[data-live-results]'),
+    ];
+
+    sources.forEach((form) => {
+        const resultsOnly = form.hasAttribute?.('data-live-results');
+        const searchInput = form.querySelector('[data-auto-submit-query]');
+        const filters = form.querySelectorAll('[data-auto-submit-filter]');
+        const searchStatus = form.dataset.searchStatusTarget
+            ? document.getElementById(form.dataset.searchStatusTarget)
+            : null;
+        const resultsContainer = resultsOnly
+            ? form
+            : document.getElementById(form.dataset.resultsTarget || 'assetResults');
+        const summaryTarget = form.dataset.summaryTarget
+            ? document.getElementById(form.dataset.summaryTarget)
+            : null;
+        const categoryTabs = document.querySelectorAll('[data-asset-category-tab]');
+        let searchTimer;
+        let activeSearch;
+        let searchInFlight = false;
+        let liveTimer;
+        let liveRefreshPending = false;
+
+        const syncCategoryTabSearch = (search) => {
+            const normalizedSearch = search.trim();
+
+            categoryTabs.forEach((tab) => {
+                const tabUrl = new URL(tab.href, window.location.origin);
+
+                if (normalizedSearch) {
+                    tabUrl.searchParams.set('q', normalizedSearch);
+                } else {
+                    tabUrl.searchParams.delete('q');
+                }
+
+                tab.href = `${tabUrl.pathname}${tabUrl.search}${tabUrl.hash}`;
+            });
+        };
+
+        if (!resultsContainer) {
+            console.error(new Error(`Hasil carian "${form.dataset.resultsTarget}" tidak ditemui.`));
+            return;
+        }
+
+        const canRefreshLive = () => document.visibilityState === 'visible'
+            && !form.contains(document.activeElement)
+            && !resultsContainer.contains(document.activeElement)
+            && !document.querySelector?.('dialog[open]')
+            && !resultsContainer.querySelector('details[open], [data-pagination-jump]:not([hidden])');
+
+        // Gabungkan isyarat berdekatan dan tunggu sehingga pengguna selesai berinteraksi.
+        const scheduleLiveRefresh = () => {
+            if (!liveRefreshPending || liveTimer || searchInFlight || searchTimer) {
+                return;
+            }
+
+            liveTimer = window.setTimeout(() => {
+                liveTimer = undefined;
+                if (!searchInFlight && !searchTimer && canRefreshLive()) {
+                    liveRefreshPending = false;
+                    const url = new URL(window.location.href);
+                    const assetCategory = resultsContainer.dataset?.liveCategory;
+                    if (assetCategory) {
+                        // Gunakan halaman yang sedang dipaparkan tanpa menjalankan semula pautan pembuka dialog.
+                        url.searchParams.set('category', assetCategory);
+                        if (resultsContainer.dataset.livePage) {
+                            url.searchParams.set('page', resultsContainer.dataset.livePage);
+                        }
+                        ['open_disposal', 'open_asset', 'goto_license', 'detail_tab'].forEach((key) => url.searchParams.delete(key));
+                    }
+                    loadResults(url, true);
+                }
+            }, 350);
+        };
+
+        // Fetch only the result list so the search field keeps its value, focus, and caret while typing.
+        const loadResults = async (targetUrl, background = false) => {
+            activeSearch?.abort();
+            const request = new AbortController();
+            activeSearch = request;
+            searchInFlight = true;
+            if (!background && searchStatus) {
+                searchStatus.textContent = 'Memuatkan hasil carian...';
+            }
+
+            try {
+                const response = await fetch(targetUrl, {
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        // Bezakan bacaan latar daripada carian atau pagination yang dibuat oleh staf.
+                        ...(background ? { 'X-Portal-Live-Refresh': '1' } : {}),
+                    },
+                    signal: request.signal,
+                    ...(background ? { cache: 'no-store' } : {}),
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Carian gagal (${response.status}).`);
+                }
+
+                const responseDocument = new DOMParser().parseFromString(
+                    await response.text(),
+                    'text/html'
+                );
+                const updatedResults = responseDocument.getElementById(resultsContainer.id);
+                const updatedSummary = summaryTarget
+                    ? responseDocument.getElementById(summaryTarget.id)
+                    : null;
+
+                if (!updatedResults) {
+                    throw new Error(`Senarai hasil carian "${resultsContainer.id}" tidak ditemui dalam respons.`);
+                }
+
+                if (summaryTarget && !updatedSummary) {
+                    throw new Error(`Ringkasan carian "${summaryTarget.id}" tidak ditemui dalam respons.`);
+                }
+
+                if (request.signal.aborted) {
+                    return;
+                }
+
+                if (background && (searchTimer || !canRefreshLive())) {
+                    liveRefreshPending = true;
+                    return;
+                }
+
+                const serverMarkup = updatedResults.innerHTML;
+                if (background) {
+                    // Bandingkan label dalam paparan yang sama supaya Reverb tidak menggantikan senarai yang serupa.
+                    prepareLiveResults?.(updatedResults);
+                }
+                if (!background || resultsContainer.innerHTML !== updatedResults.innerHTML) {
+                    resultsContainer.innerHTML = serverMarkup;
+                }
+                if (resultsContainer.dataset?.livePage && updatedResults.dataset?.livePage) {
+                    resultsContainer.dataset.livePage = updatedResults.dataset.livePage;
+                }
+                if (summaryTarget) {
+                    summaryTarget.textContent = updatedSummary.textContent;
+                }
+                if (background) {
+                    // Salin nilai ringkasan tanpa menggantikan kawalan kategori aset.
+                    document.querySelectorAll('[data-live-search-value]').forEach((value) => {
+                        const updatedValue = responseDocument.getElementById(value.id);
+                        if (updatedValue) {
+                            value.textContent = updatedValue.textContent;
+                        }
+                    });
+                    return;
+                }
+                syncCategoryTabSearch(targetUrl.searchParams.get('q') || '');
+                window.history.replaceState(window.history.state, '', targetUrl);
+                if (searchStatus) {
+                    searchStatus.textContent = '';
+                }
+            } catch (error) {
+                if (request.signal.aborted || error.name === 'AbortError') {
+                    return;
+                }
+
+                // Gangguan kemas kini latar membiarkan senarai semasa tersedia.
+                if (background) {
+                    console.error('Senarai portal gagal dikemas kini:', error);
+                    return;
+                }
+
+                if (searchStatus) {
+                    searchStatus.textContent = '';
+                }
+                // Pulihkan teks sandaran hanya jika alert gagal dipaparkan.
+                showSystemAlert({
+                    icon: 'error',
+                    title: 'Carian gagal',
+                    text: 'Carian tidak dapat dikemas kini. Sila cuba lagi.',
+                    confirmButtonText: 'OK',
+                }).catch((alertError) => {
+                    if (activeSearch === request && searchStatus) {
+                        searchStatus.textContent = 'Carian tidak dapat dikemas kini. Sila cuba lagi.';
+                    }
+                    console.error('Alert carian gagal dipaparkan:', alertError);
+                });
+                console.error(error);
+            } finally {
+                if (activeSearch === request) {
+                    searchInFlight = false;
+                    scheduleLiveRefresh();
+                }
+            }
+        };
+
+        if (resultsOnly || form.hasAttribute?.('data-live-search')) {
+            refreshLiveSearch = () => {
+                liveRefreshPending = true;
+                scheduleLiveRefresh();
+            };
+
+            // Cuba semula selepas interaksi tamat, termasuk dialog di luar senarai.
+            document.addEventListener('visibilitychange', scheduleLiveRefresh);
+            document.addEventListener('focusout', scheduleLiveRefresh);
+            document.addEventListener('click', scheduleLiveRefresh);
+            document.addEventListener('close', scheduleLiveRefresh, true);
+            resultsContainer.addEventListener('toggle', scheduleLiveRefresh, true);
+        }
+
+        if (resultsOnly) {
+            return;
+        }
+
+        asyncSearchLoaders.set(resultsContainer.id, loadResults);
+
+        const submitSearch = () => {
+            window.clearTimeout(searchTimer);
+            searchTimer = undefined;
+            const targetUrl = new URL(form.action, window.location.origin);
+            const formData = new FormData(form);
+
+            formData.forEach((value, key) => {
+                targetUrl.searchParams.set(key, value);
+            });
+            targetUrl.searchParams.delete('page');
+            syncCategoryTabSearch(searchInput?.value || '');
+            loadResults(targetUrl);
+        };
+
+        form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            submitSearch();
+        });
+
+        if (searchInput) {
+            searchInput.addEventListener('input', () => {
+                syncCategoryTabSearch(searchInput.value);
+                window.clearTimeout(searchTimer);
+                searchTimer = window.setTimeout(submitSearch, 350);
+            });
+
+            searchInput.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    submitSearch();
+                }
+            });
+        }
+
+        filters.forEach((filter) => {
+            filter.addEventListener('change', submitSearch);
+        });
+    });
+
+    const closePageJump = (form) => {
+        // Tutup pemilih dan batalkan navigasi tertunda jika pengguna meninggalkannya.
+        window.clearTimeout(form.dataset.pageSearchTimer);
+        form.hidden = true;
+        const toggle = document.querySelector(`[aria-controls="${form.id}"]`);
+        toggle?.setAttribute('aria-expanded', 'false');
+        return toggle;
+    };
+
+    // Tukar halaman tanpa hilangkan carian yang sedang digunakan.
+    document.addEventListener('click', (event) => {
+        if (!(event.target instanceof Element)) {
+            return;
+        }
+
+        const paginationToggle = event.target.closest('[data-pagination-toggle]');
+
+        if (paginationToggle) {
+            const jumpForm = document.getElementById(
+                paginationToggle.getAttribute('aria-controls')
+            );
+            const shouldOpen = jumpForm?.hidden ?? false;
+
+            document.querySelectorAll('[data-pagination-jump]').forEach(closePageJump);
+
+            if (jumpForm && shouldOpen) {
+                jumpForm.hidden = false;
+                paginationToggle.setAttribute('aria-expanded', 'true');
+                jumpForm.querySelector('input[name="page"]')?.focus();
+            }
+
+            return;
+        }
+
+        if (!event.target.closest('.record-pagination-jump')) {
+            document.querySelectorAll('[data-pagination-jump]').forEach(closePageJump);
+        }
+
+        const paginationLink = event.target.closest('[data-async-results] .record-pagination-nav a');
+        const resultsContainer = paginationLink?.closest('[data-async-results]');
+        const loadResults = resultsContainer
+            ? asyncSearchLoaders.get(resultsContainer.id)
+            : null;
+
+        // Biarkan pintasan pelayar membuka halaman dalam tab atau tetingkap lain.
+        if (!paginationLink || !loadResults || event.defaultPrevented || event.button > 0
+            || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+            return;
+        }
+
+        event.preventDefault();
+        // Fungsi carian memerlukan objek URL untuk mengekalkan parameter carian.
+        loadResults(new URL(paginationLink.href));
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && event.target instanceof Element) {
+            const form = event.target.closest('[data-pagination-jump]');
+            if (form && !form.hidden) {
+                event.preventDefault();
+                closePageJump(form)?.focus();
+            }
+        }
+    });
+
+    const navigateToPage = (form, page) => {
+        const targetUrl = new URL(form.dataset.pageUrl, window.location.origin);
+        targetUrl.searchParams.set(form.dataset.pageName || 'page', String(page));
+
+        const resultsContainer = form.closest('[data-async-results]');
+        const loadResults = resultsContainer
+            ? asyncSearchLoaders.get(resultsContainer.id)
+            : null;
+
+        if (loadResults) {
+            loadResults(targetUrl);
+            return;
+        }
+
+        window.location.assign(targetUrl);
+    };
+
+    document.addEventListener('input', (event) => {
+        const pageInput = event.target;
+
+        if (!(pageInput instanceof HTMLInputElement) || !pageInput.matches('[data-pagination-jump] input[name="page"]')) {
+            return;
+        }
+
+        const form = pageInput.form;
+        // Batalkan halaman lama walaupun nilai baharu kosong atau tidak sah.
+        window.clearTimeout(form.dataset.pageSearchTimer);
+
+        const page = Number(pageInput.value);
+        const minimumPage = Number(pageInput.min);
+        const maximumPage = Number(pageInput.max);
+
+        if (!Number.isInteger(page) || page < minimumPage || page > maximumPage) {
+            return;
+        }
+
+        form.dataset.pageSearchTimer = window.setTimeout(() => {
+            // Hasil carian boleh diganti sebelum pemasa ini tamat.
+            if (form.isConnected && !form.hidden) {
+                navigateToPage(form, page);
+            }
+        }, 350);
+    });
+
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+
+        if (!(form instanceof HTMLFormElement) || !form.matches('[data-pagination-jump]')) {
+            return;
+        }
+
+        event.preventDefault();
+
+        const pageInput = form.querySelector('input[name="page"]');
+        if (!pageInput.reportValidity()) {
+            return;
+        }
+
+        window.clearTimeout(form.dataset.pageSearchTimer);
+        navigateToPage(form, Number(pageInput.value));
+    });
+
+    return refreshLiveSearch;
+}

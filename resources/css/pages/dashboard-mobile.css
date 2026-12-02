@@ -1,0 +1,90 @@
+@media (max-width: 700px) {
+    .dashboard-page .dash-content :is(.section-label, .menu) {
+        display: none;
+    }
+
+    .dashboard-page .dashboard-summary-title {
+        margin: 16px var(--dashboard-inline) 8px;
+        font-size: 1.125rem;
+    }
+
+    .dashboard-page .chiprow {
+        gap: 8px;
+        padding: 0 var(--dashboard-inline);
+    }
+
+    .dashboard-page .chip {
+        padding: 16px;
+        box-shadow: none;
+        overflow-wrap: anywhere;
+    }
+
+    .dashboard-page .chip .n {
+        margin-bottom: 4px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .dashboard-page .chip .l {
+        color: #52647d;
+        font-size: 0.875rem;
+        text-transform: none;
+    }
+
+    .dashboard-page .lower {
+        flex: 0 0 auto;
+        gap: 16px;
+        padding: 16px var(--dashboard-inline);
+    }
+
+    .dashboard-page :is(.snap, .quickpanel) {
+        padding: 16px;
+        overflow-wrap: anywhere;
+    }
+
+    .dashboard-page :is(.snap, .quickpanel) h3 {
+        margin-bottom: 8px;
+        font-size: 1.0625rem;
+    }
+
+    .dashboard-page .pcard {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 8px;
+        padding-block: 8px;
+    }
+
+    .dashboard-page .pcard .tt {
+        font-size: 0.9375rem;
+    }
+
+    .dashboard-page :is(.pcard .meta, .qrow, .kosong) {
+        color: #52647d;
+        font-size: 0.875rem;
+    }
+
+    .dashboard-page .qrow {
+        gap: 8px;
+    }
+
+    .dashboard-page .pcard .badge2 {
+        max-width: 100%;
+        padding: 4px 8px;
+        font-size: 0.8125rem;
+    }
+
+    .dashboard-page .pcard .b-new { color: #734900; }
+    .dashboard-page .pcard .b-done { color: #165c36; }
+    .dashboard-page .pcard .b-disposed { background: #edf0f4; color: #39485b; }
+
+    .dashboard-page .dashboard-complaint-link {
+        display: inline-flex;
+        min-height: 44px;
+        align-self: stretch;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        color: var(--portal-navy);
+        font-weight: 650;
+        text-underline-offset: 3px;
+    }
+}

@@ -1,0 +1,169 @@
+.staff-page .staff-mobile-records {
+    display: none;
+}
+
+@media (max-width: 700px) {
+    .staff-page .staff-table-wrap {
+        display: none;
+    }
+
+    .staff-page .staff-mobile-records {
+        display: block;
+    }
+
+    .staff-page .staff-body {
+        gap: 16px;
+        padding: 16px var(--dashboard-inline);
+    }
+
+    .staff-page .staff-heading {
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    .staff-page .staff-heading h2 {
+        color: var(--portal-navy);
+        font-size: 1.125rem;
+    }
+
+    .staff-page .staff-heading-actions {
+        justify-content: flex-start;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .staff-page :is(.staff-heading-actions, .staff-detail-actions, .staff-dialog-actions) .urus-btn {
+        /* Saiz visual mengikut teks, dengan ruang sentuh yang mencukupi. */
+        min-height: 44px;
+        max-width: 100%;
+        padding: 8px 12px;
+        font-size: 0.875rem;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+    }
+
+    .staff-page .staff-search {
+        gap: 8px;
+    }
+
+    .staff-page .staff-search input {
+        min-height: 48px;
+        padding-inline: 12px;
+        border-radius: 8px;
+        font-size: 1rem;
+    }
+
+    .staff-page .staff-mobile-list {
+        display: grid;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    /* Satu sasaran sentuh untuk setiap rekod, termasuk apabila teks panjang berbalut. */
+    .staff-page .staff-mobile-card {
+        display: grid;
+        width: 100%;
+        gap: 8px;
+        padding: 12px 16px;
+        border: 1px solid var(--portal-border);
+        border-radius: 12px;
+        background: var(--portal-surface);
+        color: var(--portal-ink);
+        font: inherit;
+        text-align: start;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+    }
+
+    .staff-page .staff-mobile-identity {
+        display: grid;
+        gap: 4px;
+        color: #52647d;
+        font-size: 0.875rem;
+    }
+
+    .staff-page .staff-mobile-identity strong {
+        color: var(--portal-navy);
+        font-size: 1rem;
+        line-height: 1.4;
+    }
+
+    .staff-page .staff-mobile-meta,
+    .staff-page .staff-mobile-detail {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-size: 0.875rem;
+    }
+
+    .staff-page .staff-mobile-status {
+        display: inline-block;
+        padding: 4px 8px;
+        border-radius: 8px;
+        background: #edf0f4;
+        color: #39485b;
+        font-size: 0.8125rem;
+        font-weight: 650;
+    }
+
+    .staff-page .staff-mobile-status[data-active="true"] {
+        background: #def3e7;
+        color: #165c36;
+    }
+
+    .staff-page .staff-mobile-detail {
+        padding-top: 8px;
+        border-top: 1px solid var(--portal-border);
+        color: var(--portal-navy);
+        font-weight: 650;
+    }
+
+    .staff-page .staff-mobile-card:active {
+        background: #edf3fa;
+    }
+
+    .staff-page .staff-mobile-card:focus-visible {
+        outline: 2px solid var(--portal-navy);
+        outline-offset: 2px;
+    }
+
+    .staff-page .staff-mobile-empty {
+        margin: 0;
+        padding: 16px;
+        border: 1px solid var(--portal-border);
+        border-radius: 12px;
+        background: var(--portal-surface);
+        color: #52647d;
+    }
+
+    .staff-page .staff-detail-close {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .staff-page .staff-dialog {
+        max-height: calc(100dvh - 32px);
+        padding: 16px;
+        overflow-wrap: anywhere;
+    }
+
+    .staff-page .staff-detail-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .staff-page .staff-detail-heading {
+        gap: 8px;
+        margin-bottom: 16px;
+    }
+
+    .staff-page .staff-detail-actions {
+        gap: 8px;
+        margin-top: 16px;
+        padding-top: 8px;
+    }
+}

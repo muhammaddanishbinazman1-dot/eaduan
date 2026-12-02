@@ -1,0 +1,6 @@
+/* Muatkan Bootstrap dahulu supaya gaya log masuk dan mudah alih boleh menyesuaikan kad, input dan butang. */
+@import "bootstrap/dist/css/bootstrap.min.css";
+@import "../shared/public-footer.css";
+@import "../pages/login.css";
+@import "../app.css";
+@import "../shared/public-mobile.css";

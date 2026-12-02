@@ -1,0 +1,946 @@
+/* Borang aset kini menggunakan dialog. Kekalkan aturan sembunyi untuk medan kategori. */
+#assetStatusField[hidden],
+#assetLicenseFields[hidden],
+#editAssetStatusField[hidden],
+#editAssetLicenseFields[hidden] {
+    display: none;
+}
+
+.asset-error {
+    color: #8b2525;
+    font-size: 12px;
+}
+
+.asset-search {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+}
+
+.asset-search input[type="search"] {
+    flex: 1;
+    min-width: 220px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    font-size: 13px;
+}
+
+.asset-search select {
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    font-size: 13px;
+}
+
+/* Tab kategori aset. */
+.asset-tabs {
+    justify-content: center;
+    display: flex;
+    gap: 40px;
+    margin: 14px 20px 0;
+    overflow-x: auto;
+    padding-bottom: 4px;
+}
+
+.asset-tab {
+    flex: 0 0 auto;
+    padding: 8px 13px;
+    border: 3px solid #c7d0d9;
+    border-radius: 14px;
+    background: #f4f6f8;
+    color: #0c447c;
+    font-size: 18px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.asset-tab.active {
+    border-color: #0c447c;
+    background: #0c447c;
+    color: #fff;
+}
+
+.asset-tab:not(.active):hover {
+    border-color: #8fa9c0;
+    background: #e6edf4;
+    color: #08345e;
+}
+
+.asset-tab:focus-visible {
+    outline: 3px solid #c5a04a;
+    outline-offset: 3px;
+}
+
+.asset-table {
+    min-width: 1350px;
+}
+
+.asset-table-main {
+    min-width: 1080px;
+}
+
+.asset-table-compact {
+    min-width: 900px;
+}
+
+/* Dua senarai ringkas ini hanya menunjukkan maklumat, bukan mengubahnya. */
+.maintenance-overview {
+    margin-bottom: 24px;
+}
+
+.maintenance-overview h2 {
+    margin: 0 0 12px;
+}
+
+.maintenance-overview-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+}
+
+.maintenance-overview-table th,
+.maintenance-overview-table td {
+    overflow-wrap: anywhere;
+}
+
+.maintenance-overview-table td {
+    text-align: center;
+}
+
+.maintenance-overview-table th:first-child {
+    width: 6%;
+}
+
+.maintenance-complaint {
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid #dce2eb;
+    border-radius: 8px;
+}
+
+.maintenance-complaint[hidden] {
+    display: none;
+}
+
+.maintenance-complaint h4 {
+    margin: 16px 0 8px;
+}
+
+.maintenance-history-entry {
+    margin-bottom: 12px;
+}
+
+.asset-table th, .asset-table td {
+    text-align: center;}
+
+/* Baris Aset Utama boleh dibuka untuk melihat maklumat penuh. */
+.asset-detail-trigger {
+    cursor: pointer;
+}
+
+.asset-page .staff-table tbody tr.asset-detail-trigger:hover td {
+    background: #e8edf5;
+}
+
+.asset-detail-trigger:focus-visible td {
+    outline: 2px solid #0c447c;
+    outline-offset: -2px;
+}
+
+/* Dialog butiran aset memenuhi hampir seluruh skrin. */
+.asset-page dialog.asset-detail-dialog {
+    box-sizing: border-box;
+    width: min(1600px, 96vw);
+    height: min(90dvh, 960px);
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 28px;
+}
+
+.asset-detail-dialog::backdrop {
+    background: rgb(11 35 55 / 55%);
+}
+
+.asset-detail-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.asset-detail-heading h2 {
+    margin: 3px 0 0;
+}
+
+/* Tengahkan setiap baris tab, termasuk apabila susunan berbalut pada skrin sempit. */
+.asset-detail-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 12px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid var(--asset-border);
+}
+
+.asset-detail-tabs [role="tab"] {
+    max-width: 100%;
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    color: var(--asset-muted);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+}
+
+.asset-detail-tabs [role="tab"][aria-selected="true"] {
+    border-bottom-color: #0c447c;
+    color: #0c447c;
+}
+
+.asset-detail-tabs [role="tab"]:hover:not(:disabled) {
+    background: #f3f6fa;
+    color: #0c447c;
+}
+
+.asset-detail-tabs [role="tab"]:focus-visible {
+    outline: 2px solid #0c447c;
+    outline-offset: -2px;
+}
+
+.asset-detail-tabs [role="tab"]:disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+
+.asset-detail-page[hidden] {
+    display: none;
+}
+
+.asset-detail-eyebrow {
+    margin: 0;
+    color: var(--asset-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.asset-detail-close {
+    display: inline-grid;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid var(--asset-border);
+    border-radius: 9px;
+    background: var(--asset-surface);
+    color: var(--asset-ink);
+    font: inherit;
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.asset-detail-close:hover {
+    background: #e8edf5;
+}
+
+.asset-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0;
+}
+
+.asset-detail-grid > div {
+    min-width: 0;
+    padding: 11px 13px;
+    border: 1px solid var(--asset-border);
+    border-radius: 9px;
+    background: #f8fafc;
+}
+
+.asset-detail-grid dt {
+    margin-bottom: 4px;
+    color: var(--asset-muted);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.asset-detail-grid dd {
+    margin: 0;
+    color: var(--asset-ink);
+    font-size: 14px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.asset-detail-description {
+    grid-column: 1 / -1;
+}
+
+.asset-detail-description dd {
+    font-weight: 400;
+    white-space: pre-wrap;
+}
+
+.asset-maintenance-summary {
+    margin-top: 16px;
+}
+
+.asset-detail-section {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--asset-border);
+}
+
+.asset-detail-section h3 {
+    margin: 0 0 10px;
+    color: var(--asset-ink);
+    font-size: 16px;
+}
+
+.asset-detail-section form {
+    max-width: 100%;
+}
+
+.asset-page .asset-detail-dialog .asset-detail-review {
+    font-size: 14px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.asset-page .asset-detail-dialog .asset-detail-meta {
+    color: var(--asset-muted);
+    font-size: 14px;
+}
+
+.asset-detail-review-item + .asset-detail-review-item {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--asset-border);
+}
+
+.asset-detail-history {
+    display: grid;
+    gap: 10px;
+    max-height: 220px;
+    margin: 0;
+    padding-left: 22px;
+    overflow-y: auto;
+}
+
+.asset-detail-history li > div {
+    margin-top: 3px;
+    overflow-wrap: anywhere;
+}
+
+.asset-detail-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid var(--asset-border);
+}
+
+.asset-detail-actions form {
+    margin: 0;
+}
+
+.asset-license-total {
+    margin: 0;
+    color: var(--asset-ink);
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.asset-detail-actions .staff-delete {
+    border-color: #b4232f;
+    background: #b4232f;
+    color: #fff;
+}
+
+.asset-detail-actions .staff-delete:hover {
+    border-color: #8f1d27;
+    background: #8f1d27;
+}
+
+.asset-page .staff-table .asset-staff-review {
+    max-height: 180px;
+    margin: 10px 0 0 20px;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #8fa9c0 #f8fafc;
+    white-space: pre-wrap;
+    font-size: 14px;
+}
+
+.asset-page .staff-table .asset-staff-review small {
+    font-size: 14px;
+}
+
+.asset-staff-review-input {
+    width: 100%;
+    min-height: 9rem;
+    max-height: 12rem;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    resize: vertical;
+}
+
+.asset-audit-history {
+    min-width:220px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #f8fafc;
+    color: #1a2233;
+    font-size: 12px;
+    text-align: left;
+}
+
+.asset-audit-history summary {
+    color: #0c447c;
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.asset-audit-history ol{
+    display: grid;
+    gap: 10px;
+    max-height: 180px;
+    margin: 10px 0  0 20px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #8fa9c0 #f8fafc;
+}
+
+.asset-audit-history li > div {
+    margin-top: 3px;
+    overflow-wrap: anywhere;
+}
+
+.license-renewal-scroll {
+    max-height: 5.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #8fa9c0 lightgrey;
+}
+
+.license-renewal-scroll ul {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.license-renewal-scroll:focus-visible {
+    outline: 2px solid #0c447c;
+    outline-offset: 2px;
+}
+
+.asset-actions {
+    text-align:center;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.asset-actions > button,
+.asset-actions > form {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+    margin: 0;
+}
+
+.asset-actions form {
+    margin: 0;
+    display: inline-block;
+    vertical-align: middle;
+}
+
+.asset-actions .staff-delete {
+    border-color: #a83232;
+    background: #a83232;
+    display: inline-flex;
+    align-items: center;
+}
+
+.asset-actions .staff-delete:hover {
+    border-color: #852626;
+    background: #852626;
+}
+
+@media (max-width: 600px) {
+    .asset-page dialog.asset-detail-dialog {
+        width: calc(100vw - 24px);
+        padding: 18px;
+    }
+
+    .asset-detail-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .asset-detail-actions {
+        flex-wrap: wrap;
+    }
+
+}
+
+@media (min-width: 601px) and (max-width: 1000px) {
+    .asset-detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.asset-table select.complaint-code-open {
+    color: #b91c1c;
+}
+
+.asset-table select option:not(.complaint-code-open) {
+    color: #212529;
+}
+
+.asset-table select option.complaint-code-open {
+    color: #b91c1c;
+}
+
+.asset-page .asset-detail-dialog select option.complaint-code-open {
+    color: #b91c1c;
+}
+
+/* Asset page layout and visual theme. */
+.asset-page {
+    --asset-ink: var(--portal-ink);
+    --asset-muted: var(--portal-muted);
+    --asset-accent: var(--portal-blue);
+    --asset-accent-dark: var(--portal-blue-dark);
+    --asset-surface: var(--portal-surface);
+    --asset-border: var(--portal-border);
+}
+
+.asset-page .staff-body {
+    gap: 16px;
+    padding: 22px 34px 24px;
+}
+
+.asset-page .staff-heading {
+    align-items: center;
+}
+
+.asset-page .staff-heading h2 {
+    margin: 0;
+    color: var(--asset-ink);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.asset-page .asset-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.asset-page .asset-summary-card {
+    display: flex;
+    min-width: 0;
+    min-height: 100px;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid var(--asset-border);
+    border-radius: 13px;
+    background: var(--asset-surface);
+}
+
+.asset-page .asset-summary-card span {
+    color: var(--asset-muted);
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.asset-page .asset-summary-card strong {
+    color: var(--asset-ink);
+    font-size: clamp(17px, 1.7vw, 21px);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.asset-page .staff-content .urus-btn {
+    border-color: var(--asset-accent);
+    border-radius: 9px;
+    background: var(--asset-accent);
+    color: #fff;
+}
+
+.asset-page .staff-content .asset-actions .urus-btn {
+    transition:
+        background-color 0.18s ease,
+        border-color 0.18s ease,
+        box-shadow 0.18s ease,
+        transform 0.18s ease;
+}
+
+.asset-page .staff-content .urus-btn:hover {
+    border-color: var(--asset-accent-dark);
+    background: var(--asset-accent-dark);
+}
+
+.asset-page .staff-content .asset-actions .urus-btn:hover {
+    box-shadow: 0 4px 10px rgb(21 51 102 / 22%);
+    transform: translateY(-2px);
+}
+
+.asset-page .staff-content .asset-actions .staff-delete {
+    border-color: #b4232f;
+    background: #b4232f;
+    color: #fff;
+}
+
+.asset-page .staff-content .asset-actions .staff-delete:hover {
+    border-color: #8f1d27;
+    background: #8f1d27;
+}
+
+.asset-page .asset-search {
+    align-items: stretch;
+    gap: 10px;
+    margin: 0;
+}
+
+.asset-page .asset-search input[type="search"],
+.asset-page .asset-search select {
+    min-height: 40px;
+    border-color: var(--asset-border);
+    border-radius: 9px;
+}
+
+.asset-page .asset-search-status {
+    flex-basis: 100%;
+    min-height: 0;
+    margin: 0;
+    color: var(--asset-muted);
+    font-size: 12px;
+}
+
+.asset-page .asset-search-status:empty {
+    display: none;
+}
+
+/* Pastikan tab pertama boleh dicapai apabila ruang mobile device sempit. */
+.asset-page .asset-tabs {
+    justify-content: flex-start;
+    justify-content: safe center;
+    gap: 8px;
+    margin: 0;
+}
+
+.asset-page .asset-tab {
+    padding: 8px 15px;
+    border: 1px solid var(--asset-border);
+    border-radius: 999px;
+    background: var(--asset-surface);
+    color: var(--asset-ink);
+    font-size: 13px;
+}
+
+.asset-page .asset-tab.active {
+    border-color: var(--asset-accent);
+    background: var(--asset-accent);
+    color: #fff;
+}
+
+.asset-page .asset-tab-count {
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.asset-page .asset-tab:not(.active):hover {
+    border-color: #dfb49d;
+    background: #e8edf5;
+    color: var(--asset-ink);
+}
+
+.asset-page .staff-table-wrap {
+    box-sizing: border-box;
+    padding: 0;
+    border: 1px solid var(--asset-border);
+    border-radius: 13px;
+    background: var(--asset-surface);
+}
+
+.asset-page .staff-table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.asset-page .staff-table th,
+.asset-page .staff-table td {
+    border: 0;
+    border-bottom: 1px solid var(--asset-border);
+    padding: 13px 12px;
+}
+
+.asset-page .staff-table th {
+    background: #e8edf5;
+    color: var(--asset-muted);
+    font-size: 12px;
+    letter-spacing: 0.3px;
+}
+
+.asset-page .staff-table td {
+    background: var(--asset-surface);
+    color: #26364f;
+    font-size: 14px;
+    font-weight: 400;
+}
+
+.asset-page .staff-table tbody tr:hover td {
+    background: #e8edf5;
+}
+
+.asset-page .staff-table tr:last-child td {
+    border-bottom: 0;
+}
+
+.asset-page .kenalan {
+    background: #e7edf6;
+    color: #435773;
+}
+
+.asset-page .footer {
+    border-top: 2px solid #e8bd4a;
+    color: #fff;
+}
+
+.asset-page .staff-dialog {
+    width: min(440px, calc(100% - 32px));
+    padding: 20px;
+    border-color: var(--asset-border);
+    border-radius: 10px;
+}
+
+.asset-page .asset-create-dialog {
+    width: min(920px, calc(100vw - 48px));
+    max-height: calc(100vh - 40px);
+    padding: 28px;
+}
+
+.asset-page .asset-create-form,
+.asset-page .asset-create-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 18px 22px;
+}
+
+.asset-page .asset-create-form {
+    font-family: inherit;
+}
+
+.asset-page .asset-create-form input[type="hidden"] {
+    display: none;
+}
+
+.asset-page .asset-create-heading,
+.asset-page .asset-create-field-wide,
+.asset-page .asset-create-actions {
+    grid-column: 1 / -1;
+}
+
+.asset-page .asset-create-heading {
+    margin: 0;
+}
+
+.asset-page .asset-create-field {
+    display: grid;
+    min-width: 0;
+    gap: 6px;
+}
+
+.asset-page .asset-create-field label {
+    margin: 0;
+}
+
+.asset-page .asset-create-field input,
+.asset-page .asset-create-field select {
+    width: 100%;
+}
+
+.asset-page .asset-create-field[hidden],
+.asset-page .asset-create-grid[hidden],
+.asset-page .asset-create-form [hidden] {
+    display: none;
+}
+
+.asset-page .asset-create-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+.asset-page .asset-edit-dialog {
+    width: min(920px, calc(100vw - 48px));
+    max-height: calc(100vh - 40px);
+    padding: 28px;
+}
+
+.asset-page .asset-edit-dialog-maintenance {
+    width: min(1000px, calc(100vw - 48px));
+    font-family: inherit;
+}
+
+.asset-page .asset-edit-dialog-maintenance .asset-edit-form {
+    font-family: inherit;
+}
+
+.asset-page .asset-edit-dialog-maintenance .asset-edit-form input,
+.asset-page .asset-edit-dialog-maintenance .asset-edit-form select,
+.asset-page .asset-edit-dialog-maintenance .asset-edit-form textarea {
+    font-family: inherit;
+}
+
+.asset-page .asset-edit-form {
+    display: grid;
+    gap: 20px;
+}
+
+.asset-page .asset-edit-form h2 {
+    margin: 0;
+}
+
+.asset-page .asset-edit-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 18px 22px;
+}
+
+.asset-page .asset-edit-field {
+    min-width: 0;
+}
+
+.asset-page .asset-edit-field-wide,
+.asset-page .asset-edit-actions {
+    grid-column: 1 / -1;
+}
+
+.asset-page .asset-edit-complaint-code {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--asset-border);
+    border-radius: 8px;
+    background: #f5f8fc;
+    color: #0c447c;
+    font-weight: 600;
+}
+
+.asset-page .asset-edit-maintenance-status {
+    display: grid;
+    gap: 8px;
+    padding: 14px;
+    border: 1px solid var(--asset-border);
+    border-radius: 8px;
+    background: #f8fafc;
+}
+
+.asset-page .asset-edit-grid label {
+    margin: 0 0 6px;
+}
+
+.asset-page .asset-edit-grid input,
+.asset-page .asset-edit-grid select,
+.asset-page .asset-edit-grid textarea {
+    width: 100%;
+}
+
+.asset-page .asset-edit-grid .asset-error {
+    display: block;
+    margin-top: 5px;
+}
+
+.asset-page .asset-edit-grid [hidden] {
+    display: none;
+}
+
+.asset-page .staff-dialog input,
+.asset-page .staff-dialog select {
+    min-height: 36px;
+    padding: 7px 9px;
+}
+
+@media (max-width: 1000px) {
+    .asset-page .asset-summary-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 700px) {
+    .asset-page .asset-create-dialog {
+        width: calc(100vw - 24px);
+        max-height: calc(100vh - 24px);
+        padding: 18px;
+    }
+
+    .asset-page .asset-create-form,
+    .asset-page .asset-create-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+
+    .asset-page .asset-create-heading,
+    .asset-page .asset-create-field-wide,
+    .asset-page .asset-create-actions {
+        grid-column: auto;
+    }
+
+    .asset-page .asset-edit-dialog {
+        width: calc(100vw - 24px);
+        max-height: calc(100vh - 24px);
+        padding: 18px;
+    }
+
+    .asset-page .asset-edit-dialog-maintenance {
+        width: calc(100vw - 24px);
+    }
+
+    .asset-page .asset-edit-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+
+    .asset-page .asset-edit-field-wide,
+    .asset-page .asset-edit-actions {
+        grid-column: auto;
+    }
+
+    .asset-page .staff-body {
+        padding: 18px 14px;
+    }
+
+    .asset-page .staff-heading {
+        align-items: flex-start;
+    }
+}
+

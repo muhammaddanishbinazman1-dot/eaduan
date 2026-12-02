@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Log Masuk Staff IT</title>
+    @php($loginBackgroundImageUrl = asset('images/it_background4.jpg'))
+    {{-- Mula muat turun foto desktop lebih awal bersama CSS. --}}
+    <link rel="preload" as="image" href="{{ $loginBackgroundImageUrl }}" media="(width > 700px)">
+    @vite(['resources/css/entries/login.css', 'resources/js/public-feedback.js'])
+</head>
+<body class="portal-login"
+    data-login-error="{{ $errors->first('login') ?: $errors->first() }}"
+    data-session-error="{{ session('error') }}">
+    <div class="page-shell">
+        @include('partials.public-mobile-bar')
+        <div class="topbar public-desktop-only">
+            <b>Majlis Daerah Marang</b>
+        </div>
+
+        <main
+            class="page-bg"
+            style="--login-background-image: url('{{ $loginBackgroundImageUrl }}');"
+        >
+            <div class="login-banner">
+                <picture class="logo-picture public-desktop-only">
+                    <source
+                        media="(max-width: 700px)"
+                        srcset="{{ asset('images/mdmlogoclean-mobile.webp') }}"
+                        type="image/webp"
+                    >
+                    <img
+                        src="{{ asset('images/mdmlogoclean.png') }}"
+                        alt="Logo Majlis Daerah Marang"
+                        class="logo"
+                        width="370"
+                        height="540"
+                        fetchpriority="high"
+                        decoding="async"
+                    >
+                </picture>
+                {{-- Bootstrap menyediakan gaya asas kad. Kelas login-box mengawal rupa khusus halaman ini. --}}
+                <div class="login-box card border-0 shadow">
+
+                    <h1 class="title">
+                        <span class="public-desktop-only">PORTAL STAF IT</span>
+                        <span class="public-mobile-only">Log masuk</span>
+                    </h1>
+                    <p class="subtitle">
+                        <span class="public-desktop-only">Log Masuk Portal Staf IT</span>
+                        <span class="public-mobile-only">Portal Staf IT</span>
+                    </p>
+
+                    {{-- Kegagalan kelayakan menggunakan SweetAlert. Teks ini khusus untuk tamat sesi. --}}
+                    @if (session('error') && ! $errors->has('login'))
+                        <p class="public-mobile-only public-login-feedback">{{ session('error') }}</p>
+                    @endif
+
+                    {{-- Gaya asas input dan butang datang daripada kelas Bootstrap form-control dan btn. --}}
+                    <form method="POST" action="{{ route('login.submit') }}">
+                        @csrf
+
+                        <div class="mb-3 text-start">
+                            <label class="form-label" for="username">E-MEL STAF: *</label>
+                            <input class="form-control" type="email" id="username" name="username" placeholder="Masukkan E-Mel Anda" autocomplete="username"
+                                @error('username') aria-invalid="true" aria-describedby="loginUsernameError" @enderror required>
+                            @error('username')
+                                <span id="loginUsernameError" class="public-mobile-only public-mobile-field-error">{{ $message }}</span>
+                            @enderror
+                        </div>
+
+                        <div class="mb-3 text-start">
+                            <label class="form-label" for="password">KATA LALUAN: *</label>
+                            <div class="public-password-field">
+                                <input class="form-control" type="password" id="password" name="password" placeholder="Masukkan Kata Laluan" autocomplete="current-password"
+                                    @error('password') aria-invalid="true" aria-describedby="loginPasswordError" @enderror required>
+                                <button type="button" class="public-mobile-only public-password-toggle"
+                                    aria-controls="password" aria-label="Papar kata laluan" data-public-password-toggle hidden>Papar</button>
+                            </div>
+                            @error('password')
+                                <span id="loginPasswordError" class="public-mobile-only public-mobile-field-error">{{ $message }}</span>
+                            @enderror
+                        </div>
+
+                        <div class="d-flex flex-column align-items-center gap-2 mt-4">
+                            <button type="submit" class="btn-login btn btn-primary">LOG MASUK</button>
+                            <a href="{{ route('mainpage') }}" class="back-link btn btn-outline-primary">Kembali ke Halaman Utama</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </main>
+        @include('partials.public-footer')
+    </div>
+</body>
+</html>

@@ -1,0 +1,424 @@
+.asset-page .asset-mobile-filter {
+    display: none;
+}
+
+@media (max-width: 700px) {
+    .portal-records-mobile {
+        --record-card-padding: 12px;
+        --record-card-radius: 12px;
+        --record-card-text: 0.875rem;
+        --record-card-label: 0.8125rem;
+    }
+
+    /* Kekalkan panel tatal yang digunakan oleh penapis dan pemulihan kedudukan. */
+    .portal-records-mobile :is(.main, .urus-main) {
+        overflow: hidden;
+    }
+
+    /* Apabila teks dibesarkan, tajuk dan panel notis masih boleh ditatal. */
+    .portal-records-mobile .portal-header {
+        max-height: 58%;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+    }
+
+    .portal-records-mobile :is(.dash-content, .urus-content) {
+        min-height: 0;
+        flex: 1 1 auto;
+        overflow: auto;
+        scroll-padding-block: 8px;
+        scrollbar-gutter: auto;
+    }
+
+    .portal-records-mobile :is(.staff-body, .urus-body) {
+        padding: 16px var(--dashboard-inline);
+        overflow-wrap: anywhere;
+    }
+
+    .portal-records-mobile .footer {
+        padding: 16px var(--dashboard-inline);
+        border-top: 1px solid var(--portal-border);
+        background: #f5f7fa;
+        color: #52647d;
+        font-size: 0.8125rem;
+    }
+
+    .portal-records-mobile :is(.urus-search, .report-fields, .report-details) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .portal-records-mobile :is(.urus-search, .report-fields, .report-chart, .staff-dialog, table[role="table"]) :is(select, input:not([type="hidden"], [type="radio"], [type="checkbox"]), textarea) {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        min-height: 48px;
+        font-size: 1rem;
+    }
+
+    .portal-records-mobile :is(.urus-btn, .asset-detail-close, .report-year-button, .report-filter-feedback button) {
+        min-width: 44px;
+        min-height: 44px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .portal-records-mobile :is(.main, .urus-main) :is(a, button, input, select, summary, textarea, .asset-detail-trigger):focus-visible {
+        outline: 2px solid var(--portal-navy);
+        outline-offset: -2px;
+    }
+
+    .portal-records-mobile :is(.urus-card, .report-card, .snap.report-chart, table[role="table"] tbody tr) {
+        padding: var(--record-card-padding);
+        border-radius: var(--record-card-radius);
+        font-size: var(--record-card-text);
+        line-height: 1.45;
+    }
+
+    /* Satu rekod, satu kad. Tajuk lajur kekal tersedia untuk pembaca skrin. */
+    .portal-records-mobile :is(.staff-table-wrap, .report-table-wrap) {
+        margin-inline: 0;
+        padding: 0;
+        border: 0;
+        overflow: visible;
+        background: transparent;
+    }
+
+    .portal-records-mobile table[role="table"],
+    .portal-records-mobile table[role="table"] tbody {
+        display: block;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .portal-records-mobile table[role="table"] {
+        /* Letakkan tajuk yang disorok di dalam jadual supaya ia tidak memanjangkan halaman. */
+        position: relative;
+    }
+
+    .portal-records-mobile table[role="table"] thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .portal-records-mobile table[role="table"] tbody tr {
+        display: grid;
+        width: 100%;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+        margin-block: 8px 0;
+        border: 1px solid var(--portal-border);
+        background: var(--portal-surface);
+    }
+
+    .portal-records-mobile table[role="table"] tbody tr > :is(td, th) {
+        display: block;
+        width: auto;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: var(--portal-ink);
+        font-size: inherit;
+        text-align: start;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .portal-records-mobile table[role="table"] [data-label]::before {
+        display: block;
+        color: #52647d;
+        font-size: var(--record-card-label);
+        font-weight: 650;
+        content: attr(data-label);
+    }
+
+    .portal-records-mobile table[role="table"] tbody tr > [data-card-field="title"] {
+        grid-row: 1;
+        color: var(--portal-navy);
+        font-size: var(--record-card-text);
+        font-weight: 700;
+    }
+
+    .portal-records-mobile table[role="table"] tbody tr > [data-card-field="status"] {
+        grid-row: 2;
+        justify-self: start;
+        padding: 4px 8px;
+        border-radius: 8px;
+        background: #edf3fa;
+        font-weight: 650;
+    }
+
+    /* Butiran teknikal dan kos kekal dalam dialog aset yang boleh dibuka daripada kad. */
+    .asset-page table[role="table"] .asset-detail-trigger > td:not([data-card-field], [data-label="Kod aset"]) {
+        display: none;
+    }
+
+    .portal-records-mobile table[role="table"] [data-card-field="title"]::before {
+        display: none;
+    }
+
+    .portal-records-mobile table[role="table"] .asset-detail-trigger::after {
+        padding-block-start: 8px;
+        border-top: 1px solid var(--portal-border);
+        color: var(--portal-navy);
+        font-weight: 650;
+        content: "Lihat maklumat ›";
+    }
+
+    .portal-records-mobile table[role="table"] .asset-detail-trigger:active {
+        background: #edf3fa;
+    }
+
+    .portal-records-mobile table[role="table"] .asset-detail-trigger:focus-visible td {
+        outline: none;
+    }
+
+    /* Susun butiran pendek dalam dua lajur sambil mengekalkan perihal dan sejarah penuh. */
+    .complaint-page :is(.urus-info, .urus-card-head, .urus-meta, .complaint-status-maintenance) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .complaint-page .urus-meta {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin-top: 8px;
+    }
+
+    .complaint-page :is(.urus-info, .urus-search, .urus-card) {
+        margin-block-end: 8px;
+    }
+
+    .complaint-page .urus-info-count {
+        color: #52647d;
+        white-space: normal;
+    }
+
+    .complaint-page .card-title {
+        margin: 0;
+        font-size: var(--record-card-text);
+    }
+
+    .complaint-page :is(.meta-label, .card-id) {
+        font-size: var(--record-card-label);
+        letter-spacing: normal;
+        text-transform: none;
+    }
+
+    .complaint-page :is(.meta-value, .urus-desc, .card-status) {
+        font-size: var(--record-card-label);
+    }
+
+    .complaint-page .card-status {
+        max-width: 100%;
+        justify-self: start;
+        white-space: normal;
+    }
+
+    .complaint-page .card-status.b-new { color: #754800; }
+    .complaint-page .card-status.b-done { color: #165c36; }
+
+    .portal-records-mobile .complaint-asset-link {
+        display: inline-flex;
+        min-height: 44px;
+        align-items: center;
+    }
+
+    .portal-records-mobile :is(.urus-audit-history, .asset-audit-history, .report-chart) summary {
+        min-height: 44px;
+        padding-block: 8px;
+    }
+
+    .asset-page .asset-audit-history {
+        min-width: 0;
+    }
+
+    .asset-page .staff-heading:not(:has(.staff-heading-actions)) {
+        display: none;
+    }
+
+    /* Telefon memaparkan satu penapis bagi setiap kumpulan, dengan pautan asal sebagai sandaran. */
+    .asset-page .asset-summary-grid,
+    .asset-page.asset-mobile-filters-ready :is(.asset-tabs, .asset-detail-tabs) {
+        display: none;
+    }
+
+    .asset-page.asset-mobile-filters-ready .asset-mobile-filter {
+        display: grid;
+        gap: 4px;
+        color: var(--portal-navy);
+        font-size: var(--record-card-label);
+        font-weight: 650;
+    }
+
+    .asset-page .asset-mobile-filter select {
+        width: 100%;
+        min-width: 0;
+        min-height: 48px;
+        padding: 8px 12px;
+        border: 1px solid var(--portal-border);
+        border-radius: 8px;
+        background: var(--portal-surface);
+        color: var(--portal-ink);
+        font-size: 1rem;
+        font-weight: 400;
+    }
+
+    .asset-page .asset-tabs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 0;
+        overflow: visible;
+    }
+
+    .asset-page .asset-tab {
+        display: grid;
+        min-height: 48px;
+        place-content: center;
+        padding: 8px;
+        border-radius: 8px;
+        text-align: center;
+        white-space: normal;
+    }
+
+    .asset-page .asset-tab[aria-current="page"] {
+        border-color: var(--portal-navy);
+        background: var(--portal-navy);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    .asset-page .asset-detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .asset-page .asset-detail-grid > div {
+        padding: 8px;
+        border-radius: 8px;
+    }
+
+    .asset-page .asset-detail-grid :is(dt, dd) {
+        font-size: var(--record-card-label);
+    }
+
+    .asset-page .asset-detail-heading {
+        gap: 8px;
+        margin-bottom: 12px;
+    }
+
+    .asset-page .asset-detail-heading h2 {
+        font-size: 1.125rem;
+    }
+
+    /* Ringkaskan pemisah dalam dialog tanpa mengubah borang dan mesej validasi. */
+    .asset-page .asset-detail-complaint-filter {
+        margin-block: 8px 12px;
+        padding: 0;
+        border: 0;
+    }
+
+    .asset-page .asset-detail-complaint-filter h3 {
+        margin-bottom: 4px;
+        font-size: var(--record-card-label);
+    }
+
+    .asset-page dialog.staff-dialog {
+        max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+        margin: auto;
+        padding: 16px;
+        overflow-y: auto;
+        overflow-wrap: anywhere;
+    }
+
+    .report-page :is(.report-switch-container, .report-filter-feedback, .report-generator) {
+        margin-inline: var(--dashboard-inline);
+    }
+
+    .report-page .report-switch-container {
+        margin-top: 16px;
+        padding: 8px;
+    }
+
+    .report-page .report-section-switch {
+        gap: 8px;
+    }
+
+    .report-page .report-switch-button {
+        min-height: 48px;
+        padding: 8px;
+        border-radius: 8px;
+        background: #fff;
+        color: var(--portal-navy);
+        overflow-wrap: anywhere;
+    }
+
+    .report-page .report-switch-button[aria-pressed="true"] {
+        background: var(--portal-navy);
+        color: #fff;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    .report-page .report-filter-feedback {
+        min-height: 0;
+    }
+
+    .report-page .report-filter-feedback [role="status"] {
+        position: static;
+    }
+
+    .report-page .report-generator { gap: 16px; margin-block: 16px; }
+    .report-page :is(.report-card, .snap.report-chart) { overflow-wrap: anywhere; }
+    .report-page :is(.report-card h2, .report-chart h3) { font-size: 1rem; }
+    .report-page .report-section .lower { gap: 16px; padding: 16px var(--dashboard-inline) 0; }
+    .report-page .report-section > .lower:last-child { padding-bottom: 16px; }
+    .report-page :is(.report-pie-layout, .report-pie-legend) { grid-template-columns: minmax(0, 1fr); }
+
+    .report-page .report-fields label {
+        min-width: 0;
+    }
+
+    .report-page .report-actions {
+        /* Kekalkan satu baris dan bahagikan ruang mengikut tindakan yang tersedia. */
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .report-page .report-action {
+        display: flex;
+        min-width: 0;
+    }
+
+    .report-page .report-action .urus-btn {
+        display: flex;
+        width: 100%;
+        height: auto;
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: 4px;
+        padding: 8px 4px;
+        font-size: 0.8125rem;
+        line-height: 1.25;
+        text-align: center;
+    }
+
+    .report-page .report-action .urus-btn:hover {
+        transform: none;
+    }
+
+    .report-page .report-action svg {
+        flex: 0 0 auto;
+    }
+
+    .report-page .report-switch-button:hover {
+        transform: none;
+    }
+}

@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Queries;
+
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+class AssetDetailsQuery
+{
+    public function licenseRenewalHistory(LengthAwarePaginator $assets): Collection
+    {
+        // Ambil sejarah pembaharuan lesen untuk aset pada halaman ini.
+        return DB::table('asset_license')
+            ->whereIn('asset_ID', $assets->getCollection()->pluck('asset_ID'))
+            ->whereNotNull('renew_at')
+            ->orderByDesc('renew_at')
+            ->get(['asset_ID', 'renew_at', 'amount_paid', 'license_expiration_date'])
+            ->groupBy('asset_ID');
+    }
+
+    public function disposals(LengthAwarePaginator $assets): Collection
+    {
+        // Ambil rekod pelupusan untuk aset yang dipaparkan dalam satu pertanyaan.
+        return DB::table('asset_disposals')
+            ->whereIn('asset_ID', $assets->getCollection()->where('asset_status', 'Dilupuskan')->pluck('asset_ID'))
+            ->get()
+            ->keyBy('asset_ID');
+    }
+
+    public function maintenanceRecords(LengthAwarePaginator $assets): Collection
+    {
+        $maintenanceRecordsByAsset = collect();
+
+        if ($assets->isNotEmpty()) {
+            // Ambil aduan dan rekod penyelenggaraan bagi aset di halaman ini.
+            $maintenanceRecordsByAsset = DB::table('maintenance as m')
+                ->join('complaint as c', function ($join): void {
+                    $join->on('c.c_ID', '=', 'm.c_ID')
+                        ->on('c.asset_ID', '=', 'm.asset_ID');
+                })
+                ->leftJoin('staff as review_staff', 'review_staff.Staff_ID', '=', 'm.staff_review_by')
+                ->whereIn('m.asset_ID', $assets->getCollection()->pluck('asset_ID'))
+                ->select(
+                    'm.m_ID',
+                    'm.asset_ID',
+                    'm.c_ID',
+                    'm.m_date',
+                    'm.m_cost',
+                    'm.previous_m_total',
+                    'm.estimated_m_cost',
+                    'm.m_status',
+                    'm.m_type',
+                    'm.staff_review',
+                    'm.staff_review_by',
+                    DB::raw('(SELECT h.scheduled_date_to FROM maintenance_status_history AS h WHERE h.maintenance_id = m.m_ID AND h.scheduled_date_to IS NOT NULL ORDER BY h.id DESC LIMIT 1) AS scheduled_date'),
+                    'c.c_title',
+                    'c.nama as complaint_reporter',
+                    'c.department as complaint_department',
+                    'c.c_reporter_position as complaint_position',
+                    'c.c_damage_date as complaint_damage_date',
+                    'c.c_description as complaint_description',
+                    'c.c_date as complaint_date',
+                    'review_staff.Staff_Name as staff_review_author'
+                )
+                ->orderByDesc('m.m_ID')
+                ->get()
+                ->groupBy('asset_ID');
+        }
+
+        return $maintenanceRecordsByAsset;
+    }
+
+    public function maintenanceHistory(LengthAwarePaginator $assets): Collection
+    {
+        // Ambil sejarah perubahan untuk maklumat aduan dan penyelenggaraan.
+        return DB::table('maintenance_status_history as h')
+            ->join('maintenance as m', 'm.m_ID', '=', 'h.maintenance_id')
+            ->leftJoin('staff as s', 's.Staff_ID', '=', 'h.Staff_ID')
+            ->whereIn('m.asset_ID', $assets->getCollection()->pluck('asset_ID'))
+            ->select(
+                'm.asset_ID',
+                'h.maintenance_id',
+                'm.c_ID',
+                'h.change_type',
+                'h.status_from',
+                'h.status_to',
+                'h.scheduled_date_from',
+                'h.scheduled_date_to',
+                'h.m_date_from',
+                'h.m_date_to',
+                'h.m_cost_from',
+                'h.m_cost_to',
+                'h.Staff_ID',
+                'h.changed_at',
+                's.Staff_Name'
+            )
+            ->orderBy('h.changed_at')
+            ->orderBy('h.id')
+            ->get()
+            ->groupBy('asset_ID');
+    }
+}

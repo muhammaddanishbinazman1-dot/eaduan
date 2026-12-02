@@ -1,0 +1,336 @@
+// Bahagian fail: Pengurusan panel penapis laporan (AJAX) untuk elak reload penuh.
+// Tujuan: Kekalkan fungsi auto-filter semasa sambil asingkan kod daripada carta statik.
+
+import { closeReportSelects, enhanceReportSelects, focusReportFilter, reportFilterAtFocus, syncReportSelects } from './limited-selects.js';
+
+// Bahagian carta panel: Bina carta yang berubah ikut penapis (bulanan + kos).
+function initReportFilterCharts(container, showChartError) {
+    container.querySelectorAll('[data-report-filter-chart]').forEach((chartData) => {
+        const chartType = chartData.dataset.reportFilterChart;
+
+        if (chartType !== 'monthly' && chartType !== 'maintenance') {
+            return;
+        }
+
+        const chartElement = document.getElementById(
+            chartType === 'maintenance' ? 'monthlyMaintenanceCostChart' : 'monthlyComplaintChart'
+        );
+        const chartContainer = document.getElementById(
+            chartType === 'maintenance' ? 'maintenanceCostChartContainer' : 'monthlyComplaintChartContainer'
+        );
+        const chartError = document.getElementById(
+            chartType === 'maintenance' ? 'maintenanceCostChartError' : 'monthlyComplaintChartError'
+        );
+        const chartDetails = document.getElementById(
+            chartType === 'maintenance' ? 'maintenanceCostData' : 'monthlyComplaintData'
+        );
+
+        const handleChartError = (error) => {
+            chartContainer.hidden = true;
+            showChartError(chartError);
+            chartDetails.open = true;
+            console.error(`Carta ${chartType} laporan gagal dimuatkan:`, error);
+        };
+
+        if (!chartElement || !chartContainer || !chartError || !chartDetails) {
+            console.error(new Error(`Elemen carta laporan "${chartType}" tidak lengkap.`));
+            return;
+        }
+
+        if (typeof Chart === 'undefined') {
+            handleChartError('Chart.js tidak tersedia.');
+            return;
+        }
+
+        try {
+            const chartRows = JSON.parse(chartData.textContent);
+            const labels = chartRows.map((row) => row.label);
+            const values = chartRows.map((row) => row.jumlah);
+            const isMaintenanceChart = chartType === 'maintenance';
+            const formatRinggit = (value) => `RM ${new Intl.NumberFormat('ms-MY', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+            }).format(value)}`;
+
+            new Chart(chartElement, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: isMaintenanceChart ? 'Kos penyelenggaraan' : 'Bilangan aduan',
+                        data: values,
+                    }],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    interaction: { mode: 'index', intersect: false },
+                    ...(isMaintenanceChart
+                        ? {
+                            plugins: {
+                                tooltip: {
+                                    callbacks: {
+                                        label: (context) => formatRinggit(context.parsed.y),
+                                    },
+                                },
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    ticks: { callback: formatRinggit },
+                                },
+                            },
+                        }
+                        : {
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    ticks: { precision: 0 },
+                                },
+                            },
+                        }),
+                },
+            });
+        } catch (error) {
+            handleChartError(error);
+        }
+    });
+}
+
+export function showReportSessionExpired() {
+    const message = document.getElementById('reportSessionExpired');
+    if (message) {
+        message.hidden = false;
+    }
+}
+
+// Bahagian eksport: Inisialisasi auto-filter panel dengan kemas kini separa.
+export function initReportFilters(showSystemAlert, showChartError, chartsReady = () => true) {
+    const reportContent = document.querySelector('.report-page .dash-content');
+    const status = document.getElementById('reportFilterStatus');
+    const errorMessage = document.getElementById('reportFilterError');
+    const retryButton = document.getElementById('reportFilterRetry');
+
+    if (!reportContent || !status || !errorMessage || !retryButton) {
+        return;
+    }
+
+    const activeRequests = new Map();
+    let reportUrl = new URL(window.location.href);
+    let retryLastRequest = null;
+    let statusTimer;
+
+    enhanceReportSelects(document.getElementById('reportGenerator'));
+
+    const syncHiddenFilters = () => {
+        document.querySelectorAll(
+            '.report-page form[data-report-fragment] input[type="hidden"][name]'
+        ).forEach((input) => {
+            const value = reportUrl.searchParams.get(input.name);
+
+            if (value !== null) {
+                input.value = value;
+            }
+        });
+    };
+
+    const updateBusyStatus = () => {
+        if (activeRequests.size > 0) {
+            status.hidden = false;
+            status.textContent = 'Mengemas kini laporan...';
+        } else if (status.textContent === 'Mengemas kini laporan...') {
+            status.hidden = true;
+            status.textContent = '';
+        }
+    };
+
+    const loadReportPanel = async (panelId) => {
+        const previousRequest = activeRequests.get(panelId);
+        previousRequest?.abort();
+
+        const request = new AbortController();
+        activeRequests.set(panelId, request);
+        const pendingPanel = document.getElementById(panelId);
+        pendingPanel?.setAttribute('aria-busy', 'true');
+        if (panelId === 'reportGenerator') {
+            const submitButton = pendingPanel?.querySelector('.report-submit button[type="submit"]');
+            if (submitButton) {
+                // Elakkan penjanaan berdasarkan pratonton penapis sebelumnya.
+                submitButton.disabled = true;
+            }
+        }
+        errorMessage.hidden = true;
+        retryButton.hidden = true;
+        retryLastRequest = null;
+        window.clearTimeout(statusTimer);
+        updateBusyStatus();
+
+        try {
+            // Kekalkan tab yang sepadan dengan fragmen semasa pengguna mencuba semula.
+            const requestUrl = new URL(reportUrl);
+            requestUrl.searchParams.set('section', panelId === 'reportGenerator' ? 'laporan' : 'analisis');
+            const response = await fetch(requestUrl, {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-Report-Fragment': panelId,
+                },
+                signal: request.signal,
+            });
+
+            if (response.status === 401) {
+                if (!request.signal.aborted) {
+                    closeReportSelects();
+                    showReportSessionExpired();
+                }
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error(`Penapis laporan gagal (${response.status}).`);
+            }
+
+            const responseDocument = new DOMParser().parseFromString(
+                await response.text(),
+                'text/html'
+            );
+            const updatedPanel = responseDocument.getElementById(panelId);
+            const currentPanel = document.getElementById(panelId);
+
+            if (!updatedPanel || !currentPanel) {
+                throw new Error(`Panel laporan "${panelId}" tiada dalam respons.`);
+            }
+
+            if (request.signal.aborted) {
+                return;
+            }
+
+            if (typeof Chart !== 'undefined') {
+                currentPanel.querySelectorAll('canvas').forEach((canvas) => {
+                    Chart.getChart(canvas)?.destroy();
+                });
+            }
+
+            const focusedFilter = reportFilterAtFocus(document.activeElement);
+            const restoreFocus = focusedFilter && currentPanel.contains(focusedFilter);
+            const scrollPosition = reportContent.scrollTop;
+            if (panelId === 'reportGenerator') {
+                // Tutup panel asal sebelum fragmen dibuang dan bina semula kawalan baharu.
+                enhanceReportSelects(updatedPanel);
+            }
+            currentPanel.replaceWith(updatedPanel);
+            if (chartsReady()) {
+                initReportFilterCharts(updatedPanel, showChartError);
+            }
+            if (restoreFocus) {
+                // Kekalkan fokus papan kekunci tanpa menatal ke penapis selepas kemas kini.
+                focusReportFilter(updatedPanel.querySelector(`select[name="${CSS.escape(focusedFilter.name)}"]`));
+            }
+            reportContent.scrollTop = scrollPosition;
+
+            // Kekalkan tab semasa jika pengguna menukarnya semasa penapis dimuatkan.
+            const historyUrl = new URL(reportUrl);
+            const currentUrl = new URL(window.location.href);
+            historyUrl.searchParams.set('section', currentUrl.searchParams.get('section') || 'laporan');
+            window.history.replaceState(
+                window.history.state,
+                '',
+                `${historyUrl.pathname}${historyUrl.search}${historyUrl.hash}`
+            );
+            errorMessage.hidden = true;
+            status.hidden = false;
+            status.textContent = 'Selesai.';
+            statusTimer = window.setTimeout(() => {
+                if (activeRequests.size === 0) {
+                    status.hidden = true;
+                }
+            }, 1800);
+        } catch (error) {
+            // Respons lama mungkin gagal semasa pembatalan dan tidak patut memaparkan alert.
+            if (request.signal.aborted || error.name === 'AbortError') {
+                return;
+            }
+
+            console.error(error);
+            closeReportSelects();
+            const retryRequest = () => loadReportPanel(panelId);
+            retryLastRequest = retryRequest;
+            retryButton.hidden = false;
+            // Butang cuba lagi kekal tersedia selepas mesej ditutup.
+            showSystemAlert({
+                icon: 'error',
+                title: 'Penapis laporan gagal',
+                text: errorMessage.textContent.trim(),
+                confirmButtonText: 'OK',
+            }).catch((alertError) => {
+                if (retryLastRequest === retryRequest) {
+                    errorMessage.hidden = false;
+                }
+                console.error('Alert penapis gagal dipaparkan:', alertError);
+            });
+        } finally {
+            if (activeRequests.get(panelId) === request) {
+                activeRequests.delete(panelId);
+                document.getElementById(panelId)?.removeAttribute('aria-busy');
+                updateBusyStatus();
+            }
+        }
+    };
+
+    reportContent.addEventListener('change', (event) => {
+        if (!(event.target instanceof HTMLSelectElement)) {
+            return;
+        }
+
+        const filter = event.target;
+        const form = filter.form;
+        const panelId = form?.dataset.reportFragment;
+
+        if (!form || !panelId || !document.getElementById(panelId)) {
+            return;
+        }
+
+        const isReportGenerator = panelId === 'reportGenerator';
+        if (isReportGenerator) {
+            const { form_type: formType, asset_id: asset, complaint_id: complaint } = form.elements;
+            const isBlankForm = formType.value === 'KEW.PA-10(Kosong)';
+
+            // Kod aduan mesti sepadan dengan aset dan jenis borang semasa.
+            if (filter === formType || filter === asset) {
+                complaint.value = '';
+                complaint.disabled = true;
+            }
+            asset.disabled = isBlankForm;
+            if (isBlankForm) {
+                asset.value = '';
+            }
+            syncReportSelects(form);
+        }
+
+        reportUrl.searchParams.set('section', isReportGenerator ? 'laporan' : 'analisis');
+        form.querySelectorAll('select[name]').forEach((select) => {
+            if (select.disabled) {
+                reportUrl.searchParams.delete(select.name);
+            } else {
+                reportUrl.searchParams.set(select.name, select.value);
+            }
+        });
+        // Kembali ke halaman pertama apabila penapis berkaitan berubah.
+        if (form.dataset.reportResetPage) {
+            reportUrl.searchParams.delete(form.dataset.reportResetPage);
+        }
+        syncHiddenFilters();
+        loadReportPanel(panelId);
+    });
+
+    retryButton.addEventListener('click', () => {
+        retryLastRequest?.();
+    });
+
+    const renderCharts = () => initReportFilterCharts(reportContent, showChartError);
+    if (chartsReady()) {
+        renderCharts();
+    }
+
+    return renderCharts;
+}

@@ -1,0 +1,736 @@
+.report-switch-container {
+    margin: 24px 34px 0;
+    padding: 10px;
+    border: 1px solid #dce2eb;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.report-section-switch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+/* Sediakan ruang suis sebelum JavaScript mengaktifkan butangnya. */
+.report-switch-container[hidden] {
+    display: block;
+    visibility: hidden;
+}
+
+.report-section[hidden] {
+    display: none;
+}
+
+/* Suis menggunakan warna portal dan keadaan semantik aria-pressed. */
+.report-switch-button {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--portal-blue);
+    border-radius: 24px;
+    background: var(--portal-blue);
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    line-height: 1.5;
+    cursor: pointer;
+    transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.report-switch-button:is(:hover, [aria-pressed="true"]) {
+    background: var(--portal-blue-dark);
+    border-color: var(--portal-blue-dark);
+}
+
+.report-switch-button:hover {
+    box-shadow: 0 4px 10px rgb(21 51 102 / 22%);
+    transform: translateY(-2px);
+}
+
+.report-switch-button[aria-pressed="true"]:hover {
+    background: #153896;
+    border-color: #153896;
+}
+
+.report-switch-button:focus-visible {
+    outline: 3px solid var(--portal-navy);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .report-switch-button {
+        transition: none;
+    }
+
+    .report-switch-button:hover {
+        transform: none;
+    }
+}
+
+.report-filter-feedback {
+    position: relative;
+    flex: 0 0 auto;
+    margin: 0 34px;
+    min-height: 30px;
+}
+
+/* Mesej sementara berkongsi ruang sedia ada tanpa mengalihkan panel. */
+.report-filter-feedback [role="status"] {
+    position: absolute;
+    inset: 4px 0 auto;
+    margin: 0;
+}
+
+.report-page .dash-content {
+    scrollbar-gutter: stable;
+}
+
+.report-generator {
+    display: grid;
+    /* Benarkan kad mengecil supaya hanya jadual ditatal pada mobile device. */
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    margin: 20px 34px;
+}
+
+.report-card {
+    padding: 22px;
+    border: 1px solid #dce2eb;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.report-card h2 {
+    font-size: 1.15rem;
+    color: #0c3268;
+}
+
+.report-fields {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 12px;
+}
+
+.report-fields label {
+    display: grid;
+    /* Elakkan pilihan panjang melebarkan borang pada mobile device. */
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+    min-width: 180px;
+    max-width: 100%;
+    font-weight: 600;
+}
+
+.report-fields :is(select, input, .report-select-trigger) {
+    min-height: 46px;
+    max-width: 100%;
+    padding: 8px 12px;
+    border: 1px solid #cbd6e7;
+    border-radius: 9px;
+    background: #fff;
+    color: #172f54;
+    font: inherit;
+    font-weight: 400;
+}
+
+.report-fields :is(select:disabled, .report-select-trigger[aria-disabled="true"]) {
+    background: #f3f5f8;
+    color: #52657e;
+}
+
+/* Letak pemilih bertatal tepat pada ruang select asal agar susun atur borang kekal. */
+.report-fields :is(.report-select-source, .report-select-trigger) {
+    grid-area: 2 / 1;
+    min-inline-size: 0;
+}
+
+.report-fields .report-select-source {
+    visibility: hidden;
+}
+
+.report-fields .report-select-trigger {
+    position: relative;
+    align-content: center;
+    padding-inline-end: 32px;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.report-fields .report-select-trigger::after {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: 15px;
+    width: 7px;
+    height: 7px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-75%) rotate(45deg);
+    content: '';
+}
+
+.report-fields .report-select-trigger[aria-disabled="true"] {
+    cursor: default;
+}
+
+.report-fields .report-select-trigger:focus-visible {
+    outline: 2px solid #2351ad;
+    outline-offset: 2px;
+}
+
+.report-select-options {
+    --report-select-row: max(44px, 2.75em);
+    box-sizing: border-box;
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    border: 1px solid #cbd6e7;
+    border-radius: 9px;
+    max-block-size: min(var(--report-select-room), calc(var(--report-select-row) * var(--report-select-visible-rows) + 2px));
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: #fff;
+    color: #172f54;
+    box-shadow: 0 4px 12px rgb(16 41 79 / 14%);
+    font-weight: 400;
+}
+
+.report-select-options[data-open-above] {
+    transform: translateY(-100%);
+}
+
+.report-select-options [role="option"] {
+    min-block-size: var(--report-select-row);
+    align-content: center;
+    padding: 8px 12px;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+/* Kod aset menunjukkan sorotan hanya semasa hover atau navigasi papan kekunci. */
+.report-select-options:where(:not(#report-options-asset_id)) [aria-selected="true"] {
+    background: #e7eef8;
+    font-weight: 600;
+}
+
+.report-select-options :is(.is-active, [role="option"]:hover) {
+    background: #1967d2;
+    color: #fff;
+}
+
+@media (max-width: 700px) {
+    .report-fields .report-select-trigger {
+        min-height: 48px;
+        font-size: 1rem;
+    }
+}
+
+.report-submit .urus-btn {
+    min-height: 46px;
+    padding: 8px 18px;
+    border: 1px solid;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+/* Bezakan butang jana semasa penapis sedang dimuatkan, dengan saiz yang sama. */
+.portal-ui .report-submit .urus-btn:disabled {
+    border-color: #cbd6e7;
+    background: #e9eef5;
+    color: #52657e;
+    cursor: not-allowed;
+    transition: none;
+}
+
+.report-actions {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+}
+
+.report-action .urus-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100px;
+    height: 40px;
+    padding: 8px;
+    border: 1px solid;
+    cursor: pointer;
+}
+
+.report-action svg {
+    width: 20px;
+    height: 20px;
+}
+
+.report-details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 30px;
+    margin: 22px 0;
+}
+
+/* Kekalkan butiran panjang dalam ruang mobile device. */
+.report-details > div {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.report-details dd {
+    margin: 4px 0 0;
+}
+
+.report-table-wrap {
+    overflow-x: auto;
+}
+
+.report-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.report-table th, .report-table td {
+    padding: 12px;
+    border-bottom: 1px solid #dce2eb;
+    text-align: center;
+}
+
+.report-table th {
+    background: #e9eff9;
+}
+
+.report-table a[data-report-open] {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+}
+
+/* Warna sepadan dengan baris aset dan turut meliputi kad laporan pada mobile. */
+.report-page .report-table tbody tr[data-report-open-row] {
+    cursor: pointer;
+}
+
+.report-page .report-table tbody tr[data-report-open-row]:is(:active, :focus-within) {
+    background: #e8edf5;
+}
+
+@media (hover: hover) {
+    .report-page .report-table tbody tr[data-report-open-row]:hover {
+        background: #e8edf5;
+    }
+}
+
+.report-filter-feedback p {
+    margin: 8px 0;
+}
+
+.report-filter-feedback [role="alert"] {
+    color: #8b2525;
+}
+
+.report-filter-feedback button {
+    padding: 6px 12px;
+    border: 1px solid #0c447c;
+    border-radius: 6px;
+    background: #0c447c;
+    color: #fff;
+    cursor: pointer;
+}
+
+.report-filter-feedback button[hidden] {
+    display: none;
+}
+
+.portal-ui .dash-content > .footer {
+    margin-top: auto;
+}
+
+/* Padatkan borang dan butang laporan pada mobile device. */
+@media (max-width: 600px) {
+    .report-switch-container {
+        margin-right: 16px;
+        margin-left: 16px;
+    }
+    .report-generator {
+        margin-right: 16px;
+        margin-left: 16px;
+    }
+    .report-fields label {
+        width: 100%;
+    }
+
+    .report-card {
+        padding: 16px;
+    }
+
+    .report-action .urus-btn {
+        width: 44px;
+        height: 44px;
+    }
+
+    /* Pastikan kawalan halaman tidak melimpah pada mobile device yang sempit. */
+    .report-generator .record-pagination-nav {
+        max-width: 100%;
+    }
+
+    .report-generator .record-pagination-jump {
+        min-width: 0;
+    }
+
+    .report-generator .record-pagination-count {
+        min-width: 0;
+        white-space: normal;
+    }
+}
+
+.portal-ui .dash-content .report-chart,
+.portal-ui .dash-content .report-chart :is(h3, h4, p, label, select, option, li, summary, strong, span) {
+    color: #000;
+}
+
+/* Hadkan tinggi senarai Analisis sambil mengekalkan tajuk dan penapis di luar kawasan tatal. */
+#analysisSection {
+    --report-analysis-list-height: min(20rem, 40dvh);
+}
+
+#analysisSection .report-chart {
+    min-width: 0;
+}
+
+#analysisSection :is(details > ul, details > ol, .report-aging-chart > .report-aging-list, .report-pie-legend) {
+    max-block-size: var(--report-analysis-list-height);
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+    #analysisSection {
+        --report-analysis-list-height: min(15rem, 35dvh);
+    }
+
+    /* Hadkan lebar canvas asal sementara menunggu Chart.js menetapkan saiznya. */
+    #analysisSection canvas {
+        max-inline-size: 100%;
+    }
+}
+
+/* Susun carta bulat dan penerangannya. */
+.report-pie-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    margin: 24px auto 0;
+}
+
+.report-pie {
+    position: relative;
+    width: min(280px, 72vw);
+    aspect-ratio: 1;
+}
+
+.report-pie canvas {
+    position: absolute;
+    inset: 0;
+}
+
+.report-pie[hidden],
+.report-pie-error[hidden] {
+    display: none;
+}
+
+.report-pie-error {
+    color: #8b2525;
+}
+
+.report-pie-legend {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+    width: min(760px, 100%);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.report-pie-legend-item {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
+    color: #666;
+    font-size: 13px;
+}
+
+.report-pie-swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+}
+
+.report-pie-name {
+    overflow-wrap: anywhere;
+}
+
+.report-pie-stat {
+    grid-column: 2;
+    color: #333;
+    font-size: 12px;
+}
+
+@media (max-width: 600px) {
+    .report-pie-legend {
+        grid-template-columns: 1fr;
+    }
+}
+
+.report-monthly-chart {
+    position: relative;
+    width: 100%;
+    height: clamp(260px, 42vw, 380px);
+    margin-top: 20px;
+}
+
+.report-monthly-chart[hidden] {
+    display: none;
+}
+
+.report-analysis-chart {
+    position: relative;
+    width: 100%;
+    height: clamp(280px, 42vw, 380px);
+    margin-top: 20px;
+}
+
+.report-asset-chart {
+    height: clamp(300px, 50vw, 440px);
+}
+
+.report-analysis-chart[hidden] {
+    display: none;
+}
+
+/* Benarkan kad mengecil dan nama unit panjang membalut pada skrin sempit. */
+.report-asset-statistics > .report-chart {
+    min-width: 0;
+}
+
+/* Padankan susunan penapis kategori dan tahun dengan penapis aduan sedia ada. */
+.report-aging-filter.report-asset-statistics-filter {
+    align-items: stretch;
+    flex-direction: column;
+    justify-content: center;
+    max-width: 420px;
+    margin-inline: auto;
+}
+
+.report-asset-statistics-filter label {
+    font-size: 17px;
+    text-align: center;
+}
+
+.report-aging-filter.report-asset-statistics-filter select {
+    width: 100%;
+    min-width: 0;
+}
+
+.report-asset-statistics-filter[hidden] {
+    display: none;
+}
+
+/* Gunakan skala dan ruang yang sama untuk membandingkan kedua-dua status lesen. */
+.report-license-status {
+    display: grid;
+    gap: 16px;
+    margin: 14px 0;
+    padding: 0;
+    list-style: none;
+}
+
+.report-license-status-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.report-license-meter {
+    --license-meter-color: #257456;
+    display: block;
+    width: 100%;
+    height: 12px;
+    margin: 6px 0;
+    appearance: none;
+    border: 0;
+    border-radius: 6px;
+    background: #e7edf5;
+}
+
+.report-license-meter--inactive {
+    --license-meter-color: #ac4148;
+}
+
+.report-license-meter::-webkit-meter-bar {
+    border: 0;
+    border-radius: 6px;
+    background: #e7edf5;
+}
+
+.report-license-meter::-webkit-meter-optimum-value {
+    border-radius: 6px;
+    background: var(--license-meter-color);
+}
+
+.report-license-meter::-moz-meter-bar {
+    border-radius: 6px;
+    background: var(--license-meter-color);
+}
+
+.report-unit-table {
+    margin-top: 12px;
+}
+
+.report-unit-table tbody th[scope="row"] {
+    background: transparent;
+    overflow-wrap: anywhere;
+    text-align: left;
+}
+
+.report-year-button{
+    padding: 8px 16px;
+    border: 1px solid #e2e6ec;
+    border-radius: 8px;
+    background: #0c447c;
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.report-chart select[name="year"],
+.report-chart select[name="maintenance_year"],
+.report-chart select[name="department_year"],
+.report-chart select[name="department_month"] {
+    padding: 4px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: lightgrey;
+    color: #1f2937;
+    font: inherit;
+}
+
+.report-year-button:hover {
+    border-color: #0b3d62;
+    background: #0b3d62;
+}
+
+.report-year-button:focus-visible {
+    outline: 3px solid #8ab4d8;
+    outline-offset: 2px;
+}
+
+.report-aging-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 16px 0 20px;
+}
+
+.snap.report-aging-chart {
+    flex: 0 1 calc(50% - 9px);
+    text-align: center;
+}
+
+.report-aging-filter select {
+    min-width: 180px;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: lightgrey;
+    color: #1f2937;
+    font: inherit;
+}
+
+.report-aging-list {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.report-aging-list li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: #f3f4f6;
+    color: #1f2937;
+}
+
+@media (max-width: 600px) {
+    .snap.report-aging-chart {
+        flex-basis: 100%;
+    }
+
+    .report-aging-filter {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .report-aging-filter select, .report-aging-filter button { width: 100%; }
+}
+
+.snap.report-aging-chart > h3 {
+    font-size: 16px;
+    text-align: center;
+}
+
+.report-department-summary {
+    text-align: left;
+}
+
+.report-department-no-complaints {
+    margin-top: 16px;
+}
+
+.snap.report-aging-chart .report-aging-filter {
+    align-items: stretch;
+    flex-direction: column;
+    max-width: 420px;
+    margin: 16px auto 20px;
+}
+
+.snap.report-aging-chart .report-aging-filter label {
+    text-align: center;
+    font-size: 17px;
+}
+
+.snap.report-aging-chart .report-aging-filter select,
+.snap.report-aging-chart .report-aging-filter button {
+    width: 100%;
+}
+
+.snap.report-aging-chart .report-aging-list {
+    max-width: 420px;
+    margin: 0 auto;
+}
+
+.snap.report-aging-chart .report-aging-list li {
+    justify-content: center;
+    gap: 10px;
+    font-size: 17px;
+    padding: 14px;
+}
+
+.snap.report-aging-chart .report-aging-list strong {
+    font-size: 18px;
+}

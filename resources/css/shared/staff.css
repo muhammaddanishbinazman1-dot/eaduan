@@ -1,0 +1,481 @@
+.staff-content {
+    gap: 0;
+    padding: 0;
+}
+
+.staff-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+}
+
+.staff-heading-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.staff-heading h2 {
+    color: #0C447C;
+    font-size: 20px;
+}
+
+.staff-heading p {
+    margin-top: 4px;
+    color: #6b7280;
+    font-size: 13px;
+}
+
+.staff-search {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.staff-search label {
+    color: #4b5563;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.staff-search input {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid #dfe3e8;
+    border-radius: 6px;
+    background: #fff;
+    color: #1a2233;
+    font: inherit;
+}
+
+/* Jadual yang lebar boleh ditatal tanpa melebarkan seluruh halaman. */
+.staff-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    padding: 14px 20px 20px;
+    border-radius: 12px;
+    background: lightgrey;
+}
+
+.staff-table {
+    width: 100%;
+    min-width: 900px;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+
+.staff-table th,
+.staff-table td {
+    border: 2px solid #111;
+    padding: 16px 14px;
+    text-align: left;
+    background: #f9fafb;
+}
+
+.staff-table th {
+    color: #000;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    text-align: center;
+}
+
+.staff-table td {
+    color: #4a4060;
+    font-size: 14px;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
+.staff-table tbody tr:hover td {
+    background: bisque;
+}
+.staff-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.staff-actions form {
+    margin: 0;
+}
+
+.staff-content .urus-btn,
+.staff-dialog-actions .urus-btn {
+    padding: 8px 13px;
+    border: 1px solid #0C447C;
+    border-radius: 6px;
+    background: #0C447C;
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.staff-content .urus-btn:hover {
+    background: #0b3d62;
+}
+
+.staff-dialog {
+    width: min(460px, calc(100% - 32px));
+    max-height: calc(100vh - 32px);
+    margin: auto;
+    padding: 24px;
+    overflow-y: auto;
+    border: 1px solid #dfe3e8;
+    border-radius: 8px;
+    background: #fff;
+    color: #1a2233;
+}
+
+.staff-dialog::backdrop {
+    background: rgb(11 35 55 / 45%);
+}
+
+.staff-dialog h2 {
+    margin-bottom: 18px;
+    color: #0C447C;
+    font-size: 20px;
+}
+
+.staff-dialog label {
+    display: block;
+    margin: 12px 0 5px;
+    color: #374151;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.staff-dialog input,
+.staff-dialog select {
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 1px solid #cdd4da;
+    border-radius: 5px;
+    background: #fff;
+    color: #1a2233;
+    font: inherit;
+}
+
+.staff-dialog [hidden] {
+    display: none;
+}
+
+.staff-dialog p {
+    margin-top: 5px;
+    color: #6b7280;
+    font-size: 11px;
+}
+
+/* Gunakan dua lajur pada desktop untuk mengurangkan skrol ketika melampirkan fail. */
+.staff-dialog.notice-dialog {
+    width: min(900px, calc(100% - 32px));
+    scroll-padding-bottom: 72px;
+}
+
+.notice-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+        "message attachments"
+        "message recipients";
+    column-gap: 24px;
+}
+
+.notice-form-message {
+    grid-area: message;
+}
+
+.notice-form-attachments {
+    grid-area: attachments;
+}
+
+.notice-form-recipients {
+    grid-area: recipients;
+}
+
+.notice-form-grid textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 200px;
+    padding: 8px 10px;
+    resize: vertical;
+    border: 1px solid #cdd4da;
+    border-radius: 5px;
+    color: inherit;
+    font: inherit;
+}
+
+.notice-dialog .staff-dialog-actions {
+    position: sticky;
+    bottom: 0;
+    padding-top: 12px;
+    background: #fff;
+}
+
+/* Paparkan nama penuh fail tanpa melebarkan dialog staf. */
+.notice-dialog .notice-file-list {
+    display: grid;
+    gap: 6px;
+    margin: 8px 0;
+    padding-inline-start: 0;
+    list-style: none;
+}
+
+.notice-dialog .notice-file-list[hidden] {
+    display: none;
+}
+
+.notice-file-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    overflow-wrap: anywhere;
+}
+
+.notice-file-list button {
+    display: inline-grid;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 auto;
+    place-items: center;
+    padding: 0;
+    border: 1px solid;
+}
+
+.notice-file-list button svg {
+    width: 20px;
+    height: 20px;
+}
+
+.notice-attachment-error {
+    margin-top: 6px;
+    color: #9f2727;
+}
+
+.staff-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 20px;
+}
+.staff-body {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 28px 34px 18px;
+}
+
+.staff-content .kenalan {
+    margin-top: auto;
+}
+
+.staff-content .footer {
+    margin-top: 0;
+}
+
+/* Alihkan penerima ke bawah kandungan apabila senarai lampiran memenuhi ruang menegak. */
+@media (width > 700px) and (max-height: 880px) {
+    .notice-form-grid:has(#noticeImageList > :nth-child(4)):has(#noticePdfList:not([hidden])):has(#noticeRecipients:not([hidden])) {
+        grid-template-areas:
+            "message attachments"
+            "recipients attachments";
+    }
+}
+
+@media (max-width: 700px) {
+    .staff-content {
+        padding: 0;
+    }
+
+    .staff-body {
+    padding: 20px 14px 18px;
+}
+
+    .staff-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .staff-heading-actions {
+        flex-wrap: wrap;
+    }
+
+    .staff-dialog {
+        padding: 18px;
+    }
+
+    .notice-form-grid {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto;
+        grid-template-areas:
+            "message"
+            "attachments"
+            "recipients";
+    }
+}
+
+.staff-search-controls {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+}
+
+.staff-search-controls input {
+    flex: 1;
+    min-width: 0;
+}
+
+.staff-search-controls .urus-btn {
+    flex: 0 0 auto;
+}
+
+@media (max-width: 500px) {
+    .staff-search-controls {
+        flex-direction: column;
+    }
+}
+
+.staff-content .status-message {
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    border-radius: 5px;
+    font-size: 13px;
+}
+
+.staff-content .status-message.success {
+    background: #dcf3e2;
+    color: #1f6038;
+}
+
+.staff-content .status-message.error {
+    background: #fadada;
+    color: #8b2525;
+}
+
+
+
+.staff-detail-trigger {
+    cursor: pointer;
+}
+
+.staff-detail-trigger:focus-visible td {
+    outline: 2px solid #0c447c;
+    outline-offset: -2px;
+}
+
+.staff-dialog.staff-detail-dialog {
+    width: min(760px, calc(100vw - 32px));
+    padding: 28px;
+    border-radius: 12px;
+}
+
+.staff-detail-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.staff-detail-heading p {
+    margin: 0 0 4px;
+    color: #637189;
+    font-size: 13px;
+}
+
+.staff-detail-heading h2 {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.staff-detail-close {
+    /* Samakan kotak pangkah dengan paparan maklumat aset. */
+    display: inline-grid;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid #dce2eb;
+    border-radius: 9px;
+    background: #fff;
+    color: #17345f;
+    font: inherit;
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.staff-detail-close:hover {
+    background: #e8edf5;
+}
+
+.staff-detail-close:focus-visible {
+    outline: 2px solid #0c447c;
+    outline-offset: 3px;
+}
+
+.staff-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+}
+
+.staff-detail-grid div {
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid #dce2eb;
+    border-radius: 8px;
+    background: #f8fafc;
+}
+
+.staff-detail-grid dt {
+    color: #637189;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.staff-detail-grid dd {
+    margin: 5px 0 0;
+    color: #17345f;
+    overflow-wrap: anywhere;
+}
+
+.staff-detail-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid #dce2eb;
+}
+
+.staff-detail-actions form {
+    margin: 0;
+}
+
+.staff-detail-actions .urus-btn {
+    padding: 8px 13px;
+    border: 1px solid;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+@media (max-width: 600px) {
+    .staff-dialog.staff-detail-dialog {
+        padding: 18px;
+    }
+
+    .staff-detail-grid {
+        grid-template-columns: 1fr;
+    }
+}

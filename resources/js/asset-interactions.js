@@ -1,0 +1,519 @@
+// Sembunyikan sandaran teks semasa alert dipaparkan, dan pulihkan jika alert gagal.
+export async function showAssetFeedback(showSystemAlert, document, validationErrors = []) {
+    const feedback = [
+        ['assetSessionErrorFallback', 'error', 'Ralat'],
+        ['assetStatusUpdatedFallback', 'success', 'Berjaya'],
+        ['assetStatusErrorFallback', 'error', 'Kemaskini gagal'],
+        ['completedStatusErrorFallback', 'error', 'Kemaskini gagal'],
+        ['assetValidationErrorFallback', 'error', 'Kemaskini gagal'],
+        ['assetDisposalErrorFallback', 'error', 'Kemaskini gagal'],
+    ].map(([id, icon, title]) => ({ id, icon, title, fallback: document.getElementById(id) }))
+        .filter(({ fallback }) => fallback);
+    const hasValidationErrors = feedback.some(({ id }) =>
+        id === 'completedStatusErrorFallback' || id === 'assetValidationErrorFallback'
+    );
+    const fieldErrors = hasValidationErrors
+        ? Array.from(document.querySelectorAll('span.asset-error'))
+        : [];
+
+    const editDialog = document.getElementById('assetEditDialog');
+    if (feedback.length > 0 && editDialog?.open) {
+        editDialog.close();
+    }
+
+    feedback.forEach(({ fallback }) => { fallback.hidden = true; });
+    fieldErrors.forEach((element) => { element.hidden = true; });
+
+    for (const { id, icon, title, fallback } of feedback) {
+        const isValidationError = id === 'completedStatusErrorFallback' || id === 'assetValidationErrorFallback';
+        const openDialogs = document.querySelectorAll('dialog[open]');
+
+        try {
+            await showSystemAlert({
+                target: openDialogs[openDialogs.length - 1] || document.body,
+                icon,
+                title,
+                text: isValidationError && validationErrors.length > 0
+                    ? validationErrors.join('\n')
+                    : fallback.textContent,
+                confirmButtonText: 'OK',
+            });
+        } catch (error) {
+            fallback.hidden = false;
+            if (isValidationError) {
+                fieldErrors.forEach((element) => { element.hidden = false; });
+            }
+            console.error('Alert aset gagal dipaparkan:', error);
+        }
+    }
+}
+
+// Guna medan yang sama semasa menyimpan dan membandingkan nilai asal borang aset.
+export function readAssetEditValues(form) {
+    return Array.from(new FormData(form).entries()).filter(([name]) => ![
+        '_token',
+        '_method',
+        'complaint_filter',
+        'asset_version',
+        'return_category',
+        'return_q',
+        'return_page',
+    ].includes(name));
+}
+
+export function initAssetComplaintOptionLabels() {
+    const results = document.getElementById('assetResults');
+    if (!results) {
+        return;
+    }
+
+    const mobileViewport = window.matchMedia('(max-width: 700px)');
+    const optionSelector = 'option[data-mobile-complaint-label]';
+    const desktopLabels = new WeakMap();
+
+    const syncLabel = (option) => {
+        if (!desktopLabels.has(option)) {
+            desktopLabels.set(option, option.textContent);
+        }
+        const label = mobileViewport.matches ? option.dataset.mobileComplaintLabel : desktopLabels.get(option);
+        if (option.textContent !== label) {
+            option.textContent = label;
+        }
+    };
+    const syncOptions = (root) => root.querySelectorAll(optionSelector).forEach(syncLabel);
+
+    syncOptions(results);
+    mobileViewport.addEventListener('change', () => syncOptions(results));
+
+    // Terapkan label pada pilihan baharu selepas carian atau dialog diganti. Abaikan perubahan teks sendiri.
+    new MutationObserver((changes) => {
+        changes.forEach(({ addedNodes }) => {
+            addedNodes.forEach((node) => {
+                if (node instanceof Element) {
+                    if (node.matches(optionSelector)) {
+                        syncLabel(node);
+                    }
+                    syncOptions(node);
+                }
+            });
+        });
+    }).observe(results, { childList: true, subtree: true });
+
+    return syncOptions;
+}
+
+function initAssetDetailComplaintFilter(Swal) {
+    const pendingRequests = new WeakMap();
+
+    document.addEventListener('submit', async (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || !form.matches('[data-asset-detail-complaint-filter]')) {
+            return;
+        }
+
+        const dialog = form.closest('dialog');
+        const select = form.querySelector('select');
+        if (!dialog?.open || !select) {
+            return;
+        }
+
+        event.preventDefault();
+        pendingRequests.get(dialog)?.abort();
+        const request = new AbortController();
+        pendingRequests.set(dialog, request);
+        dialog.addEventListener('close', () => request.abort(), { once: true, signal: request.signal });
+
+        const url = new URL(form.action);
+        url.search = new URLSearchParams(new FormData(form)).toString();
+        // Borang dialog lain mungkin masih mempunyai pilihan tersembunyi daripada muatan asal.
+        for (const [name, value] of new URLSearchParams(window.location.search)) {
+            if (name !== select.name && name.startsWith('detail_complaint_id[')) {
+                url.searchParams.set(name, value);
+            }
+        }
+
+        // Kekalkan kandungan semasa dan sekat tindakan pada rekod lama sementara menunggu.
+        const panels = dialog.querySelectorAll('[data-asset-detail-panel], .asset-detail-actions');
+        panels.forEach((panel) => { panel.inert = true; });
+        dialog.setAttribute('aria-busy', 'true');
+
+        try {
+            const response = await fetch(url, { signal: request.signal });
+            if (request.signal.aborted || !dialog.open) {
+                return;
+            }
+            if (response.redirected) {
+                // Benarkan Laravel mengendalikan pengalihan seperti sesi yang sudah tamat.
+                window.location.assign(url);
+                return;
+            }
+            if (!response.ok) {
+                throw new Error(`Kod aduan tidak dapat dimuatkan (${response.status}).`);
+            }
+
+            const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+            if (request.signal.aborted || !dialog.open) {
+                return;
+            }
+
+            const updatedDialog = page.getElementById(dialog.id);
+            const updatedSelect = updatedDialog?.querySelector('[data-asset-detail-complaint-filter] select');
+            if (!updatedSelect) {
+                throw new Error('Dialog maklumat aset tiada dalam respons.');
+            }
+
+            const scrollTop = dialog.scrollTop;
+            const restoreFocus = dialog.contains(document.activeElement);
+            // Kekalkan dialog pada lapisan modal dan pulihkan kedudukan tatal tanpa menatal halaman.
+            dialog.replaceChildren(...updatedDialog.childNodes);
+            if (restoreFocus) {
+                updatedSelect.focus({ preventScroll: true });
+            }
+            dialog.scrollTop = scrollTop;
+            window.history.replaceState(window.history.state, '', url.pathname + url.search);
+        } catch (error) {
+            if (request.signal.aborted || !dialog.open) {
+                return;
+            }
+            select.value = Array.from(select.options).find((option) => option.defaultSelected)?.value ?? 'all';
+            Swal.fire({
+                target: dialog,
+                icon: 'error',
+                title: 'Kod aduan tidak dapat dimuatkan',
+                text: 'Sila pilih kod aduan sekali lagi.',
+                confirmButtonText: 'OK',
+            });
+        } finally {
+            if (pendingRequests.get(dialog) === request) {
+                pendingRequests.delete(dialog);
+                panels.forEach((panel) => { panel.inert = false; });
+                dialog.removeAttribute('aria-busy');
+            }
+            request.abort();
+        }
+    });
+}
+
+export function initAssetInteractions(Swal) {
+    initAssetDetailComplaintFilter(Swal);
+
+    // Semak perubahan dan sahkan pelupusan aset atau penyelesaian aduan.
+    const assetEditForm = document.getElementById('assetEditForm');
+    const completionStatus = document.getElementById('editSelectedComplaintStatus');
+
+    if (assetEditForm && completionStatus) {
+        const assetEditDialog = assetEditForm.closest('dialog');
+        const showBlockedDisposal = (message) => Swal.fire({
+            target: assetEditDialog || assetEditForm,
+            icon: 'error',
+            title: 'Kemaskini gagal',
+            text: message,
+            confirmButtonText: 'OK',
+        });
+
+        let confirmationPending = false;
+        let confirmationApproved = false;
+
+        assetEditForm.addEventListener('submit', async (event) => {
+            if (confirmationApproved) {
+                return;
+            }
+
+            if (confirmationPending) {
+                event.preventDefault();
+                return;
+            }
+
+            const assetCategory = document.getElementById('editAssetCategory')?.value;
+            let originalGeneralValues = null;
+
+            if (assetCategory === 'license') {
+                const originalLicenseValues = assetEditForm.dataset.originalLicenseValues;
+
+                if (originalLicenseValues) {
+                    const originalValues = JSON.parse(originalLicenseValues);
+                    const currentValues = {
+                        assetName: document.getElementById('editAssetName').value,
+                        assetOwner: document.getElementById('editAssetOwner').value,
+                        assetSubUnit: document.getElementById('editAssetSubUnit').value,
+                        assetCost: document.getElementById('editAssetCost').value,
+                        tarikhPasang: document.getElementById('editTarikhPasang').value,
+                        expirationDate: document.getElementById('editExpirationDate').value,
+                        amountPaid: document.getElementById('editInitialAmountPaid').value,
+                    };
+                    const hasChanges = Object.keys(currentValues).some(
+                        (field) => currentValues[field] !== originalValues[field]
+                    );
+
+                    if (!hasChanges) {
+                        event.preventDefault();
+                        await Swal.fire({
+                            target: assetEditDialog || assetEditForm,
+                            icon: 'info',
+                            title: 'Tiada perubahan dibuat',
+                            text: 'Tiada perubahan dibuat pada maklumat lesen perisian.',
+                            confirmButtonText: 'OK',
+                        });
+                        return;
+                    }
+                }
+            }
+
+            if (
+                ['main', 'network', 'server'].includes(assetCategory)
+                && assetEditForm.dataset.editMode === 'general'
+            ) {
+                originalGeneralValues = assetEditForm.dataset.originalGeneralValues;
+
+                if (originalGeneralValues) {
+                    const originalValues = JSON.parse(originalGeneralValues);
+                    const currentValues = readAssetEditValues(assetEditForm);
+
+                    if (JSON.stringify(currentValues) === JSON.stringify(originalValues)) {
+                        event.preventDefault();
+                        await Swal.fire({
+                            target: assetEditDialog || assetEditForm,
+                            icon: 'info',
+                            title: 'Tiada perubahan dibuat',
+                            text: 'Tiada perubahan dibuat pada maklumat aset.',
+                            confirmButtonText: 'OK',
+                        });
+                        return;
+                    }
+                }
+            }
+
+            // Maklumkan pengguna jika tiada perubahan dibuat pada aduan penyelenggaraan.
+            if (
+                ['main', 'network', 'server'].includes(assetCategory)
+                && assetEditForm.dataset.editMode === 'maintenance'
+            ) {
+                const originalMaintenanceValues = assetEditForm.dataset.originalMaintenanceValues;
+
+                if (originalMaintenanceValues) {
+                    const originalValues = JSON.parse(originalMaintenanceValues);
+                    const currentValues = readAssetEditValues(assetEditForm);
+
+                    if (JSON.stringify(currentValues) === JSON.stringify(originalValues)) {
+                        event.preventDefault();
+                        await Swal.fire({
+                            target: assetEditDialog || assetEditForm,
+                            icon: 'info',
+                            title: 'Tiada perubahan dibuat',
+                            text: 'Tiada perubahan dibuat pada maklumat penyelenggaraan aset.',
+                            confirmButtonText: 'OK',
+                        });
+                        return;
+                    }
+                }
+            }
+
+            const assetStatus = document.getElementById(
+                assetCategory === 'network' ? 'editHardwareStatus' : 'editAssetStatus'
+            );
+            const originalStatusName = assetCategory === 'network' ? 'hardware_status' : 'asset_status';
+            const originalStatus = originalGeneralValues
+                ? JSON.parse(originalGeneralValues).find(([name]) => name === originalStatusName)?.[1]
+                : null;
+            const preserveAssetStatus = document.getElementById('editPreserveAssetStatus');
+            if (preserveAssetStatus) {
+                preserveAssetStatus.disabled = !(
+                    assetEditForm.dataset.editMode === 'general'
+                    && originalStatus != null
+                    && assetStatus
+                    && !assetStatus.disabled
+                    && assetStatus.value === originalStatus
+                    && assetStatus.value !== 'Dilupuskan'
+                );
+            }
+            const isDisposingAsset = ['main', 'network', 'server'].includes(assetCategory)
+                && assetEditForm.dataset.editMode === 'general'
+                && assetStatus
+                && !assetStatus.disabled
+                && assetStatus.value === 'Dilupuskan'
+                && originalStatus !== 'Dilupuskan';
+            const isCompletingComplaint = !completionStatus.disabled
+                && completionStatus.value === 'Selesai';
+
+            if (!isDisposingAsset && !isCompletingComplaint) {
+                return;
+            }
+
+            event.preventDefault();
+            confirmationPending = true;
+
+            try {
+                const result = await Swal.fire({
+                    target: assetEditDialog || assetEditForm,
+                    icon: 'warning',
+                    title: 'Sahkan kemaskini?',
+                    text: isDisposingAsset
+                        ? 'Adakah anda pasti mahu menukar status aset kepada Dilupuskan?'
+                        : 'Sila semak semua maklumat dengan teliti. Kemaskini penyelenggaraan tidak dibenarkan selepas status ditukar kepada Selesai.',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ya',
+                    cancelButtonText: isDisposingAsset ? 'Tidak' : 'Semak semula',
+                    cancelButtonColor: '#6c757d',
+                    reverseButtons: false,
+                    focusCancel: true,
+                    allowOutsideClick: false,
+                });
+
+                if (result.isConfirmed) {
+                    if (isDisposingAsset) {
+                        // Muatkan dialog pelupusan dalam halaman aset dan kekalkan senarai di belakangnya.
+                        try {
+                            const response = await window.fetch(assetEditForm.dataset.disposalUrl, {
+                                headers: { 'X-Asset-Dialog': 'disposal', Accept: 'text/html, application/json' },
+                                redirect: 'error',
+                            });
+                            // Semak semula di pelayan kerana aduan boleh dibuka selepas senarai dimuatkan.
+                            if (response.status === 409 && response.headers.get('content-type')?.includes('application/json')) {
+                                const error = await response.json();
+                                if (error.code === 'open_complaints') {
+                                    if (originalStatus != null) {
+                                        // Pulihkan status asal supaya maklumat lain masih boleh dikemas kini.
+                                        assetStatus.value = originalStatus;
+                                    }
+                                    await showBlockedDisposal(error.message);
+                                    return;
+                                }
+                            }
+                            if (!response.ok) {
+                                throw new Error(`Dialog pelupusan: ${response.status}`);
+                            }
+
+                            const template = document.createElement('template');
+                            template.innerHTML = await response.text();
+                            const dialog = template.content.querySelector('dialog#assetDisposalDialog');
+                            if (!dialog) {
+                                throw new Error('Dialog pelupusan tiada dalam respons.');
+                            }
+
+                            document.getElementById('assetDisposalDialog')?.remove();
+                            document.body.append(dialog);
+                            assetEditDialog?.close();
+                            dialog.showModal();
+                        } catch (error) {
+                            await Swal.fire({
+                                target: assetEditDialog || assetEditForm,
+                                icon: 'error',
+                                title: 'Borang pelupusan gagal dibuka',
+                                text: 'Muat semula halaman aset dan cuba lagi.',
+                            });
+                        }
+                        return;
+                    }
+
+                    confirmationApproved = true;
+                    try {
+                        assetEditForm.requestSubmit();
+                    } finally {
+                        confirmationApproved = false;
+                    }
+                }
+            } finally {
+                confirmationPending = false;
+            }
+        });
+    }
+
+    // Tukar tab maklumat aset melalui klik atau papan kekunci.
+    const activateAssetDetailTab = (activeTab) => {
+        const tabList = activeTab.closest('[data-asset-detail-tabs]');
+        const dialog = activeTab.closest('dialog');
+
+        if (!tabList || !dialog) {
+            return;
+        }
+
+        tabList.querySelectorAll('[data-asset-detail-tab]').forEach((tab) => {
+            const isActive = tab === activeTab;
+
+            tab.setAttribute('aria-selected', String(isActive));
+            tab.tabIndex = isActive ? 0 : -1;
+        });
+
+        dialog.querySelectorAll('[data-asset-detail-panel]').forEach((panel) => {
+            panel.hidden = panel.dataset.assetDetailPanel !== activeTab.dataset.assetDetailTab;
+        });
+
+        // Penyegerakan juga diperlukan jika pengguna mengubah lebar paparan selepas memilih tab.
+        const mobileFilter = dialog.querySelector('[data-asset-mobile-detail]');
+        if (mobileFilter) {
+            mobileFilter.value = activeTab.dataset.assetDetailTab;
+        }
+    };
+
+    document.addEventListener('change', (event) => {
+        const select = event.target;
+        if (!(select instanceof HTMLSelectElement)) {
+            return;
+        }
+
+        if (select.matches('[data-asset-mobile-category]')) {
+            // Guna pautan kategori yang sama supaya carian semasa ikut penapis desktop.
+            const category = document.querySelector(`[data-asset-category-tab="${CSS.escape(select.value)}"]`);
+            if (category) {
+                window.location.assign(category.href);
+            }
+        } else if (select.matches('[data-asset-mobile-detail]')) {
+            const tab = select.closest('dialog')?.querySelector(
+                `[data-asset-detail-tab="${CSS.escape(select.value)}"]:not(:disabled)`
+            );
+            if (tab) {
+                activateAssetDetailTab(tab);
+            }
+        }
+    });
+
+    // Paparkan pautan kategori biasa jika JavaScript belum tersedia.
+    if (document.body?.classList?.contains('asset-page')) {
+        document.body.classList.add('asset-mobile-filters-ready');
+    }
+
+    document.addEventListener('click', (event) => {
+        if (!(event.target instanceof Element)) {
+            return;
+        }
+
+        const tab = event.target.closest('[data-asset-detail-tab]');
+
+        if (tab && !tab.disabled) {
+            activateAssetDetailTab(tab);
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (!(event.target instanceof Element)) {
+            return;
+        }
+
+        const tab = event.target.closest('[data-asset-detail-tab]');
+
+        if (!tab || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+            return;
+        }
+
+        const availableTabs = Array.from(
+            tab.closest('[data-asset-detail-tabs]').querySelectorAll('[data-asset-detail-tab]:not(:disabled)')
+        );
+        const currentIndex = availableTabs.indexOf(tab);
+
+        if (currentIndex === -1) {
+            return;
+        }
+
+        event.preventDefault();
+        const nextIndex = event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+                ? availableTabs.length - 1
+                : (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + availableTabs.length)
+                    % availableTabs.length;
+        const nextTab = availableTabs[nextIndex];
+
+        nextTab.focus();
+        activateAssetDetailTab(nextTab);
+    });
+}

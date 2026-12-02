@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Maklumat Aset-Aset ICT</title>
+    {{-- Cegah kilatan mesej sandaran sebelum SweetAlert2 siap. --}}
+    <style>
+        html.asset-feedback-pending .asset-page .status-message,
+        html.asset-feedback-pending .asset-page span.asset-error {
+            display: none !important;
+        }
+    </style>
+    <script>
+        document.documentElement.classList.add('asset-feedback-pending');
+        const assetFeedbackGuardTimeout = window.setTimeout(function () {
+            if (document.documentElement.classList.contains('asset-feedback-pending')) {
+                document.documentElement.classList.remove('asset-feedback-pending');
+                console.error('Alert aset tidak siap; mesej sandaran dipaparkan.');
+            }
+        }, 10000);
+
+        function releaseAssetFeedbackGuard() {
+            window.clearTimeout(assetFeedbackGuardTimeout);
+            document.documentElement.classList.remove('asset-feedback-pending');
+        }
+    </script>
+    @vite(['resources/css/entries/asset.css', 'resources/js/app.js'])
+</head>
+<body class="portal-ui portal-mobile-layout portal-records-mobile asset-page" data-notification-feed-url="{{ route('notification.feed') }}" data-staff-id="{{ session('Staff_ID') }}">
+    <div class="shell">
+        @include('partials.portal-navigation', ['activePage' => 'asset', 'withMobileMenu' => true])
+        @include('partials.portal-mobile-menu', ['activePage' => 'asset'])
+        <a class="dashboard-mobile-only dashboard-skip" href="#portal-records-content">Langkau ke kandungan</a>
+
+        <main class="main" id="portal-records-content" tabindex="-1">
+            @unless($liveListRefresh ?? false)
+            @component('partials.portal-header')
+                <div>
+                    <div class="greet dashboard-desktop-label"><b>Senarai,</b></div>
+                    <h1><span class="dashboard-desktop-label">Maklumat Aset-Aset ICT dan Rekod Penyelenggaraan</span><span class="dashboard-mobile-only">Aset ICT</span></h1>
+                </div>
+
+                <div class="who">
+                    <div class="notif">
+                        <div class="notif-wrap">
+                            <button type="button" class="notif-toggle" id="notifToggle" aria-controls="notifPanel" aria-expanded="false">
+                                <span class="dashboard-notif-label">Notifikasi</span>
+                                <span class="notif-bell" aria-hidden="true">🔔</span>
+                                <span class="badge" id="notifBadge">{{ $jumlahNotification }}</span>
+                            </button>
+
+                            @include('partials.portal-notification-panel', ['panelId' => 'notifPanel', 'itemsView' => 'partials.itemnotif'])
+                        </div>
+
+                        <div class="notif-wrap">
+                            <button type="button" class="notif-toggle" id="noticeToggle" aria-controls="noticePanel" aria-expanded="false">
+                                <span class="dashboard-notif-label">Notis</span>
+                                <span class="notif-bell" aria-hidden="true">📩</span>
+                                <span class="badge" id="noticeBadge">{{ $jumlahNotice }}</span>
+                            </button>
+
+                            @include('partials.portal-notification-panel', ['panelId' => 'noticePanel', 'itemsView' => 'partials.itemnotice'])
+                        </div>
+                    </div>
+
+                    <div class="av">👤</div>
+                    <div class="dashboard-desktop-label"><b>{{ $staffRole }}</b></div>
+                </div>
+            @endcomponent
+            @endunless
+
+            <div class="dash-content staff-content">
+                <div class="staff-body">
+                    @if (session('error'))
+                        <div class="status-message error" role="alert" id="assetSessionErrorFallback">{{ session('error') }}</div>
+                    @endif
+
+                    @if (session('asset_disposal_error'))
+                        <div class="status-message error" role="alert" id="assetDisposalErrorFallback">{{ session('asset_disposal_error') }}</div>
+                    @endif
+
+                    @if (session('status_updated'))
+                        <div class="status-message success" role="status" id="assetStatusUpdatedFallback">{{ session('status_updated') }}</div>
+                    @endif
+
+                    @if (session('status_error'))
+                        <div class="status-message error" role="alert" id="assetStatusErrorFallback">{{ session('status_error') }}</div>
+                    @endif
+
+                    @php
+                        $completedStatusError = $errors->first() === 'Status aduan yang telah selesai tidak boleh diubah.'
+                            ? $errors->first()
+                            : null;
+                    @endphp
+
+                    @if ($errors->any() && ! session('asset_delete_error'))
+                        <div class="status-message error" role="alert" id="{{ $completedStatusError ? 'completedStatusErrorFallback' : 'assetValidationErrorFallback' }}">{{ $errors->first() }}</div>
+                    @endif
+
+                    <div class="staff-heading">
+                        <div class="maklumat-kecil dashboard-desktop-label">
+                            <h2>Penyelenggaraan berat ialah penyelenggaraan aset yang mempunyai kos penyelenggaraan melebihi RM0.</h2>
+                        </div>
+
+                        @if ($bolehUrus && $category !== 'maintenance')
+                            <div class="staff-heading-actions">
+                                <button
+                                    type="button"
+                                    class="urus-btn"
+                                    onclick="document.getElementById('assetCreateDialog').showModal()"
+                                >
+                                    <b>Tambah Aset</b>
+                                </button>
+                            </div>
+                        @endif
+                    </div>
+
+                    {{-- Ringkasan kos dan bilangan kekal pada paparan desktop. --}}
+                    @fragment('assetSummary')
+                    <div class="asset-summary-grid" aria-label="Ringkasan aset ICT">
+                        <div class="asset-summary-card">
+                            <span>Jumlah keseluruhan aset ICT ialah </span>
+                                <strong id="assetInventoryCount" data-live-search-value>{{ $jumlahAsetIct }}</strong>
+                        </div>
+                        <div class="asset-summary-card">
+                            <span>Jumlah langganan lesen perisian ialah </span>
+                                <strong id="assetSubscriptionCount" data-live-search-value>{{ $jumlahLanggananLesen }}</strong>
+                        </div>
+                        <div class="asset-summary-card">
+                            <span>Jumlah kos asas untuk aset-aset ICT kecuali lesen perisian setakat ini ialah </span>
+                                <strong id="assetBaseCost" data-live-search-value>RM{{ number_format((float) $kosAsetAsas, 2) }}</strong>
+                        </div>
+                        <div class="asset-summary-card">
+                            <span>Jumlah kos penyelenggaraan aset ICT untuk semua kategori kecuali lesen perisian ialah </span>
+                                <strong id="assetMaintenanceCost" data-live-search-value>RM{{ number_format((float) $jumlahKosPenyelenggaraan, 2) }}</strong>
+                        </div>
+                        <div class="asset-summary-card">
+                            <span>Jumlah keseluruhan kos untuk lesen perisian ialah </span>
+                                <strong id="assetLicenseCost" data-live-search-value>RM{{ number_format((float) $jumlahKosLesenPerisian, 2) }}</strong>
+                        </div>
+                    </div>
+
+                    @endfragment
+                    <label class="asset-mobile-filter">
+                        Kategori aset
+                        <select id="asset-mobile-category" data-asset-mobile-category>
+                            @foreach ($categories as $categoryKey => $categoryLabel)
+                                <option value="{{ $categoryKey }}" @selected($category === $categoryKey)>{{ $categoryKey === 'maintenance' ? 'Penyelenggaraan' : $categoryLabel }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+
+                    {{-- Carian aset dihantar automatik melalui resources/js/app.js apabila teks atau status berubah. --}}
+                    @if ($category !== 'maintenance')
+                        <form
+                            method="GET"
+                            action="{{ route('asset.index') }}"
+                            class="urus-search asset-search"
+                            data-auto-submit-search
+                            data-live-search
+                        >
+                            <input
+                                aria-label="Carian aset"
+                                name="q"
+                                type="search"
+                                placeholder="Buat Carian."
+                                value="{{ $search }}"
+                                data-auto-submit-query
+                            >
+                            <input type="hidden" name="category" value="{{ $category }}">
+
+                            <select
+                                name="status"
+                                aria-label="Tapis mengikut status aset"
+                                data-auto-submit-filter
+                            >
+                                <option value="all" @selected($statusFilter === 'all')>Semua status</option>
+                                @foreach ($statusOptions as $status)
+                                    <option value="{{ $status }}" @selected($statusFilter === $status)>
+                                        {{ $status }}
+                                    </option>
+                                @endforeach
+                            </select>
+
+                            @foreach ($complaintSelections as $selectedAssetId => $selectedComplaintId)
+                                <input type="hidden" name="complaint_id[{{ $selectedAssetId }}]" value="{{ $selectedComplaintId }}">
+                            @endforeach
+                            <p id="assetSearchStatus" class="asset-search-status" role="status" aria-live="polite"></p>
+                        </form>
+                    @endif
+
+                    {{-- Pilihan kategori dan senarai aset mengikut kategori. --}}
+                    @fragment('assetCategoryCounts')
+                    <nav class="asset-tabs" aria-label="Kategori aset">
+                        @foreach ($categories as $categoryKey => $categoryLabel)
+                            @php
+                                $tabParameters = array_filter([
+                                    'category' => $categoryKey,
+                                    'q' => $search !== '' ? $search : null,
+                                ]);
+                            @endphp
+                            <a
+                                class="asset-tab{{ $category === $categoryKey ? ' active' : '' }}"
+                                href="{{ route('asset.index', $tabParameters) }}"
+                                data-asset-category-tab="{{ $categoryKey }}"
+                                @if ($category === $categoryKey) aria-current="page" @endif
+                            >
+                                {{ $categoryLabel }}
+                                @if (isset($jumlahAsetMengikutKategori[$categoryKey]))
+                                    <span id="assetCategoryCount-{{ $categoryKey }}" class="asset-tab-count" data-live-search-value>({{ $jumlahAsetMengikutKategori[$categoryKey] }})</span>
+                                @endif
+                            </a>
+                        @endforeach
+                    </nav>
+                    @endfragment
+
+                    {{-- Ringkasan penyelenggaraan tiada borang carian. Ia menerima kemas kini senarai sahaja. --}}
+                    @fragment('assetResults')
+                    <div id="assetResults" data-async-results data-live-category="{{ $category }}"
+                        @if ($category === 'maintenance') data-live-results @else data-live-page="{{ $assets->currentPage() }}" @endif>
+                    @if ($category === 'maintenance')
+                        @include('asset.maintenance-overview')
+                    @else
+                    <div class="staff-table-wrap">
+                        {{-- Baris jadual yang sama menjadi kad pada telefon dan mengekalkan pencetus dialog. --}}
+                        <table role="table" class="staff-table asset-table{{ $category === 'main' ? ' asset-table-main' : '' }}{{ in_array($category, ['network', 'server'], true) ? ' asset-table-compact' : '' }}">
+                            <thead role="rowgroup">
+                                <tr role="row">
+                                    @if (! in_array($category, ['network', 'server'], true))
+                                        <th scope="col">Bil.</th>
+                                    @endif
+                                    @if ($category === 'network')
+                                        <th>ID Rangkaian:</th>
+                                        <th>ID Aset:</th>
+                                        <th>Nama:</th>
+                                        <th>Jenama Perkakasan/Rangkaian:</th>
+                                        <th>Alamat IP:</th>
+                                        <th>Kos Aset:</th>
+                                        <th>Jumlah Kos Penyelenggaraan:</th>
+                                        <th>Status Perkakasan:</th>
+                                    @elseif ($category === 'license')
+                                        <th>ID Aset:</th>
+                                        <th>Nama Aset:</th>
+                                        <th>Pemilik:</th>
+                                        <th>Status Lesen:</th>
+                                        <th>Kos Semasa:</th>
+                                        <th>Jumlah terkumpul bayaran langganan:</th>
+                                        @elseif ($category === 'server')
+                                        <th>ID Pelayan:</th>
+                                        <th>ID Aset:</th>
+                                        <th>Nama Pelayan:</th>
+                                        <th>Status:</th>
+                                        <th>Sistem operasi:</th>
+                                        <th>Kos Asal:</th>
+                                        <th>Jumlah kos penyelenggaraan:</th>
+                                    @elseif ($category === 'main')
+                                        <th>ID ASET:</th>
+                                        <th>Nama:</th>
+                                        <th>Nama Pemilik aset:</th>
+                                        <th>Kos Asal:</th>
+                                        <th>Status Aset:</th>
+                                        <th>Tarikh perolehan aset:</th>
+                                        <th>Jumlah kos penyelenggaraan:</th>
+                                    @else 
+                                    <th>ID ASET:</th>
+                                    <th>Nama:</th>
+                                    <th>Nama Pemilik aset:</th>
+                                    <th>Unit Bahagian:</th>
+                                    <th>Jenis:</th>
+                                        <th>Jenama:</th>
+                                        <th>Kos Asal:</th>
+                                        <th>Status Aduan:</th>
+                                        <th>Tarikh perolehan aset:</th>
+                                        <th>Dimasukkan oleh:</th>
+                                        <th>{{ $hasComplaintSelection ? 'Kos / jumlah kos penyelenggaraan:' : 'Jumlah kos penyelenggaraan:' }}</th>
+                                        @if ($hasComplaintSelection)
+                                            <th>Tarikh Dijadualkan:</th>
+                                            <th>Tarikh Penyelenggaraan:</th>
+                                        @endif
+                                        <th>Kod aduan:</th>
+                                        @if ($hasComplaintSelection)
+                                            <th class="staff-review-column">Ulasan dan Syor Staf:</th>
+                                            <th>Rekod perkembangan dan sejarah:</th>
+                                        @endif
+                                    @endif
+                                    @if ($bolehUrus && ! in_array($category, ['main', 'network', 'server', 'license'], true))
+                                        <th>TINDAKAN:</th>
+                                    @endif
+                                </tr>
+                            </thead>
+                            <tbody role="rowgroup">
+                                @forelse ($assets as $asset)
+                                    <tr
+                                        id="asset-row-{{ bin2hex($asset->asset_ID) }}" role="row"
+                                        {{-- Butiran terperinci dibuka dalam dialog supaya senarai kekal ringkas. --}}
+                                        @if (in_array($category, ['main', 'network', 'server', 'license'], true))
+                                            class="asset-detail-trigger"
+                                            data-detail-dialog="asset-details-{{ bin2hex($asset->asset_ID) }}"
+                                            tabindex="0"
+                                            aria-label="Buka maklumat lengkap {{ $asset->asset_name }}"
+                                            aria-haspopup="dialog"
+                                            aria-controls="asset-details-{{ bin2hex($asset->asset_ID) }}"
+                                        @endif
+                                    >
+                                        @if (! in_array($category, ['network', 'server'], true))
+                                            <td role="cell" data-label="Bil." class="asset-row-number">{{ ($assets->firstItem() ?? 1) + $loop->index }}</td>
+                                        @endif
+                                        @if ($category === 'main')
+                                            <td role="cell" data-label="Kod aset">{{ $asset->asset_ID }}</td>
+                                            <td role="cell" data-label="Nama aset" data-card-field="title">{{ $asset->asset_name }}</td>
+                                            <td role="cell" data-label="Pemilik aset">{{ $asset->asset_owner ?: '—' }}</td>
+                                            <td role="cell" data-label="Kos asal">{{ $asset->asset_cost !== null ? 'RM '.number_format((float) $asset->asset_cost, 2) : '—' }}</td>
+                                            <td role="cell" data-label="Status aset" data-card-field="status">
+                                                {{ $statusFilter === 'Lain-lain'
+                                                    ? ($asset->display_status ?? '—')
+                                                    : ($asset->complaint_filter === 'all'
+                                                        ? ($asset->display_status ?? '—')
+                                                        : ($asset->selected_complaint_status ?? '—')) }}
+                                            </td>
+                                            <td role="cell" data-label="Tarikh perolehan">{{ $asset->date_received ? \Carbon\Carbon::parse($asset->date_received)->format('d/m/Y') : '—' }}</td>
+                                            <td role="cell" data-label="Jumlah kos penyelenggaraan">{{ $asset->maintenance_cost !== null ? 'RM '.number_format((float) $asset->maintenance_cost, 2) : '—' }}</td>
+                                        @elseif ($category === 'network')
+                                            <td role="cell" data-label="ID rangkaian">{{ $asset->network_ID ?? '—' }}</td>
+                                            <td role="cell" data-label="Kod aset">{{ $asset->asset_ID }}</td>
+                                            <td role="cell" data-label="Nama aset" data-card-field="title">{{ $asset->asset_name }}</td>
+                                            <td role="cell" data-label="Jenama">{{ $asset->brand ?? '—' }}</td>
+                                            <td role="cell" data-label="Alamat IP">{{ $asset->ip_address ?? '—' }}</td>
+                                            <td role="cell" data-label="Kos aset">{{ $asset->asset_cost !== null ? 'RM '.number_format((float) $asset->asset_cost, 2) : '—' }}</td>
+                                            <td role="cell" data-label="Jumlah kos penyelenggaraan">{{ $asset->maintenance_cost !== null ? 'RM '.number_format((float) $asset->maintenance_cost, 2) : '—' }}</td>
+                                            <td role="cell" data-label="Status perkakasan" data-card-field="status">
+                                                {{ $asset->display_status ?? '—' }}
+                                            </td>
+                                        @elseif ($category === 'license')
+                                            <td role="cell" data-label="Kod aset">{{ $asset->asset_ID }}</td>
+                                            <td role="cell" data-label="Nama aset" data-card-field="title">{{ $asset->asset_name }}</td>
+                                            <td role="cell" data-label="Pemilik">{{ $asset->asset_owner ?? '—' }}</td>
+                                            <td role="cell" data-label="Status lesen" data-card-field="status">{{ $asset->license_status ?? 'Tiada status' }}</td>
+                                            <td role="cell" data-label="Kos semasa">{{ $asset->license_price !== null ? 'RM '.number_format((float) $asset->license_price, 2) : '—' }}</td>
+                                            <td role="cell" data-label="Jumlah bayaran langganan">RM {{ number_format((float) ($asset->amount_paid_total ?? 0), 2) }}</td>
+                                            @elseif ($category === 'server')
+                                                <td role="cell" data-label="ID pelayan">{{ $asset->server_ID ?? '-' }}</td>
+                                                <td role="cell" data-label="Kod aset">{{ $asset->asset_ID ?? '-' }}</td>
+                                                <td role="cell" data-label="Nama pelayan" data-card-field="title">{{ $asset->server_name ?? '-' }}</td>
+                                                <td role="cell" data-label="Status" data-card-field="status">
+                                                    {{ $asset->display_status ?? '—' }}
+                                                </td>
+                                                <td role="cell" data-label="Sistem operasi">{{ $asset->server_os ?? '-' }}</td>
+                                                {{-- Paparkan jumlah terkumpul bagi aset, termasuk apabila dialog menapis satu aduan. --}}
+                                                <td role="cell" data-label="Kos asal">{{ $asset->asset_cost !== null ? 'RM '.number_format((float) $asset->asset_cost, 2) : '—' }}</td>
+                                                <td role="cell" data-label="Jumlah kos penyelenggaraan">{{ $asset->asset_m_grandtotal !== null ? 'RM '.number_format((float) $asset->asset_m_grandtotal, 2) : '—' }}</td>
+                                        @else 
+                                           <td role="cell" data-label="Kod aset">{{ $asset->asset_ID }}</td>
+                                           <td role="cell" data-label="Nama aset" data-card-field="title">{{ $asset->asset_name }}</td>
+                                            <td role="cell" data-label="Pemilik aset">{{ $asset->asset_owner ?? '—' }}</td>
+                                            <td role="cell" data-label="Unit Bahagian">{{ $asset->asset_sub_unit ?? '—' }}</td>
+                                            <td role="cell" data-label="Jenis">{{ $asset->asset_type }}</td>
+                                            <td role="cell" data-label="Jenama">{{ $asset->brand ?? '—' }}</td>
+                                            <td role="cell" data-label="Kos asal">{{ $asset->asset_cost !== null ? 'RM ' . number_format((float) $asset->asset_cost, 2) : '-' }}</td>
+                                            <td role="cell" data-label="Status aduan" data-card-field="status">
+                                                {{ $statusFilter === 'Lain-lain'
+                                                    ? ($asset->display_status ?? '—')
+                                                    : ($asset->complaint_filter === 'all'
+                                                        ? ($asset->display_status ?? '—')
+                                                        : ($asset->selected_complaint_status ?? '—')) }}
+                                            </td>
+                                            <td role="cell" data-label="Tarikh perolehan">{{ $asset->date_received ? \Carbon\Carbon::parse($asset->date_received)->format('d/m/Y'): '-' }} </td>
+                                            <td role="cell" data-label="Dimasukkan oleh">{{ $asset->Staff_Name ?? 'Staf tidak dijumpai' }}</td>
+                                            <td role="cell" data-label="Kos penyelenggaraan">{{ $asset->maintenance_cost !== null ? 'RM ' . number_format((float) $asset->maintenance_cost, 2) : '-' }}</td>
+                                            @if ($hasComplaintSelection)
+                                            <td role="cell" data-label="Tarikh dijadualkan">{{ $asset->scheduled_date ? \Carbon\Carbon::parse($asset->scheduled_date)->format('d/m/Y') : '-' }}</td>    
+                                            <td role="cell" data-label="Tarikh penyelenggaraan">{{ $asset->maintenance_date ? \Carbon\Carbon::parse($asset->maintenance_date)->format('d/m/Y') : '-' }}</td> 
+                                            @endif
+                                            <td role="cell" data-label="Kod aduan">
+                                                <form method="GET" action="{{ route('asset.index') }}">
+                                                    <input type="hidden" name="category" value="{{ $category }}">
+                                                    <input type="hidden" name="page" value="{{ $assets->currentPage() }}">
+                                                    @if ($statusFilter !== 'all')
+                                                        <input type="hidden" name="status" value="{{ $statusFilter }}">
+                                                    @endif
+                                                    @if ($search !== '')
+                                                        <input type="hidden" name="q" value="{{ $search }}">
+                                                    @endif
+                                                    @foreach ($complaintSelections as $selectedAssetId => $selectedComplaintId)
+                                                        @if ($selectedAssetId !== $asset->asset_ID)
+                                                            <input type="hidden" name="complaint_id[{{ $selectedAssetId }}]" value="{{ $selectedComplaintId }}">
+                                                        @endif
+                                                    @endforeach
+                                                    <select id="complaint_list_{{ $asset->asset_ID }}" name="complaint_id[{{ $asset->asset_ID }}]" aria-label="Kod aduan untuk {{ $asset->asset_name }}" class="{{ $asset->complaint_filter !== 'all' && $asset->selected_complaint_status !== 'Selesai' ? 'complaint-code-open' : '' }}" onchange="this.form.submit()">
+                                                        <option value="all" @selected($asset->complaint_filter === 'all')>Semua</option>
+                                                        @foreach ($complaintOptionsByAsset->get($asset->asset_ID, collect()) as $complaintOption)
+                                                            <option
+                                                                value="{{ $complaintOption->c_ID }}"
+                                                                @class(['complaint-code-open' => ($complaintOption->m_status ?? 'Baru') !== 'Selesai'])
+                                                                @selected($asset->complaint_filter === (string) $complaintOption->c_ID)
+                                                            >
+                                                                AD-{{ str_pad((string) $complaintOption->c_ID, 4, '0', STR_PAD_LEFT) }} — {{ $complaintOption->c_title }}
+                                                            </option>
+                                                        @endforeach
+                                                    </select>
+                                                </form>
+                                            </td>
+                                        @endif
+                                        @if ($hasComplaintSelection && ! in_array($category, ['license', 'main', 'network', 'server'], true))
+                                            <td role="cell" data-label="Ulasan dan syor staf" class="staff-review-column">
+                                                @if (
+                                                    $asset->complaint_filter !== 'all'
+                                                    && $asset->staff_review !== null
+                                                    && $asset->staff_review !== ''
+                                                )
+                                                   <details class="asset-audit-history">
+                                                    <summary>Ulasan dan Syor Staf:</summary>
+                                                    <div class="asset-staff-review">
+                                                        {{ $asset->staff_review }}
+                                                        <br> <small>Oleh: {{ $asset->staff_review_author ?? 'Staf #'.$asset->staff_review_by }}
+                                             </small> </div>
+                                                   </details>
+                                                @else
+                                                    —
+                                                @endif
+                                            </td>
+                                        @endif
+                                       @if ($hasComplaintSelection && ! in_array($category, ['license', 'main', 'network', 'server'], true)) <td role="cell" data-label="Rekod perkembangan dan sejarah">
+                                            @php
+                                                $historyForAsset = $assetAuditHistory->get($asset->asset_ID, collect());
+
+                                                if ($asset->complaint_filter !== 'all') {
+                                                    $historyForAsset = $historyForAsset
+                                                        ->where('c_ID', (int) $asset->complaint_filter)
+                                                        ->values();
+                                                }
+                                            @endphp
+
+                                            @if ($asset->complaint_filter !== 'all')
+                                                @if ($historyForAsset->isNotEmpty())
+                                                    <details class="asset-audit-history">
+                                                        <summary>Rekod perkembangan/sejarah pengurusan aset ({{ $historyForAsset->count() }})</summary>
+                                                        <ol>
+                                                            @foreach ($historyForAsset as $auditEvent)
+                                                                <li>
+                                                                    @if (
+                                                                        $auditEvent->change_type === null
+                                                                        || in_array($auditEvent->change_type, ['status', 'status_and_details'], true)
+                                                                    )
+                                                                        <div>
+                                                                            Status:
+                                                                            {{ $auditEvent->status_from ?? '-' }}
+                                                                            &rarr;
+                                                                            {{ $auditEvent->status_to }}
+                                                                        </div>
+                                                                    @endif
+
+                                                                    @if (in_array($auditEvent->change_type, ['details', 'status_and_details'], true))
+                                                                        <div>
+                                                                            Tarikh penyelenggaraan:
+                                                                            {{ $auditEvent->m_date_from ? \Carbon\Carbon::parse($auditEvent->m_date_from)->format('d/m/Y') : '—' }}
+                                                                            &rarr;
+                                                                            {{ $auditEvent->m_date_to ? \Carbon\Carbon::parse($auditEvent->m_date_to)->format('d/m/Y') : '—' }}
+                                                                        </div>
+
+                                                                        <div>
+                                                                            Kos:
+                                                                            {{ $auditEvent->m_cost_from !== null ? 'RM '.number_format((float) $auditEvent->m_cost_from, 2) : '—' }}
+                                                                            &rarr;
+                                                                            {{ $auditEvent->m_cost_to !== null ? 'RM '.number_format((float) $auditEvent->m_cost_to, 2) : '—' }}
+                                                                        </div>
+                                                                    @endif
+
+                                                                    <div>
+                                                                        Diubah pada
+                                                                        {{ \Carbon\Carbon::parse($auditEvent->changed_at)->format('d/m/Y H:i') }}
+                                                                        oleh
+                                                                        {{ $auditEvent->Staff_Name ?? 'Staf #'.$auditEvent->Staff_ID }}
+                                                                    </div>
+                                                                </li>
+                                                            @endforeach
+                                                        </ol>
+                                                    </details>
+                                                @else
+                                                    -
+                                                @endif
+                                                @else -
+                                            @endif
+                                        </td> @endif
+                                        @if ($bolehUrus && ! in_array($category, ['main', 'network', 'server', 'license'], true))
+                                            <td role="cell" data-label="Tindakan" class="asset-actions">
+                                                <button
+                                                    type="button"
+                                                    class="urus-btn"
+                                                    data-asset-id="{{ $asset->asset_ID }}"
+                                                    data-update-url="{{ route('asset.update', ['assetId' => '__ASSET_ID__']) }}"
+                                                    data-asset-version="{{ $asset->edit_version }}"
+                                                    data-asset-name="{{ $asset->asset_name }}"
+                                                    data-asset-category="{{ $asset->category_key }}"
+                                                    data-asset-type="{{ $asset->asset_type }}"
+                                                    data-brand="{{ $asset->brand }}"
+                                                    data-asset-owner="{{ $asset->asset_owner }}"
+                                                    data-asset-sub-unit="{{ $asset->asset_sub_unit }}"
+                                                    data-asset-cost="{{ $asset->category_key === 'license' ? $asset->license_price : $asset->asset_cost }}"
+                                                    data-asset-status="{{ $asset->display_status }}"
+                                                    data-hardware-type="{{ $asset->hardware_type }}"
+                                                    data-hardware-status="{{ $asset->display_status }}"
+                                                    data-ip-address="{{ $asset->ip_address }}"
+                                                    data-server-os="{{ $asset->server_os }}"
+                                                    data-server-performance="{{ $asset->server_performance }}"
+                                                    data-has-license="{{ $asset->license_id !== null ? '1' : '0' }}"
+                                                    data-expiration-date="{{ $asset->expiration_date }}"
+                                                    data-tarikh-pasang="{{ $asset->tarikh_pasang }}"
+                                                    data-date-received="{{ $asset->date_received }}"
+                                                    data-maintenance-date="{{ $asset->maintenance_date }}"
+                                                    data-maintenance-cost="{{ $asset->maintenance_cost }}"
+                                                    data-complaint-filter="{{ $asset->complaint_filter }}"
+                                                    data-has-complaints="{{ $asset->has_complaints ? '1' : '0' }}"
+                                                    data-maintenance-records="{{ json_encode($maintenanceRecordOptionsByAsset->get($asset->asset_ID, collect())) }}"
+                                                    onclick="bukaKemaskiniAset(this)"
+                                                >
+                                                    Kemaskini
+                                                </button>
+
+                                                @if ($asset->category_key === 'license')
+                                                    <button
+                                                        type="button"
+                                                        class="urus-btn"
+                                                        data-asset-id="{{ $asset->asset_ID }}"
+                                                        data-renew-url="{{ route('asset.license.renew', ['assetId' => '__ASSET_ID__']) }}"
+                                                        data-renewal-version="{{ $asset->license_renewal_version }}"
+                                                        data-expiration-date="{{ $asset->expiration_date }}"
+                                                    >
+                                                        Pembaharuan Lesen
+                                                    </button>
+                                                @endif
+
+                                                {{-- Semua permintaan Padam disemak oleh pelayan selepas pengesahan. --}}
+                                                <form
+                                                    method="POST"
+                                                    action="{{ route('asset.destroy') }}"
+                                                    data-preserve-asset-position
+                                                    @if (in_array($category, ['main', 'network', 'server', 'license'], true))
+                                                        data-sweet-alert-delete
+                                                    @else
+                                                        onsubmit="return confirm('Padam seluruh maklumat aset ini?');"
+                                                    @endif
+                                                >
+                                                    @csrf
+                                                    <input type="hidden" name="aksi" value="padam_aset">
+                                                    <input type="hidden" name="asset_ID" value="{{ $asset->asset_ID }}">
+                                                    <input type="hidden" name="return_category" value="{{ $category }}">
+                                                    <input type="hidden" name="return_q" value="{{ $search }}">
+                                                    <input type="hidden" name="return_page" value="{{ $assets->currentPage() }}">
+                                                    <input type="hidden" name="return_page_count" value="{{ $assets->count() }}">
+                                                    <button type="submit" class="urus-btn staff-delete">Padam</button>
+                                                </form>
+                                            </td>
+                                        @endif
+                                    </tr>
+                                @empty
+                                    <tr role="row">
+                                        @php
+                                            $emptyStateColumnCount = match ($category) {
+                                                'main' => 8,
+                                                'network' => 8,
+                                                'license' => 7,
+                                                'server' => 7,
+                                                default => 13 + ($hasComplaintSelection ? 4 : 0),
+                                            };
+                                        @endphp
+                                        <td role="cell" colspan="{{ $emptyStateColumnCount + ($bolehUrus && ! in_array($category, ['main', 'network', 'server', 'license'], true) ? 1 : 0) }}">Tiada rekod aset dijumpai.</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if (in_array($category, ['main', 'network', 'server', 'license'], true))
+                        @foreach ($assets as $asset)
+                            @php
+                                $assetDetailsDialogId = 'asset-details-'.bin2hex($asset->asset_ID);
+                                $isLicenseAsset = $category === 'license';
+                                $hasSelectedComplaint = ! $isLicenseAsset && $asset->detail_complaint_filter !== 'all';
+                                $isGeneralDisposalView = ! $isLicenseAsset && ! $hasSelectedComplaint && $asset->complaint_filter === 'all';
+                                $canViewDisposal = $isGeneralDisposalView && $asset->asset_status === 'Dilupuskan';
+                                $showDisposalOnLoad = $canViewDisposal && request()->query('open_asset') === $asset->asset_ID && request()->query('detail_tab') === 'disposal';
+                                $selectedDetailPage = $showDisposalOnLoad ? 'disposal' : ($hasSelectedComplaint ? 'complaint' : 'asset');
+                                $disposal = $disposalsByAsset->get($asset->asset_ID);
+                                $renewalHistoryForAsset = $licenseRenewalHistoryByAsset
+                                    ->get($asset->asset_ID, collect());
+                                $maintenanceRecordsForDetails = $maintenanceRecordsByAsset
+                                    ->get($asset->asset_ID, collect());
+                                $maintenanceReviewsForDetails = $maintenanceRecordsForDetails
+                                    ->filter(fn ($record) => $record->staff_review !== null && $record->staff_review !== '')
+                                    ->values();
+                                $historyForAsset = $assetAuditHistory->get($asset->asset_ID, collect());
+
+                                if ($hasSelectedComplaint) {
+                                    $maintenanceRecordsForDetails = $maintenanceRecordsForDetails
+                                        ->where('c_ID', (int) $asset->detail_complaint_filter)
+                                        ->values();
+                                    $maintenanceReviewsForDetails = $maintenanceReviewsForDetails
+                                        ->where('c_ID', (int) $asset->detail_complaint_filter)
+                                        ->values();
+                                    $historyForAsset = $historyForAsset
+                                        ->where('c_ID', (int) $asset->detail_complaint_filter)
+                                        ->values();
+                                }
+                            @endphp
+@include('asset.details-dialog')
+                        @endforeach
+                    @endif
+
+                    {{-- Ringkasan rekod dan pagination kompak seperti kawalan halaman rujukan. --}}
+                    <div class="record-pagination-bar">
+                        @if ($assets->total() > 0)
+                            <p class="record-pagination-summary">
+                                Papar {{ $assets->firstItem() }} hingga {{ $assets->lastItem() }}
+                                daripada {{ $assets->total() }} jumlah keseluruhan rekod
+                            </p>
+                        @else
+                            <p class="record-pagination-summary">Tiada rekod untuk dipaparkan.</p>
+                        @endif
+
+                        @if ($assets->total() > 0)
+                            @php
+                                $current = $assets->currentPage();
+                                $last = $assets->lastPage();
+                            @endphp
+                            <nav class="record-pagination-nav" aria-label="Navigasi halaman aset">
+                                @if ($current > 1)
+                                    <a class="record-pagination-control" href="{{ $assets->url(1) }}" title="Halaman pertama" aria-label="Halaman pertama">«</a>
+                                    <a class="record-pagination-control" href="{{ $assets->previousPageUrl() }}" title="Halaman sebelumnya" aria-label="Halaman sebelumnya">‹</a>
+                                @else
+                                    <span class="record-pagination-control is-disabled" title="Halaman pertama" aria-label="Halaman pertama" aria-disabled="true">«</span>
+                                    <span class="record-pagination-control is-disabled" title="Halaman sebelumnya" aria-label="Halaman sebelumnya" aria-disabled="true">‹</span>
+                                @endif
+
+                                @include('partials.pagination-page-jump', [
+                                    'paginator' => $assets,
+                                    'current' => $current,
+                                    'last' => $last,
+                                    'id' => 'asset-page-jump',
+                                ])
+
+                                @if ($assets->hasMorePages())
+                                    <a class="record-pagination-control" href="{{ $assets->nextPageUrl() }}" title="Halaman seterusnya" aria-label="Halaman seterusnya">›</a>
+                                    <a class="record-pagination-control" href="{{ $assets->url($last) }}" title="Halaman terakhir" aria-label="Halaman terakhir">»</a>
+                                @else
+                                    <span class="record-pagination-control is-disabled" title="Halaman seterusnya" aria-label="Halaman seterusnya" aria-disabled="true">›</span>
+                                    <span class="record-pagination-control is-disabled" title="Halaman terakhir" aria-label="Halaman terakhir" aria-disabled="true">»</span>
+                                @endif
+                            </nav>
+                        @endif
+                    </div>
+                    @endif
+                    </div>
+                    @endfragment
+                </div>
+
+                <div class="footer">
+                    Hak Cipta Terpelihara &copy; Majlis Daerah Marang {{ date('Y') }}
+                </div>
+            </div>
+        </main>
+    </div>
+
+@include('asset.create-dialog')
+
+    {{-- Borang untuk mengemas kini aset dan memperbaharui lesen. --}}
+    @if ($bolehUrus)
+        @if ($disposalForm !== null)
+            @include('asset.disposal', $disposalForm)
+        @endif
+
+@include('asset.edit-dialog')
+
+@include('asset.license-renew-dialog')
+
+    @endif
+
+@include('asset.interactions')
+</body>
+</html>

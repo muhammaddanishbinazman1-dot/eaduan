@@ -1,0 +1,508 @@
+.public-mobile-bar,
+.public-mobile-nav,
+.public-mobile-only {
+    display: none;
+    justify-content: center;
+}
+
+@media (max-width: 700px) {
+    /* Beri ruang supaya bar melekat tidak menutupi kawalan yang menerima fokus. */
+    html:has(body:is(.portal-home, .portal-login, .portal-complaint)) {
+        height: auto;
+        background: #fff;
+        scroll-padding-block-start: calc(80px + env(safe-area-inset-top));
+    }
+
+    body:is(.portal-home, .portal-login, .portal-complaint) {
+        --portal-canvas: #fff;
+        --public-mobile-gutter: 16px;
+        --public-mobile-radius: 16px;
+        --public-mobile-inline: max(var(--public-mobile-gutter), env(safe-area-inset-left), env(safe-area-inset-right));
+        /* Ketinggian viewport dikawal pembalut supaya 100vh pada body tidak menambah skrol. */
+        height: auto;
+        min-height: 0;
+        background: #fff;
+        font-family: system-ui, sans-serif;
+    }
+
+    .public-desktop-only {
+        display: none !important;
+    }
+
+    .public-mobile-only {
+        display: revert;
+    }
+
+    .public-mobile-bar {
+        position: sticky;
+        z-index: 20;
+        top: 0;
+        display: flex;
+        min-height: 56px;
+        flex: 0 0 auto;
+        align-items: center;
+        padding: calc(8px + env(safe-area-inset-top)) var(--public-mobile-inline) 8px;
+        border-bottom: 1px solid var(--portal-border);
+        background: #f5f7fa;
+        color: var(--portal-navy);
+        font-size: 0.9375rem;
+        font-weight: 700;
+        text-align: start;
+    }
+
+    .public-mobile-brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        line-height: 1.2;
+    }
+
+    .public-mobile-bar img {
+        width: 32px;
+        height: 32px;
+        flex: 0 0 auto;
+        padding: 2px;
+        border-radius: 8px;
+        background: var(--portal-surface);
+        object-fit: contain;
+    }
+
+    /* Navigasi mengikut aliran halaman agar tidak bertindih dengan papan kekunci. */
+    .public-mobile-nav {
+        display: grid;
+        flex: 0 0 auto;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        padding: 0 var(--public-mobile-inline);
+        border-bottom: 1px solid var(--portal-border);
+        background: var(--portal-surface);
+    }
+
+    .public-mobile-nav a {
+        display: grid;
+        min-height: 48px;
+        place-items: center;
+        padding: 8px 4px;
+        border-bottom: 3px solid transparent;
+        color: var(--portal-navy);
+        text-align: center;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+    }
+
+    .public-mobile-nav a[aria-current="page"] {
+        border-bottom-color: var(--portal-navy);
+        background: #f5f7fb;
+        font-weight: 700;
+    }
+
+    :is(
+        .public-mobile-nav a,
+        .portal-home .kad,
+        .portal-login :is(input, button),
+        .portal-complaint :is(input, select, button, a)
+    ):focus-visible {
+        outline: 2px solid var(--portal-navy);
+        outline-offset: 3px;
+        box-shadow: 0 0 0 3px #fff;
+    }
+
+    /* Kekalkan label dan ralat panjang dalam lebar skrin apabila teks dibesarkan. */
+    :is(.public-mobile-brand, .public-mobile-intro, .portal-login .login-box, .portal-complaint .public-mobile-field-error) {
+        overflow-wrap: anywhere;
+    }
+
+    .portal-home .container,
+    .portal-login .page-shell,
+    .portal-complaint .complaint-page {
+        width: 100%;
+        min-height: 100svh;
+        min-height: 100dvh;
+        background: var(--portal-canvas);
+    }
+
+    :is(.portal-home, .portal-complaint) .hero-banner,
+    .portal-login .page-bg {
+        min-height: 0;
+        align-items: stretch;
+        justify-content: flex-start;
+        padding: 24px var(--public-mobile-inline) 32px;
+        background: transparent;
+        text-align: left;
+    }
+
+    .portal-home .hero-banner {
+        flex: 1 0 auto;
+        justify-content: flex-start;
+        gap: 16px;
+        padding-block: 24px;
+        overflow: visible;
+    }
+
+    .portal-home .public-mobile-intro {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        padding: 24px 16px;
+        border-radius: var(--public-mobile-radius);
+        /* Lapisan navy mengekalkan kontras teks pada bahagian gambar yang cerah. */
+        background: linear-gradient(rgb(13 34 69 / 88%), rgb(13 34 69 / 78%)),
+            var(--mobile-hero-image) center / cover #153366;
+        color: #fff;
+        text-align: center;
+    }
+
+    .public-mobile-intro h1,
+    .public-mobile-form-intro h1,
+    .portal-login .login-box .title {
+        margin: 0;
+        font-size: clamp(1.5rem, 7vw, 2rem);
+        font-weight: 750;
+        letter-spacing: -0.025em;
+        line-height: 1.14;
+        text-shadow: none;
+    }
+
+    .portal-home .public-mobile-intro h1 {
+        font-size: clamp(1.375rem, 6.2vw, 1.875rem);
+        color: inherit;
+        text-wrap: balance;
+    }
+
+    .portal-home .public-mobile-intro p,
+    .public-mobile-form-intro p {
+        max-width: 34ch;
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.5;
+        text-shadow: none;
+    }
+
+    .portal-home .public-mobile-intro p {
+        color: #f0f4fb;
+    }
+
+    .portal-home .aksi {
+        display: flex;
+        width: 100%;
+        max-width: none;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        margin: 0;
+    }
+
+    .portal-home .kad {
+        display: grid;
+        min-width: 0;
+        max-width: none;
+        min-height: 72px;
+        flex: 0 0 auto;
+        grid-template-areas:
+            "title arrow"
+            "description arrow";
+        grid-template-columns: minmax(0, 1fr) 16px;
+        grid-template-rows: auto auto;
+        align-items: center;
+        gap: 4px 8px;
+        padding: 16px;
+        border: 1px solid var(--portal-primary);
+        border-radius: 12px;
+        background: var(--portal-primary);
+        box-shadow: none;
+        color: #fff;
+        text-align: left;
+        text-decoration: none;
+        transition: background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .portal-home .kad:hover,
+    .portal-home .kad:active {
+        border-color: var(--portal-primary-hover);
+        background: var(--portal-primary-hover);
+        transform: none;
+    }
+
+    .portal-home .kad:active {
+        box-shadow: inset 0 0 0 2px currentColor;
+    }
+
+    .portal-home .kad::after {
+        grid-area: arrow;
+        align-self: center;
+        justify-self: center;
+        width: 8px;
+        height: 8px;
+        border-top: 2px solid currentColor;
+        border-right: 2px solid currentColor;
+        transform: rotate(45deg);
+        content: "";
+    }
+
+    .portal-home .kad .ikon {
+        display: none;
+    }
+
+    .portal-home .kad h3 {
+        grid-area: title;
+        margin: 0;
+        color: inherit;
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 1.3;
+    }
+
+    .portal-home .kad p {
+        display: block;
+        grid-area: description;
+        margin: 0;
+        color: inherit;
+        font-size: 0.875rem;
+        font-weight: 500;
+        letter-spacing: 0;
+        line-height: 1.4;
+        text-shadow: none;
+    }
+
+    .portal-login .page-bg {
+        flex: 1 0 auto;
+        justify-content: flex-start;
+        background: var(--portal-canvas);
+    }
+
+    .portal-login .login-banner {
+        width: 100%;
+        max-width: 440px;
+        margin: 0 auto;
+    }
+
+    .portal-login .login-box,
+    .portal-complaint .borang-container {
+        width: 100%;
+        max-width: none;
+        border: 1px solid var(--portal-border) !important;
+        border-radius: var(--public-mobile-radius);
+        background: var(--portal-surface);
+        box-shadow: none !important;
+    }
+
+    .portal-login .login-box {
+        padding: 24px;
+        text-align: left;
+    }
+
+    .portal-login .login-box .title {
+        color: var(--portal-navy);
+        text-transform: none;
+    }
+
+    .portal-login .subtitle {
+        margin: 8px 0 24px;
+        color: #52647d;
+        font-size: 15px;
+        font-weight: 500;
+        line-height: 1.5;
+    }
+
+    :is(.portal-login, .portal-complaint) .form-label {
+        margin-bottom: 8px;
+        color: var(--portal-ink);
+        font-size: 14px;
+        font-weight: 650;
+        line-height: 1.4;
+    }
+
+    :is(.portal-login, .portal-complaint) :is(.form-control, .form-select) {
+        min-width: 0;
+        min-height: 52px;
+        border-color: #bcc9db;
+        border-radius: 12px;
+        font-size: 16px;
+    }
+
+    :is(.portal-login, .portal-complaint) :is(.form-control, .form-select):focus {
+        border-color: var(--portal-blue);
+        box-shadow: 0 0 0 4px rgb(36 84 216 / 14%);
+    }
+
+    .public-password-field {
+        position: relative;
+    }
+
+    .public-password-field:has(.public-password-toggle:not([hidden])) .form-control {
+        padding-inline-end: 5rem;
+    }
+
+    .public-password-toggle:not([hidden]) {
+        position: absolute;
+        inset-block: 2px;
+        inset-inline-end: 2px;
+        display: block;
+        min-width: 48px;
+        padding-inline: 10px;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--portal-navy);
+        font-size: 14px;
+        font-weight: 700;
+    }
+
+    .public-character-count:not([hidden]) {
+        display: block;
+        margin-top: 8px;
+        color: #52647d;
+        font-size: 13px;
+        line-height: 1.4;
+        text-align: end;
+    }
+
+    .public-mobile-field-error {
+        display: block;
+        margin-top: 8px;
+        color: #a32121;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+
+    .public-login-feedback {
+        margin: 0 0 16px;
+        padding: 8px 16px;
+        border-left: 3px solid #a32121;
+        border-radius: 8px;
+        background: #fff2f2;
+        color: #861b1b;
+        line-height: 1.5;
+    }
+
+    .portal-complaint .hero-banner {
+        gap: 16px;
+    }
+
+    .public-mobile-form-intro {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        text-align: left;
+    }
+
+    .public-mobile-form-intro h1 {
+        color: var(--portal-navy);
+    }
+
+    .public-mobile-form-intro p {
+        color: #52647d;
+    }
+
+    .portal-complaint .borang-container {
+        margin-top: 0;
+    }
+
+    .portal-complaint .borang-container .card-body {
+        padding: 16px;
+    }
+
+    .portal-complaint .borang-container .alert {
+        margin: 16px 16px 0;
+        border-radius: 12px;
+        font-size: 14px;
+        line-height: 1.5;
+    }
+
+    .public-mobile-section-title {
+        margin: 0;
+        border-bottom: 1px solid var(--portal-border);
+        padding-bottom: 8px;
+        color: var(--portal-navy);
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 1.4;
+    }
+
+    .portal-complaint .asset-picker-control {
+        min-height: 52px;
+        border-radius: 12px;
+    }
+
+    .portal-complaint .asset-picker-toggle {
+        width: 48px;
+        flex-basis: 48px;
+    }
+
+    .portal-complaint .asset-picker-option {
+        /* Susun kod di atas nama supaya kedua-duanya muat pada skrin 320px. */
+        min-height: 48px;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: center;
+        gap: 4px;
+        padding: 8px 16px;
+    }
+
+    .portal-complaint .asset-picker-code,
+    .portal-complaint .asset-picker-name {
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    .portal-login .login-box form > .d-flex,
+    .portal-complaint .borang-container form > .d-flex {
+        align-items: stretch !important;
+        gap: 8px !important;
+        margin-top: 24px !important;
+    }
+
+    /* Kongsi biru tindakan portal untuk borang awam pada telefon. */
+    .portal-login .btn-login,
+    .portal-complaint .butanghantar {
+        --bs-btn-bg: var(--portal-primary);
+        --bs-btn-border-color: var(--portal-primary);
+        --bs-btn-hover-bg: var(--portal-primary-hover);
+        --bs-btn-hover-border-color: var(--portal-primary-hover);
+        --bs-btn-active-bg: var(--portal-primary-hover);
+        --bs-btn-active-border-color: var(--portal-primary-hover);
+        width: 100%;
+        min-height: 52px;
+        border-radius: 12px;
+        font-size: 15px;
+        font-weight: 700;
+        transform: none;
+    }
+
+    .portal-login .btn-login:hover {
+        transform: none;
+    }
+
+    .portal-login .back-link,
+    .portal-complaint .kembali,
+    :is(.portal-home, .portal-login, .portal-complaint) .kenalan {
+        display: none;
+    }
+
+    :is(.portal-home, .portal-login, .portal-complaint) .footer {
+        /* Ruang kawasan selamat ialah sebahagian daripada footer, termasuk pada iOS. */
+        flex: 0 0 auto;
+        margin-block-start: auto;
+        padding: 16px var(--public-mobile-inline) calc(16px + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--portal-border);
+        background: #f5f7fa;
+        color: #344967;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+}
+
+@media (max-width: 360px) {
+    .portal-login .login-box {
+        padding: 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .portal-home .kad {
+        transition: none;
+    }
+}

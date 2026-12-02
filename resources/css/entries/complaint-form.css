@@ -1,0 +1,7 @@
+/* Muatkan Bootstrap dahulu untuk grid, kawalan borang dan kotak ralat sebelum gaya projek. */
+@import "bootstrap/dist/css/bootstrap.min.css";
+@import "../shared/public-footer.css";
+@import "../shared/public-hero.css";
+@import "../pages/complaint-form.css";
+@import "../app.css";
+@import "../shared/public-mobile.css";

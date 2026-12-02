@@ -1,0 +1,600 @@
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    min-height: 100%;
+    margin: 0;
+}
+
+body {
+    display: flex;
+    min-height: 100vh;
+    flex-direction: column;
+    background: #f1eee6;
+    color: #374151;
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+/* Senarai notis di tepi, kandungan notis di ruang utama. */
+.notice-layout {
+    display: flex;
+    flex: 1 1 auto;
+    height: 100vh;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.notice-list {
+    display: flex;
+    width: 314px;
+    height: 100%;
+    min-height: 100vh;
+    flex: 0 0 314px;
+    flex-direction: column;
+    background: #fff;
+    border-right: 1px solid #e8dcc4;
+}
+
+.notice-list-heading {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 16px 18px;
+    border-bottom: 1px solid #e8dcc4;
+    color: #0f3b57;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.notice-search {
+    flex: 0 0 auto;
+    padding: 12px;
+    border-bottom: 1px solid #e8dcc4;
+}
+
+.notice-search-label {
+    display: block;
+    margin-bottom: 5px;
+    color: #0f3b57;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.notice-search-controls {
+    display: flex;
+}
+
+.notice-search-controls input {
+    width: 100%;
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid #cdd4da;
+    border-radius: 5px;
+    font: inherit;
+}
+
+.notice-results {
+    display: flex;
+    min-height: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+}
+
+.portal-document .auto-search-status {
+    margin: 0;
+    padding: 0 12px;
+    color: var(--portal-muted);
+    font-size: 12px;
+}
+
+.portal-document .auto-search-status:empty {
+    display: none;
+}
+
+/* Hanya kawasan senarai ditatal; carian dan kawalan halaman kekal di tempatnya. */
+.notice-list-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.notice-list-content form {
+    margin: 0;
+}
+
+@media (width > 700px) {
+    /* Kekalkan pagination kompak bersama dan muatkan ia dalam sidebar notis. */
+    .portal-document .notice-pagination-bar {
+        align-items: center;
+        flex-direction: column;
+        gap: 8px;
+        margin: 0;
+        padding: 10px 6px;
+        border-top: 1px solid #e8dcc4;
+    }
+
+    .portal-document .notice-pagination-bar .record-pagination-summary {
+        font-size: 12px;
+        text-align: center;
+    }
+
+    .portal-document .notice-pagination-bar .notice-pagination {
+        justify-content: center;
+        gap: 2px;
+        margin: 0;
+        padding: 4px;
+    }
+
+    .portal-document .notice-pagination-bar .record-pagination-control {
+        width: 28px;
+        height: 28px;
+        flex-basis: 28px;
+    }
+
+    .portal-document .notice-pagination-bar .record-pagination-count {
+        min-width: 90px;
+        padding: 0 5px;
+        font-size: 11px;
+    }
+
+    .portal-document .notice-pagination-bar .record-pagination-jump-form {
+        right: 50%;
+        transform: translateX(50%);
+    }
+}
+
+.notice-list-item {
+    display: flex;
+    width: 100%;
+    min-height: 70px;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 12px 18px;
+    border: 0;
+    border-bottom: 1px solid #f1eee6;
+    border-left: 4px solid transparent;
+    background: #fff;
+    color: #374151;
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+}
+
+.notice-list-item:hover {
+    background: #f7f4ec;
+}
+
+.notice-list-item.active {
+    border-left-color:#5b2c83;
+    background: #ede4f5;
+}
+
+.notice-list-item.unread .notice-list-title {
+    font-weight: 600;
+}
+
+.notice-list-item.unread .notice-list-title::before {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 7px;
+    border-radius: 50%;
+    background: #E8DCC4;
+    content: "";
+}
+
+.notice-list-title {
+    color: #0f3b57;
+    overflow-wrap: anywhere;
+}
+
+.notice-list-meta {
+    margin-top: 2px;
+    color: #6b7280;
+    font-size: 12px;
+}
+
+.notice-empty {
+    margin: 0;
+    padding: 16px 18px;
+    color: #6b7280;
+}
+
+.notice-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    flex: 1 1 auto;
+    padding: 24px 0 0;
+    overflow-y: auto;
+}
+
+.notice-card {
+    display: flex;
+    width: auto;
+    height: auto;
+    min-height: calc(100vh - 24px);
+    flex: 0 0 auto;
+    flex-direction: column;
+    margin: 0 24px;
+    overflow: hidden;
+    border: 1px solid #e8dcc4;
+    border-radius: 10px;
+    background: whitesmoke;
+}
+
+.notice-logo-frame {
+    display: flex;
+    height: 116px;
+    align-items: center;
+    justify-content: center;
+    margin: 20px 24px 0;
+    border: 2px solid #e8dcc4;
+    border-radius: 8px;
+    background: #EAE2D6;
+}
+
+.notice-logo-frame img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.notice-header {
+    margin-top: 0;
+    padding: 13px 20px;
+    border-bottom: 3px solid #0f3b57;
+    border-left: 6px solid #5b2c83;
+}
+
+.notice-header h2 {
+    margin: 0;
+    color: #0f3b57;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 1px;
+}
+
+.notice-content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding: 24px;
+}
+
+.notice-info {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 12px;
+    border-radius: 8px;
+    background: #f7f4ec;
+}
+
+.notice-info dt {
+    color: #6b7280;
+    font-size: 12px;
+}
+
+.notice-info dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    color: #374151;
+}
+
+.notice-subject {
+    margin: 18px 0 0;
+    color: #0f3b57;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.notice-message {
+    margin-top: 8px;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.notice-print-images {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+    margin-top: 20px;
+}
+
+.notice-image-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    padding: 10px;
+    border: 1px solid #d7dee5;
+    border-radius: 8px;
+    background: #fff;
+    color: #0f3b57;
+    text-decoration: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.notice-image-card:hover {
+    border-color: #0c447c;
+    box-shadow: 0 4px 12px rgba(15, 59, 87, 0.12);
+}
+
+.notice-image-card img {
+    display: block;
+    width: 100%;
+    height: 180px;
+    border-radius: 4px;
+    background: #f3f4f6;
+    object-fit: contain;
+}
+
+.notice-image-name {
+    margin-top: 10px;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+}
+
+.notice-pdf-attachments {
+    display: grid;
+    gap: 8px;
+    margin-top: 20px;
+}
+
+/* Kekalkan saiz butang dan benarkan nama fail panjang membalut. */
+.notice-pdf-attachment {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    overflow-wrap: anywhere;
+}
+
+.notice-button.notice-pdf-download {
+    width: 40px;
+    padding: 0;
+}
+
+.notice-pdf-download svg {
+    width: 20px;
+    height: 20px;
+}
+
+.notice-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 24px;
+}
+
+.notice-button {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 14px;
+    border: 1px solid #0d6efd;
+    border-radius: 6px;
+    background: #0d6efd;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.notice-button:hover,
+.notice-button:focus-visible {
+    border-color: #0b5ed7;
+    background: #0b5ed7;
+    color: #fff;
+}
+
+.notice-button-secondary {
+    background: #0d6efd;
+    color: #fff;
+}
+
+.notice-actions .notice-button:first-child {
+    margin-right: auto;
+}
+
+.notice-mobile-navigation {
+    display: none;
+}
+
+/* Padatkan senarai dan logo notis pada mobile device. */
+@media (max-width: 800px) {
+    .notice-layout {
+        flex-direction: column;
+        height: auto;
+        min-height: 0;
+        overflow: visible;
+    }
+
+    .notice-list {
+        width: 100%;
+        height: min(40vh, 320px);
+        min-height: 0;
+        max-height: none;
+        flex: 0 0 auto;
+        border-right: 0;
+        border-bottom: 1px solid #e8dcc4;
+    }
+
+    .notice-main {
+        min-height: 70vh;
+        flex: 1 0 auto;
+        overflow: visible;
+        padding: 16px 0 0;
+    }
+
+    .notice-card {
+        height: auto;
+        min-height: 0;
+        margin: 0 16px;
+    }
+
+    .notice-logo-frame {
+        height: 72px;
+        margin: 10px 14px 0;
+    }
+
+    .notice-content {
+        min-height: auto;
+        overflow: visible;
+    }
+}
+
+@media (max-width: 520px) {
+    .notice-info {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+
+    .notice-main {
+        padding: 10px 0 0;
+    }
+
+    .notice-card {
+        margin: 0 10px;
+    }
+
+    .notice-content {
+        padding: 16px;
+    }
+
+    .notice-actions {
+        flex-wrap: wrap;
+    }
+}
+.footer {
+    background-color: #EAE2D6;
+    text-align: center;
+    font-size: 1rem;
+    color: black;
+    padding: 14px;
+    border-top: 1px solid #e2e6ea;
+}
+
+/* Padankan footer notis dengan footer pada halaman portal tanpa mengubah halaman lain. */
+.portal-document .kenalan {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding: 10px 16px;
+    background: #e7edf6;
+    color: #435773;
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+.portal-document .footer {
+    flex: 0 0 auto;
+    line-height: normal;
+}
+
+@media print {
+    @page {
+        margin: 10mm;
+    }
+
+    body,
+    .notice-card {
+        background: #fff;
+    }
+
+    .notice-list,
+    .notice-actions,
+    .kenalan,
+    .footer {
+        display: none;
+    }
+
+    body {
+        display: block;
+        min-height: 0;
+    }
+
+    .notice-layout {
+        display: block;
+        height: auto;
+        min-height: 0;
+        overflow: visible;
+    }
+
+    .notice-main {
+        display: block;
+        min-height: 0;
+        padding: 0;
+        overflow: visible;
+    }
+
+    .notice-card {
+        height: auto;
+        min-height: 0;
+    }
+
+    .notice-content {
+        min-height: 0;
+        overflow: visible;
+    }
+
+    .notice-card {
+        border: 0;
+        border-radius: 0;
+    }
+
+    body * {
+        visibility: hidden !important;
+    }
+
+    .notice-print-images,
+    .notice-print-images * {
+        visibility: visible !important;
+    }
+
+    .notice-print-images {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8mm;
+    }
+
+    .notice-print-images img {
+        width: auto;
+        height: auto;
+        max-width: 100%;
+        max-height: 95vh;
+        object-fit: contain;
+        break-after: page;
+    }
+
+    .notice-image-card {
+        display: contents;
+    }
+
+    .notice-image-name {
+        display: none;
+    }
+
+    /* Label fail mengikuti imej, jadi semak kad terakhir untuk penamat cetakan. */
+    .notice-print-images .notice-image-card:last-child img {
+        break-after: auto;
+    }
+}

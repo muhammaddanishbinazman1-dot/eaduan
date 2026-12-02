@@ -1,0 +1,5 @@
+Options -Indexes
+RewriteEngine On
+
+# Apabila XAMPP menggunakan htdocs sebagai DocumentRoot, hanya public boleh dicapai melalui web.
+RewriteRule !^public(?:/|$) - [F,NC]

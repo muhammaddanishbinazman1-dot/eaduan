@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Facades\DB;
+
+class DashboardController extends Controller
+{
+    /* Ambil ringkasan sistem untuk paparan utama staf. */
+    public function index()
+    {
+        $staff = DB::table('staff')
+            ->where('Staff_ID', session('Staff_ID'))
+            ->first();
+
+        $staffName = $staff->Staff_Name ?? session('Staff_Name');
+        $staffPosition = $staff?->Staff_Position;
+
+        session([
+            'Staff_Name' => $staffName,
+            'Staff_Position' => $staffPosition,
+        ]);
+
+        // Pilih rekod terkini yang sepadan sekali bagi setiap aduan sebelum menapis status kad.
+        $latestMatchedMaintenance = DB::table('maintenance as eligible_m')
+            ->join('complaint as matched_c', function (JoinClause $join): void {
+                $join->on('matched_c.c_ID', '=', 'eligible_m.c_ID')
+                    ->on('matched_c.asset_ID', '=', 'eligible_m.asset_ID');
+            })
+            ->selectRaw('MAX(eligible_m.m_ID) as latest_m_ID')
+            ->groupBy('eligible_m.c_ID');
+
+        $statusCounts = DB::query()
+            ->fromSub($latestMatchedMaintenance, 'latest_m')
+            ->join('maintenance as m', 'm.m_ID', '=', 'latest_m.latest_m_ID')
+            ->whereIn('m.m_status', ['Dalam Proses Penyelenggaraan', 'Selesai'])
+            ->selectRaw('COUNT(CASE WHEN m.m_status = ? THEN 1 END) as dalam_selenggara', ['Dalam Proses Penyelenggaraan'])
+            ->selectRaw('COUNT(CASE WHEN m.m_status = ? THEN 1 END) as selesai', ['Selesai'])
+            ->first();
+
+        // Kekalkan pertanyaan senarai aduan terkini yang terhad kepada empat hasil.
+        $complaintsWithLatestMaintenance = DB::table('complaint as c')
+            ->leftJoin('maintenance as m', function (JoinClause $join): void {
+                $join->on('m.c_ID', '=', 'c.c_ID')
+                    ->on('m.asset_ID', '=', 'c.asset_ID')
+                    ->whereRaw('m.m_ID = (
+                        SELECT MAX(latest_m.m_ID)
+                        FROM maintenance as latest_m
+                        WHERE latest_m.c_ID = c.c_ID AND latest_m.asset_ID = c.asset_ID
+                    )');
+            });
+
+        return view('dashboard', array_merge(NotificationController::forStaff(session('Staff_ID')), [
+            'staffName' => $staffName,
+            'staffRole' => $staff->Staff_Role ?? '—',
+            'jumlahAduan' => DB::table('complaint')->count(),
+            'dalamSelenggara' => (int) $statusCounts->dalam_selenggara,
+            'selesai' => (int) $statusCounts->selesai,
+            'asetDilupuskan' => DB::table('asset')
+                ->where('asset_status', 'Dilupuskan')
+                ->count(),
+            'aduanTerkini' => $complaintsWithLatestMaintenance
+                ->select('c.c_ID', 'c.c_title', 'c.department')
+                ->selectRaw('COALESCE(m.m_status, ?) as status_semasa', ['Baru'])
+                ->orderByDesc('c.c_date')
+                ->orderByDesc('c.c_ID')
+                ->limit(4)
+                ->get(),
+            'ringkasanAset' => DB::table('asset')
+                ->select('asset_type', DB::raw('COUNT(*) as jumlah'))
+                ->groupBy('asset_type')
+                ->limit(7)
+                ->get(),
+        ]));
+    }
+}

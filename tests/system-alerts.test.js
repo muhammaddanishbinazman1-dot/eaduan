@@ -1,0 +1,1383 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { createSystemAlertQueue } from '../resources/js/system-alerts.js';
+import { initPortalSearch } from '../resources/js/portal-search.js';
+import { initAssetStatusSwitch, initReportSectionSwitch, initReportStaticCharts } from '../resources/js/report/static-charts.js';
+import { initReportFilters } from '../resources/js/report/filter-panels.js';
+import { initReportAnalysis, initReportRows } from '../resources/js/report/index.js';
+import { initPortalHeader } from '../resources/js/portal-header.js';
+import { initPortalNotifications } from '../resources/js/portal-notifications.js';
+
+test('report row opens its preview link and leaves embedded actions and text selection alone', (t) => {
+    const originals = { document: globalThis.document, window: globalThis.window, Element: globalThis.Element };
+    t.after(() => Object.assign(globalThis, originals));
+
+    let onClick;
+    let textSelected = false;
+    globalThis.document = {
+        getElementById: () => ({ addEventListener: (_, callback) => { onClick = callback; } }),
+    };
+    globalThis.window = { getSelection: () => ({ isCollapsed: !textSelected }) };
+    const opened = [];
+    globalThis.Element = class {
+        constructor(reportId, interactive = false) {
+            this.reportId = reportId;
+            this.interactive = interactive;
+        }
+
+        closest(selector) {
+            if (selector === '[data-report-open-row]') {
+                if (!this.reportId) {
+                    return null;
+                }
+                return { querySelector: (query) => {
+                    assert.equal(query, 'a[data-report-open]');
+                    return { click: () => { opened.push(this.reportId); } };
+                } };
+            }
+            return this.interactive ? this : null;
+        }
+    };
+    const click = (target, options = {}) => onClick({ target, button: 0, ...options });
+
+    initReportRows();
+    click(new Element(1));
+    click(new Element(1, true));
+    click(new Element(1), { ctrlKey: true });
+    click(new Element(1), { button: 2 });
+    textSelected = true;
+    click(new Element(1));
+    textSelected = false;
+    click(new Element(null));
+    click(new Element(2));
+
+    assert.deepEqual(opened, [1, 2]);
+});
+
+test('report print request waits for page load and is cleared before printing', () => {
+    const view = readFileSync(new URL('../resources/views/report/print.blade.php', import.meta.url), 'utf8');
+    const script = view.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+    assert.ok(script);
+
+    const calls = [];
+    const location = { hash: '', pathname: '/laporan-analisis/laporan/1', search: '?uji=1' };
+    const state = { previous: true };
+    let onLoad;
+    const window = {
+        location,
+        history: {
+            state,
+            replaceState(currentState, _, url) {
+                assert.equal(currentState, state);
+                calls.push(url);
+            },
+        },
+        print() { calls.push('print'); },
+        addEventListener(event, listener, options) {
+            assert.equal(event, 'load');
+            assert.equal(options.once, true);
+            onLoad = listener;
+        },
+    };
+
+    runInNewContext(script, { window });
+    assert.equal(onLoad, undefined);
+    assert.deepEqual(calls, []);
+
+    location.hash = '#cetak';
+    runInNewContext(script, { window });
+    assert.deepEqual(calls, []);
+    onLoad();
+    assert.deepEqual(calls, ['/laporan-analisis/laporan/1?uji=1', 'print']);
+});
+
+test('report deletion requires SweetAlert confirmation and ignores repeated submissions', async () => {
+    const source = readFileSync(new URL('../resources/js/portal-delete-confirmations.js', import.meta.url), 'utf8');
+    const script = source.match(/\/\/ Delegasi memastikan pengesahan padam[\s\S]*?window\.reportDeleteConfirmationReady = true;/)?.[0];
+    assert.ok(script);
+
+    let submitListener;
+    let resolveAlert;
+    let alertOptions;
+    let alertCount = 0;
+    let submitted = 0;
+    class HTMLElement {}
+    class HTMLFormElement extends HTMLElement {
+        matches(selector) { return selector.includes('[data-sweet-alert-report-delete]'); }
+        hasAttribute(name) { return name === 'data-sweet-alert-report-delete'; }
+        closest() { return null; }
+        requestSubmit() {
+            const event = { target: this, preventDefault() { this.prevented = true; } };
+            submitListener(event);
+            if (!event.prevented) submitted++;
+        }
+    }
+
+    const context = {
+        HTMLElement,
+        HTMLFormElement,
+        document: { body: {}, addEventListener: (_, listener) => { submitListener = listener; } },
+        window: {},
+        Swal: { fire: (options) => {
+            alertCount++;
+            alertOptions = options;
+            return new Promise((resolve) => { resolveAlert = resolve; });
+        } },
+    };
+    runInNewContext(script, context);
+    assert.equal(context.window.reportDeleteConfirmationReady, true);
+
+    const form = new HTMLFormElement();
+    const event = () => ({ target: form, preventDefault() { this.prevented = true; } });
+    const cancelled = event();
+    const waiting = submitListener(cancelled);
+    assert.equal(cancelled.prevented, true);
+    assert.equal(alertOptions.title, 'Sahkan padam laporan?');
+    assert.equal(alertOptions.showCancelButton, true);
+    await submitListener(event());
+    assert.equal(alertCount, 1);
+    resolveAlert({ isConfirmed: false });
+    await waiting;
+    assert.equal(submitted, 0);
+
+    const confirmed = submitListener(event());
+    assert.equal(alertCount, 2);
+    resolveAlert({ isConfirmed: true });
+    await confirmed;
+    assert.equal(submitted, 1);
+});
+
+// Pastikan mesej sistem dipaparkan satu demi satu, bukan saling menggantikan.
+test('system alerts wait for the previous alert to close', async () => {
+    const calls = [];
+    let closeFirst;
+    const show = createSystemAlertQueue({
+        fire(options) {
+            calls.push(options.text);
+            return options.text === 'first'
+                ? new Promise((resolve) => { closeFirst = resolve; })
+                : Promise.resolve();
+        },
+    });
+
+    const first = show({ text: 'first' });
+    const second = show({ text: 'second' });
+    await Promise.resolve();
+    assert.deepEqual(calls, ['first']);
+    closeFirst();
+    await Promise.all([first, second]);
+    assert.deepEqual(calls, ['first', 'second']);
+});
+
+test('a failed system alert is reported and does not block the next message', async (t) => {
+    const log = t.mock.method(console, 'error', () => {});
+    const show = createSystemAlertQueue({
+        fire(options) {
+            return options.text === 'first'
+                ? Promise.reject(new Error('alert failed'))
+                : Promise.resolve('shown');
+        },
+    });
+
+    await assert.rejects(show({ text: 'first' }), /alert failed/);
+    assert.equal(await show({ text: 'second' }), 'shown');
+    assert.equal(log.mock.callCount(), 1);
+});
+
+// Ralat carian dipaparkan dalam alert tanpa teks pendua.
+test('search failure shows an alert without an inline duplicate', async (t) => {
+    const originals = {
+        document: globalThis.document,
+        window: globalThis.window,
+        fetch: globalThis.fetch,
+        FormData: globalThis.FormData,
+    };
+    t.after(() => Object.assign(globalThis, originals));
+    t.mock.method(console, 'error', () => {});
+
+    const status = { textContent: '' };
+    const listeners = {};
+    const form = {
+        action: 'http://localhost/assets',
+        dataset: { searchStatusTarget: 'status', resultsTarget: 'results' },
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener: (name, callback) => { listeners[name] = callback; },
+    };
+    globalThis.document = {
+        body: { classList: { contains: () => false } },
+        querySelectorAll: (selector) => selector === '[data-auto-submit-search]' ? [form] : [],
+        getElementById: (id) => id === 'status' ? status : {},
+        addEventListener() {},
+    };
+    globalThis.window = { location: { origin: 'http://localhost' }, clearTimeout() {} };
+    globalThis.FormData = class { forEach() {} };
+    globalThis.fetch = async () => { throw new Error('network error'); };
+    let closeAlert;
+    const alerts = [];
+    initPortalSearch((options) => {
+        alerts.push(options);
+        return new Promise((resolve) => { closeAlert = resolve; });
+    });
+
+    listeners.submit({ preventDefault() {} });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(alerts[0].title, 'Carian gagal');
+    assert.equal(status.textContent, '');
+    closeAlert();
+    await Promise.resolve();
+    assert.equal(status.textContent, '');
+});
+
+test('pagination arrows update results and history while preserving the search query', async (t) => {
+    const originals = {
+        document: globalThis.document,
+        window: globalThis.window,
+        fetch: globalThis.fetch,
+        DOMParser: globalThis.DOMParser,
+        Element: globalThis.Element,
+    };
+    t.after(() => Object.assign(globalThis, originals));
+    t.mock.method(console, 'error', () => {});
+
+    const results = { id: 'noticeResults', innerHTML: '' };
+    const status = { textContent: '' };
+    const listeners = {};
+    const form = {
+        dataset: { searchStatusTarget: 'status', resultsTarget: 'noticeResults' },
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener() {},
+    };
+    globalThis.Element = class {
+        constructor(href) { this.href = href; }
+        closest(selector) {
+            if (selector === '[data-async-results] .record-pagination-nav a') return this;
+            if (selector === '[data-async-results]') return results;
+            return null;
+        }
+    };
+    globalThis.document = {
+        querySelectorAll: (selector) => selector === '[data-auto-submit-search]' ? [form] : [],
+        getElementById: (id) => id === 'status' ? status : results,
+        addEventListener: (name, callback) => { (listeners[name] ??= []).push(callback); },
+    };
+    const history = [];
+    globalThis.window = {
+        location: { origin: 'http://localhost' },
+        history: { replaceState: (state, title, url) => history.push(String(url)) },
+    };
+    globalThis.DOMParser = class {
+        parseFromString(html) {
+            return { getElementById: () => ({ innerHTML: html }) };
+        }
+    };
+    globalThis.fetch = async (url, options) => {
+        assert.equal(options.headers['X-Portal-Live-Refresh'], undefined);
+        return { ok: true, text: async () => `Results: ${url}` };
+    };
+    const alerts = [];
+    initPortalSearch((options) => { alerts.push(options); return Promise.resolve(); });
+
+    for (const page of [2, 1]) {
+        let prevented = false;
+        const href = `http://localhost/notis/35?q=ujian&page=${page}`;
+        const event = {
+            target: new globalThis.Element(href),
+            preventDefault() { prevented = true; },
+        };
+        listeners.click.forEach((listener) => listener(event));
+        await new Promise((resolve) => setImmediate(resolve));
+
+        assert.equal(prevented, true);
+        assert.equal(results.innerHTML, `Results: ${href}`);
+        assert.equal(history.at(-1), href);
+        assert.equal(status.textContent, '');
+    }
+
+    listeners.click.forEach((listener) => listener({
+        target: new globalThis.Element('http://localhost/notis/35?q=ujian&page=3'),
+        ctrlKey: true,
+        preventDefault() { assert.fail('Pintasan tab pelayar telah disekat'); },
+    }));
+    assert.equal(history.length, 2);
+    assert.deepEqual(alerts, []);
+});
+
+test('live asset refresh waits for focus and dialog closure, and preserves filters and page', async (t) => {
+    const originals = {
+        document: globalThis.document,
+        window: globalThis.window,
+        fetch: globalThis.fetch,
+        DOMParser: globalThis.DOMParser,
+    };
+    t.after(() => Object.assign(globalThis, originals));
+
+    const searchInput = {};
+    const status = { textContent: '' };
+    const summary = { id: 'summary', textContent: '3' };
+    let resultsMarkup = 'Previous results';
+    let resultReplacements = 0;
+    const results = {
+        id: 'assetResults',
+        dataset: { liveCategory: 'network', livePage: '2' },
+        get innerHTML() { return resultsMarkup; },
+        set innerHTML(markup) { resultsMarkup = markup; resultReplacements++; },
+        contains: () => false,
+        querySelector: () => null,
+        addEventListener() {},
+    };
+    const form = {
+        dataset: { resultsTarget: results.id, summaryTarget: 'summary', searchStatusTarget: 'status' },
+        contains: (element) => element === searchInput,
+        hasAttribute: (name) => name === 'data-live-search',
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener() {},
+    };
+    const listeners = {};
+    let dialogOpen = false;
+    globalThis.document = {
+        visibilityState: 'visible',
+        activeElement: searchInput,
+        querySelectorAll: (selector) => selector === '[data-auto-submit-search]' ? [form] : [],
+        querySelector: (selector) => selector === 'dialog[open]' && dialogOpen ? {} : null,
+        getElementById: (id) => ({ [results.id]: results, summary, status })[id],
+        addEventListener: (event, handler) => { listeners[event] = handler; },
+    };
+    const url = 'http://localhost/aset?q=switch&status=Baik&open_disposal=ICT-1001';
+    const timers = [];
+    globalThis.window = {
+        location: { href: url },
+        setTimeout: (callback) => timers.push(callback),
+        history: { replaceState: () => assert.fail('Live refresh replaced search history') },
+    };
+    globalThis.DOMParser = class {
+        parseFromString() {
+            return { getElementById: (id) => ({
+                [results.id]: { innerHTML: 'Updated results' },
+                summary: { textContent: '4' },
+            })[id] };
+        }
+    };
+    const requests = [];
+    globalThis.fetch = async (target, options) => {
+        requests.push({ url: String(target), cache: options.cache, liveRefresh: options.headers['X-Portal-Live-Refresh'] });
+        return { ok: true, text: async () => '' };
+    };
+
+    const refresh = initPortalSearch(
+        () => assert.fail('Live refresh interrupted the user'),
+        (fragment) => { fragment.innerHTML += ' with mobile labels'; },
+    );
+    refresh();
+    refresh();
+    assert.equal(timers.length, 1);
+    timers.shift()();
+    assert.deepEqual(requests, []);
+
+    document.activeElement = null;
+    dialogOpen = true;
+    listeners.focusout();
+    timers.shift()();
+    assert.deepEqual(requests, []);
+
+    dialogOpen = false;
+    listeners.close();
+    timers.shift()();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.deepEqual(requests, [{
+        url: 'http://localhost/aset?q=switch&status=Baik&category=network&page=2',
+        cache: 'no-store',
+        liveRefresh: '1',
+    }]);
+    assert.equal(results.innerHTML, 'Updated results');
+    assert.equal(summary.textContent, '4');
+    assert.equal(status.textContent, '');
+
+    resultsMarkup += ' with mobile labels';
+    refresh();
+    timers.shift()();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(resultReplacements, 1);
+});
+
+test('notis dan notifikasi mengemas kini aria-expanded serta memulihkan fokus melalui Escape', (t) => {
+    const originals = { document: globalThis.document, Node: globalThis.Node };
+    t.after(() => Object.assign(globalThis, originals));
+
+    const events = {};
+    globalThis.Node = class {
+        hidden = true;
+        setAttribute(name, value) { this[name] = value; }
+        addEventListener(name, callback) { this[name] = callback; }
+        contains(node) { return node === this; }
+        focus() { this.focused = true; }
+    };
+    const nodes = Object.fromEntries(
+        ['notifToggle', 'notifPanel', 'noticeToggle', 'noticePanel'].map((id) => [id, new Node()]),
+    );
+    globalThis.document = {
+        body: { dataset: {} },
+        getElementById: (id) => nodes[id],
+        addEventListener: (name, callback) => { events[name] = callback; },
+    };
+
+    initPortalNotifications();
+    nodes.notifToggle.click();
+    nodes.noticeToggle.click();
+    assert.equal(nodes.notifPanel.hidden, true);
+    assert.equal(nodes.notifToggle['aria-expanded'], 'false');
+    assert.equal(nodes.noticeToggle['aria-expanded'], 'true');
+
+    events.keydown({ key: 'Escape', target: nodes.noticePanel, preventDefault() {} });
+    assert.equal(nodes.noticePanel.hidden, true);
+    assert.equal(nodes.noticeToggle['aria-expanded'], 'false');
+    assert.equal(nodes.noticeToggle.focused, true);
+});
+
+test('panel notis dan notifikasi mengekalkan fokus semasa lencana dikemas kini', async (t) => {
+    const originals = { document: globalThis.document, fetch: globalThis.fetch };
+    t.after(() => Object.assign(globalThis, originals));
+
+    const createControl = () => {
+        const listeners = {};
+        return {
+            hidden: true,
+            setAttribute() {},
+            addEventListener(name, callback) { listeners[name] = callback; },
+            click() { listeners.click(); },
+            leave(relatedTarget) { listeners.focusout({ relatedTarget }); },
+        };
+    };
+    const createPanel = (initialMarkup) => {
+        const panel = createControl();
+        panel.item = {};
+        panel.replacements = 0;
+        panel.contains = (item) => item === panel.item;
+        panel.querySelector = () => null;
+        let markup = initialMarkup;
+        Object.defineProperty(panel, 'innerHTML', {
+            get: () => markup,
+            set: (value) => {
+                markup = value;
+                panel.replacements++;
+                panel.item = {};
+            },
+        });
+        return panel;
+    };
+    const nodes = {
+        notifToggle: createControl(),
+        noticeToggle: createControl(),
+        notifPanel: createPanel('Notifikasi asal'),
+        noticePanel: createPanel('Notis asal'),
+        notifBadge: {},
+        noticeBadge: {},
+    };
+    globalThis.document = {
+        body: { dataset: { notificationFeedUrl: '/notifikasi/semasa' } },
+        activeElement: null,
+        getElementById: (id) => nodes[id],
+        querySelectorAll: () => [],
+        addEventListener() {},
+    };
+    let completeRequest;
+    globalThis.fetch = () => new Promise((resolve) => { completeRequest = resolve; });
+    const respond = async (data) => {
+        completeRequest({ ok: true, json: async () => data });
+        await new Promise((resolve) => setImmediate(resolve));
+    };
+
+    initPortalNotifications();
+    nodes.notifToggle.click();
+    const focusedNotification = nodes.notifPanel.item;
+    document.activeElement = focusedNotification;
+    await respond({ jumlahNotification: 2, jumlahNotice: 3, html: 'Notifikasi baharu', htmlNotice: 'Notis baharu' });
+
+    assert.equal(nodes.notifBadge.textContent, 2);
+    assert.equal(nodes.noticeBadge.textContent, 3);
+    assert.equal(nodes.notifPanel.item, focusedNotification);
+    assert.equal(nodes.notifPanel.innerHTML, 'Notifikasi asal');
+    assert.equal(nodes.noticePanel.innerHTML, 'Notis baharu');
+
+    nodes.notifPanel.leave(focusedNotification);
+    assert.equal(nodes.notifPanel.replacements, 0);
+    nodes.notifPanel.leave(nodes.notifToggle);
+    assert.equal(nodes.notifPanel.innerHTML, 'Notifikasi baharu');
+
+    nodes.noticeToggle.click();
+    const focusedNotice = nodes.noticePanel.item;
+    document.activeElement = focusedNotice;
+    await respond({ jumlahNotification: 2, jumlahNotice: 4, html: 'Notifikasi baharu', htmlNotice: 'Notis terkini' });
+    assert.equal(nodes.notifPanel.replacements, 1);
+    assert.equal(nodes.noticePanel.item, focusedNotice);
+    assert.equal(nodes.noticeBadge.textContent, 4);
+    nodes.noticeToggle.click();
+    assert.equal(nodes.noticePanel.innerHTML, 'Notis terkini');
+});
+
+test('API notifikasi mengekalkan data terakhir semasa gagal dan memulihkannya apabila berjaya', async (t) => {
+    const originals = { document: globalThis.document, fetch: globalThis.fetch, window: globalThis.window };
+    t.after(() => Object.assign(globalThis, originals));
+    t.mock.method(console, 'error', () => {});
+
+    const createControl = () => ({
+        hidden: true,
+        setAttribute() {},
+        addEventListener(name, listener) { this[name] = listener; },
+    });
+    const createPanel = (html) => ({
+        ...createControl(),
+        contains: () => false,
+        items: { innerHTML: html },
+        querySelector() { return this.items; },
+    });
+    const nodes = {
+        notifToggle: createControl(),
+        noticeToggle: createControl(),
+        notifPanel: createPanel('Aduan asal'),
+        noticePanel: createPanel('Notis asal'),
+        notifBadge: { textContent: 3 },
+        noticeBadge: { textContent: 1 },
+    };
+    const statusMessages = [{ textContent: '' }, { textContent: '' }];
+    const requests = [];
+    let stoppedPolling = 0;
+    globalThis.document = {
+        body: { dataset: { notificationFeedUrl: '/notifikasi/semasa' } },
+        getElementById: (id) => nodes[id],
+        querySelectorAll: () => statusMessages,
+        addEventListener() {},
+    };
+    globalThis.window = { clearInterval: () => { stoppedPolling++; } };
+    globalThis.fetch = (url, { signal }) => new Promise((resolve, reject) => {
+        requests.push({ url, signal, resolve, reject });
+    });
+    const flush = () => new Promise((resolve) => setImmediate(resolve));
+    const messages = () => statusMessages.map((status) => status.textContent);
+
+    initPortalNotifications();
+    nodes.notifToggle.click();
+    assert.equal(requests[0].url, '/notifikasi/semasa');
+    requests[0].reject(new TypeError('Failed to fetch'));
+    await flush();
+
+    assert.equal(nodes.notifBadge.textContent, 3);
+    assert.equal(nodes.noticeBadge.textContent, 1);
+    assert.equal(nodes.notifPanel.items.innerHTML, 'Aduan asal');
+    assert.equal(nodes.noticePanel.items.innerHTML, 'Notis asal');
+    const warning = 'Kiraan sementara. Kemas kini tergendala.';
+    assert.deepEqual(messages(), [warning, warning]);
+
+    nodes.noticeToggle.click();
+    requests[1].resolve({ ok: true, json: async () => ({
+        jumlahNotification: 4, jumlahNotice: 2, html: 'Aduan baharu', htmlNotice: 'Notis baharu',
+    }) });
+    await flush();
+    assert.deepEqual(messages(), ['', '']);
+    assert.equal(nodes.notifBadge.textContent, 4);
+    assert.equal(nodes.noticeBadge.textContent, 2);
+    assert.equal(nodes.notifPanel.items.innerHTML, 'Aduan baharu');
+    assert.equal(nodes.noticePanel.items.innerHTML, 'Notis baharu');
+
+    nodes.notifToggle.click();
+    nodes.noticeToggle.click();
+    assert.equal(requests[2].signal.aborted, true);
+    requests[2].reject(new TypeError('Permintaan lama gagal'));
+    await flush();
+    assert.deepEqual(messages(), ['', '']);
+    requests[3].resolve({ ok: false, status: 503 });
+    await flush();
+    assert.deepEqual(messages(), [warning, warning]);
+
+    nodes.notifToggle.click();
+    requests[4].resolve({ ok: false, status: 401 });
+    await flush();
+    assert.equal(stoppedPolling, 1);
+    assert.deepEqual(messages(), ['', '']);
+    assert.equal(nodes.notifBadge.textContent, 4);
+    nodes.noticeToggle.click();
+    assert.equal(requests.length, 5);
+});
+
+test('page jump input cancels pending navigation when value becomes invalid', async (t) => {
+    const originals = {
+        document: globalThis.document,
+        window: globalThis.window,
+        HTMLInputElement: globalThis.HTMLInputElement,
+        Element: globalThis.Element,
+    };
+    t.after(() => Object.assign(globalThis, originals));
+    t.mock.method(console, 'error', () => {});
+
+    const listeners = {};
+    const toggle = {
+        setAttribute() {},
+        focus() { this.focused = true; },
+    };
+    globalThis.document = {
+        querySelectorAll: () => [],
+        querySelector: () => toggle,
+        addEventListener: (name, callback) => { (listeners[name] ??= []).push(callback); },
+    };
+    const navigations = [];
+    globalThis.window = {
+        location: {
+            origin: 'http://localhost',
+            assign: (url) => navigations.push(String(url)),
+        },
+        setTimeout,
+        clearTimeout,
+    };
+    globalThis.Element = class {};
+    globalThis.HTMLInputElement = class extends Element {
+        matches(selector) { return selector === '[data-pagination-jump] input[name="page"]'; }
+        closest() { return this.form; }
+    };
+
+    initPortalSearch(() => Promise.resolve());
+
+    const form = {
+        isConnected: true,
+        hidden: false,
+        id: 'page-jump',
+        dataset: { pageUrl: '/notis/35?q=ujian&page=1', pageName: 'page' },
+        closest: () => null,
+    };
+    const pageInput = new globalThis.HTMLInputElement();
+    Object.assign(pageInput, { form, min: '1', max: '5', value: '2' });
+    listeners.input.forEach((listener) => listener({ target: pageInput }));
+
+    pageInput.value = '';
+    listeners.input.forEach((listener) => listener({ target: pageInput }));
+    await new Promise((resolve) => setTimeout(resolve, 360));
+
+    assert.deepEqual(navigations, []);
+
+    pageInput.value = '3';
+    listeners.input.forEach((listener) => listener({ target: pageInput }));
+    listeners.keydown.forEach((listener) => listener({ key: 'Escape', target: pageInput, preventDefault() {} }));
+    await new Promise((resolve) => setTimeout(resolve, 360));
+    assert.equal(form.hidden, true);
+    assert.equal(toggle.focused, true);
+    assert.deepEqual(navigations, []);
+});
+
+test('notice heading total is updated from async search response', async (t) => {
+    const originals = {
+        document: globalThis.document,
+        window: globalThis.window,
+        fetch: globalThis.fetch,
+        FormData: globalThis.FormData,
+        DOMParser: globalThis.DOMParser,
+    };
+    t.after(() => Object.assign(globalThis, originals));
+    t.mock.method(console, 'error', () => {});
+
+    const listeners = {};
+    const heading = { id: 'noticeListHeading', textContent: 'Senarai notis (16)' };
+    const results = { id: 'noticeResults', innerHTML: '' };
+    const status = { textContent: '' };
+    const searchInput = {
+        value: '',
+        addEventListener() {},
+    };
+    const form = {
+        action: 'http://localhost/notis/35',
+        dataset: {
+            searchStatusTarget: 'noticeSearchStatus',
+            resultsTarget: 'noticeResults',
+            summaryTarget: 'noticeListHeading',
+        },
+        querySelector: (selector) => selector === '[data-auto-submit-query]' ? searchInput : null,
+        querySelectorAll: () => [],
+        addEventListener: (name, callback) => { listeners[name] = callback; },
+    };
+    globalThis.document = {
+        querySelectorAll: (selector) => selector === '[data-auto-submit-search]' ? [form] : [],
+        getElementById: (id) => (
+            id === 'noticeSearchStatus' ? status :
+            id === 'noticeResults' ? results :
+            id === 'noticeListHeading' ? heading :
+            null
+        ),
+        addEventListener() {},
+    };
+    globalThis.window = {
+        location: { origin: 'http://localhost' },
+        clearTimeout() {},
+        history: { replaceState() {} },
+    };
+    globalThis.FormData = class { forEach() {} };
+    globalThis.DOMParser = class {
+        parseFromString(html) {
+            return {
+                getElementById(id) {
+                    if (id === 'noticeResults') {
+                        return { innerHTML: `<div>${html}</div>` };
+                    }
+                    if (id === 'noticeListHeading') {
+                        return { textContent: 'Senarai notis (3)' };
+                    }
+                    return null;
+                },
+            };
+        }
+    };
+    globalThis.fetch = async () => ({ ok: true, text: async () => 'updated' });
+
+    initPortalSearch(() => Promise.resolve());
+    listeners.submit({ preventDefault() {} });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(heading.textContent, 'Senarai notis (3)');
+});
+
+// Data alternatif carta masih dibuka jika carta tidak dapat dimuatkan.
+test('chart failure sends its contextual message and exposes alternative data', (t) => {
+    const originalDocument = globalThis.document;
+    const originalChart = globalThis.Chart;
+    t.after(() => {
+        globalThis.document = originalDocument;
+        if (originalChart === undefined) {
+            delete globalThis.Chart;
+        } else {
+            globalThis.Chart = originalChart;
+        }
+    });
+    t.mock.method(console, 'error', () => {});
+    delete globalThis.Chart;
+    const elements = {
+        assetComplaintChartContainer: { hidden: false },
+        assetComplaintChartError: { hidden: true, textContent: 'Carta gagal. Data tersedia.' },
+        assetComplaintData: { open: false },
+    };
+    globalThis.document = {
+        querySelector: (selector) => selector.includes('"asset-main"') ? { textContent: '[]' } : null,
+        getElementById: (id) => elements[id],
+    };
+    const alerts = [];
+
+    initReportStaticCharts((element) => alerts.push(element));
+
+    assert.deepEqual(alerts, [elements.assetComplaintChartError]);
+    assert.equal(elements.assetComplaintChartContainer.hidden, true);
+    assert.equal(elements.assetComplaintChartError.hidden, true);
+    assert.equal(elements.assetComplaintData.open, true);
+});
+
+test('asset statistics switch between the polar chart and software license status', (t) => {
+    const originals = { document: globalThis.document, Chart: globalThis.Chart };
+    t.after(() => Object.assign(globalThis, originals));
+
+    const data = {
+        'asset-inventory-status': [{ label: 'Baik', jumlah: 3 }],
+    };
+    const mainPanel = { id: 'reportMainAssetStatus', querySelector: () => ({ id: 'assetInventoryStatusChart' }) };
+    const licensePanel = { id: 'reportLicenseStatus', querySelector: () => null };
+    const panels = { reportMainAssetStatus: mainPanel, reportLicenseStatus: licensePanel };
+    const select = {
+        value: 'reportMainAssetStatus',
+        options: Object.keys(panels).map((value) => ({ value })),
+        addEventListener(name, callback) { this[name] = callback; },
+    };
+    const switcher = { hidden: true, querySelector: () => select };
+    globalThis.document = {
+        querySelector(selector) {
+            if (selector === '[data-asset-status-switch]') {
+                return switcher;
+            }
+            const key = selector.match(/="([^"]+)"/)?.[1];
+            return data[key] ? { textContent: JSON.stringify(data[key]) } : null;
+        },
+        getElementById: (id) => panels[id] ?? { id },
+    };
+    const charts = new Map();
+    let resizeCount = 0;
+    globalThis.Chart = class {
+        static defaults = {};
+
+        static getChart() {
+            return { resize: () => { resizeCount++; } };
+        }
+
+        constructor(canvas, config) {
+            charts.set(canvas.id, config);
+        }
+    };
+
+    initReportStaticCharts((error) => assert.fail(error));
+    initAssetStatusSwitch();
+    assert.equal(charts.get('assetInventoryStatusChart').type, 'polarArea');
+    assert.deepEqual(charts.get('assetInventoryStatusChart').data.datasets[0].data, [3]);
+    assert.equal(switcher.hidden, false);
+    assert.equal(mainPanel.hidden, false);
+    assert.equal(licensePanel.hidden, true);
+    select.value = 'reportLicenseStatus';
+    select.change();
+    assert.equal(mainPanel.hidden, true);
+    assert.equal(licensePanel.hidden, false);
+    select.value = 'reportMainAssetStatus';
+    select.change();
+    assert.equal(mainPanel.hidden, false);
+    assert.equal(licensePanel.hidden, true);
+    assert.equal(resizeCount, 2);
+});
+
+test('portal header stays expanded when a collapse is reversed and respects reduced motion', (t) => {
+    const originals = { document: globalThis.document, window: globalThis.window };
+    t.after(() => Object.assign(globalThis, originals));
+
+    const reducedMotion = { matches: false };
+    const attributes = { 'aria-controls': 'portalHeaderContent', 'aria-expanded': 'true' };
+    const classes = new Set();
+    const animations = [];
+    let animatedHeight;
+    const toggle = {
+        hidden: true,
+        getAttribute: (name) => attributes[name],
+        setAttribute: (name, value) => { attributes[name] = value; },
+        addEventListener(name, callback) { this.click = callback; },
+        focus() { document.activeElement = this; },
+    };
+    const notification = {};
+    const header = { hidden: false, contains: (element) => element === notification };
+    const container = {
+        querySelector: () => toggle,
+        getBoundingClientRect: () => ({ height: animatedHeight ?? (header.hidden ? 52 : 122) }),
+        classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name) },
+        animate() {
+            const animation = {
+                cancel() {
+                    this.canceled = true;
+                    animatedHeight = undefined;
+                },
+            };
+            animations.push(animation);
+            return animation;
+        },
+    };
+    globalThis.document = {
+        activeElement: notification,
+        querySelector: () => container,
+        getElementById: () => header,
+    };
+    globalThis.window = { matchMedia: () => reducedMotion };
+
+    initPortalHeader();
+    assert.equal(toggle.hidden, false);
+    toggle.click();
+    assert.equal(attributes['aria-expanded'], 'false');
+    assert.equal(header.inert, true);
+    assert.equal(document.activeElement, toggle);
+
+    animatedHeight = 90;
+    toggle.click();
+    animations[0].onfinish();
+    animations[1].onfinish();
+    assert.equal(animations[0].canceled, true);
+    assert.equal(attributes['aria-expanded'], 'true');
+    assert.equal(header.hidden, false);
+    assert.equal(header.inert, false);
+
+    reducedMotion.matches = true;
+    toggle.click();
+    assert.equal(header.hidden, true);
+    assert.equal(attributes['aria-label'], 'Paparkan pengepala');
+    assert.equal(classes.has('is-animating'), false);
+    assert.equal(animations.length, 2);
+});
+
+test('report tab selection updates the URL and preserves existing filters', (t) => {
+    const originals = { document: globalThis.document, window: globalThis.window };
+    t.after(() => Object.assign(globalThis, originals));
+
+    const makeButton = (target) => ({
+        attributes: { 'aria-controls': target },
+        getAttribute(name) { return this.attributes[name]; },
+        setAttribute(name, value) { this.attributes[name] = value; },
+        addEventListener(name, callback) { this.click = callback; },
+    });
+    const reportButton = makeButton('reportSection');
+    const analysisButton = makeButton('analysisSection');
+    const report = {
+        hidden: false,
+        querySelector: (selector) => selector === '[data-report-generator]' ? {} : null,
+    };
+    const analysis = { hidden: true };
+    const container = { hidden: true, querySelectorAll: () => [reportButton, analysisButton] };
+    globalThis.document = {
+        querySelector: (selector) => selector === '.report-switch-container' ? container : null,
+        getElementById: (id) => id === 'reportSection' ? report : analysis,
+    };
+    globalThis.window = {
+        location: { href: 'http://localhost/report?year=2025' },
+        history: {
+            state: null,
+            replaceState(state, title, url) { globalThis.window.location.href = url; },
+        },
+    };
+
+    initReportSectionSwitch(() => {});
+    analysisButton.click();
+    assert.equal(report.hidden, true);
+    assert.equal(analysis.hidden, false);
+    assert.equal(analysisButton.attributes['aria-pressed'], 'true');
+    assert.equal(globalThis.window.location.href, 'http://localhost/report?year=2025&section=analisis');
+
+    reportButton.click();
+    assert.equal(report.hidden, false);
+    assert.equal(analysis.hidden, true);
+    assert.equal(globalThis.window.location.href, 'http://localhost/report?year=2025&section=laporan');
+});
+
+test('report loads the chart library once, after the page and only for analysis', async (t) => {
+    const originals = { document: globalThis.document, window: globalThis.window };
+    t.after(() => Object.assign(globalThis, originals));
+
+    const makeTab = (id) => ({
+        getAttribute: () => id,
+        setAttribute() {},
+        addEventListener(name, callback) { this[name] = callback; },
+    });
+    const reportTab = makeTab('reportSection');
+    const analysisTab = makeTab('analysisSection');
+    const report = { hidden: false, querySelector: () => ({}) };
+    const attributes = new Map();
+    const analysis = {
+        hidden: true,
+        querySelector: () => null,
+        setAttribute: (name, value) => attributes.set(name, value),
+        removeAttribute: (name) => attributes.delete(name),
+    };
+    const tabs = { querySelectorAll: () => [reportTab, analysisTab] };
+    const library = { attributes: [{ name: 'src', value: '/chart.umd.min.js' }] };
+    const elements = { reportSection: report, analysisSection: analysis, reportChartLibrary: {
+        content: { querySelector: () => library },
+    } };
+    const scripts = [];
+    globalThis.document = {
+        readyState: 'loading',
+        querySelector: (selector) => selector === '.report-switch-container' ? tabs : null,
+        getElementById: (id) => elements[id],
+        createElement: () => ({
+            setAttribute(name, value) { this[name] = value; },
+            addEventListener(name, callback) { this[name] = callback; },
+        }),
+        head: { append: (script) => scripts.push(script) },
+    };
+    globalThis.window = {
+        location: { href: 'http://localhost/report' },
+        history: { replaceState() {} },
+        addEventListener(name, callback) { this[name] = callback; },
+        setTimeout: () => 1,
+        clearTimeout() {},
+    };
+
+    initReportAnalysis(() => Promise.resolve(), () => {});
+    assert.equal(window.load, undefined);
+    analysisTab.click();
+    assert.equal(attributes.get('aria-busy'), 'true');
+    assert.equal(scripts.length, 0);
+    window.load();
+    assert.deepEqual(scripts.map((script) => script.src), ['/chart.umd.min.js']);
+
+    reportTab.click();
+    scripts[0].load();
+    await Promise.resolve();
+    analysisTab.click();
+    await Promise.resolve();
+    assert.equal(attributes.has('aria-busy'), false);
+    assert.equal(scripts.length, 1);
+});
+
+test('analysis data loads on demand, retries after failure and survives a tab switch', async (t) => {
+    const originals = { document: globalThis.document, window: globalThis.window, fetch: globalThis.fetch, DOMParser: globalThis.DOMParser };
+    t.after(() => Object.assign(globalThis, originals));
+    t.mock.method(console, 'error', () => {});
+
+    const makeTab = (id) => ({
+        getAttribute: () => id,
+        setAttribute() {},
+        addEventListener(event, callback) { this[event] = callback; },
+    });
+    const reportTab = makeTab('reportSection');
+    const analysisTab = makeTab('analysisSection');
+    const retry = makeTab('retry');
+    const report = { hidden: false, querySelector: () => ({}) };
+    const status = {};
+    const content = { id: 'monthlyComplaintPanel' };
+    const attributes = new Map();
+    let loadedContent;
+    const analysis = {
+        id: 'analysisSection',
+        hidden: true,
+        querySelector(selector) {
+            if (loadedContent) {
+                return null;
+            }
+            return selector === '[data-report-analysis-retry]' ? retry : status;
+        },
+        setAttribute: (name, value) => attributes.set(name, value),
+        removeAttribute: (name) => attributes.delete(name),
+        replaceChildren(...children) { loadedContent = children; },
+    };
+    const tabs = { querySelectorAll: () => [reportTab, analysisTab] };
+    globalThis.document = {
+        querySelector: (selector) => selector === '.report-switch-container' ? tabs : null,
+        getElementById: (id) => ({ reportSection: report, analysisSection: analysis })[id],
+    };
+    globalThis.window = {
+        location: { href: 'http://localhost/laporan-analisis?year=2025' },
+        history: { replaceState(state, title, url) { window.location.href = url; } },
+        setTimeout: () => 1,
+        clearTimeout() {},
+    };
+    globalThis.DOMParser = class {
+        parseFromString() {
+            return { getElementById: (id) => id === 'analysisSection' ? { childNodes: [content] } : null };
+        }
+    };
+    const requests = [];
+    globalThis.fetch = (url, options) => new Promise((resolve) => requests.push({ url, options, resolve }));
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+    initReportAnalysis(() => Promise.resolve(), () => {});
+    assert.equal(requests.length, 0);
+
+    analysisTab.click();
+    analysisTab.click();
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url.search, '?year=2025&section=analisis');
+    assert.equal(requests[0].options.headers['X-Report-Fragment'], 'analysisSection');
+    assert.equal(attributes.get('aria-busy'), 'true');
+    requests[0].resolve({ ok: false, status: 503 });
+    await settle();
+    assert.match(status.textContent, /Sila cuba lagi/);
+    assert.equal(retry.hidden, false);
+    assert.equal(attributes.has('aria-busy'), false);
+
+    retry.click();
+    reportTab.click();
+    requests[1].resolve({ ok: true, text: async () => '<section id="analysisSection">Data</section>' });
+    await settle();
+    assert.equal(analysis.hidden, true);
+    assert.equal(report.hidden, false);
+    assert.deepEqual(loadedContent, [content]);
+
+    analysisTab.click();
+    await settle();
+    assert.equal(requests.length, 2);
+    assert.equal(analysis.hidden, false);
+    assert.equal(attributes.has('aria-busy'), false);
+});
+
+test('report filter changes replace the generator and retain scroll', async (t) => {
+    const originals = {
+        document: globalThis.document,
+        window: globalThis.window,
+        fetch: globalThis.fetch,
+        DOMParser: globalThis.DOMParser,
+        HTMLSelectElement: globalThis.HTMLSelectElement,
+    };
+    t.after(() => Object.assign(globalThis, originals));
+
+    const events = {};
+    const content = {
+        scrollTop: 240,
+        addEventListener: (name, callback) => { events[name] = callback; },
+        querySelectorAll: () => [],
+    };
+    const submitButton = { disabled: false };
+    const replacement = { querySelectorAll: () => [] };
+    let replacedPanel;
+    const panel = {
+        setAttribute() {},
+        removeAttribute() {},
+        querySelector: () => submitButton,
+        replaceWith(updatedPanel) {
+            replacedPanel = updatedPanel;
+            content.scrollTop = 0;
+        },
+    };
+    const elements = {
+        reportFilterStatus: { textContent: '' },
+        reportFilterError: {},
+        reportFilterRetry: { addEventListener() {} },
+        reportGenerator: panel,
+    };
+    globalThis.document = {
+        querySelector: () => content,
+        querySelectorAll: () => [],
+        getElementById: (id) => elements[id],
+    };
+    globalThis.window = {
+        location: { href: 'http://localhost/report?reports_page=2&complaint_id=24' },
+        history: { replaceState() {} },
+        clearTimeout() {},
+        setTimeout() {},
+    };
+    globalThis.HTMLSelectElement = class {};
+    globalThis.DOMParser = class {
+        parseFromString() {
+            return { getElementById: () => replacement };
+        }
+    };
+    const pending = [];
+    globalThis.fetch = (url, options) => new Promise((resolve) => {
+        pending.push({ url: new URL(url), options, resolve });
+    });
+    const selects = [
+        ['form_type', 'KEW.PA-10'],
+        ['asset_id', 'PC2'],
+        ['complaint_id', '24'],
+    ].map(([name, value]) => Object.assign(new HTMLSelectElement(), { name, value }));
+    const form = {
+        dataset: { reportFragment: 'reportGenerator', reportResetPage: 'reports_page' },
+        elements: Object.fromEntries(selects.map((select) => [select.name, select])),
+        querySelectorAll: () => selects,
+    };
+    const [formType, asset, complaint] = selects;
+    selects.forEach((select) => { select.form = form; });
+
+    initReportFilters(() => Promise.resolve(), () => {});
+    events.change({ target: asset });
+
+    assert.equal(pending[0].options.headers['X-Report-Fragment'], 'reportGenerator');
+    assert.deepEqual(Object.fromEntries(pending[0].url.searchParams), {
+        section: 'laporan', form_type: 'KEW.PA-10', asset_id: 'PC2',
+    });
+    assert.equal(complaint.disabled, true);
+    assert.equal(submitButton.disabled, true);
+
+    formType.value = 'KEW.PA-10(Kosong)';
+    events.change({ target: formType });
+
+    assert.equal(pending[0].options.signal.aborted, true);
+    assert.deepEqual(Object.fromEntries(pending[1].url.searchParams), {
+        section: 'laporan', form_type: 'KEW.PA-10(Kosong)',
+    });
+    pending[1].resolve({ ok: true, text: async () => 'updated' });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(replacedPanel, replacement);
+    assert.equal(content.scrollTop, 240);
+});
+
+test('report filter preserves the current tab when its response arrives after a tab switch', async (t) => {
+    const originals = {
+        document: globalThis.document,
+        window: globalThis.window,
+        fetch: globalThis.fetch,
+        DOMParser: globalThis.DOMParser,
+        HTMLSelectElement: globalThis.HTMLSelectElement,
+    };
+    t.after(() => Object.assign(globalThis, originals));
+
+    const events = {};
+    const panel = { setAttribute() {}, removeAttribute() {}, replaceWith() {} };
+    const content = {
+        scrollTop: 0,
+        addEventListener: (name, callback) => { events[name] = callback; },
+        querySelectorAll: () => [],
+    };
+    const elements = {
+        reportFilterStatus: { textContent: '' },
+        reportFilterError: {},
+        reportFilterRetry: { addEventListener() {} },
+        panel,
+    };
+    globalThis.document = {
+        querySelector: () => content,
+        querySelectorAll: () => [],
+        getElementById: (id) => elements[id],
+    };
+    globalThis.window = {
+        location: { href: 'http://localhost/report?section=laporan&unit_page=2' },
+        history: {
+            state: null,
+            replaceState(state, title, url) {
+                globalThis.window.location.href = new URL(url, globalThis.window.location.href).href;
+            },
+        },
+        clearTimeout() {},
+        setTimeout() {},
+    };
+    globalThis.HTMLSelectElement = class {};
+    globalThis.DOMParser = class {
+        parseFromString() {
+            return { getElementById: () => ({ querySelectorAll: () => [] }) };
+        }
+    };
+    let finishRequest;
+    let requestedUrl;
+    globalThis.fetch = (url) => {
+        requestedUrl = url.toString();
+        return new Promise((resolve) => { finishRequest = resolve; });
+    };
+    const filter = new globalThis.HTMLSelectElement();
+    filter.name = 'year';
+    filter.value = '2025';
+    filter.form = { dataset: { reportFragment: 'panel' }, querySelectorAll: () => [filter] };
+
+    initReportFilters(() => Promise.resolve(), () => {});
+    globalThis.window.location.href = 'http://localhost/report?section=analisis';
+    events.change({ target: filter });
+    assert.equal(requestedUrl, 'http://localhost/report?section=analisis&unit_page=2&year=2025');
+    globalThis.window.location.href = 'http://localhost/report?section=laporan';
+    finishRequest({ ok: true, text: async () => 'updated' });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(globalThis.window.location.href, 'http://localhost/report?section=laporan&unit_page=2&year=2025');
+
+    filter.name = 'unit_year';
+    filter.form.dataset.reportResetPage = 'unit_page';
+    events.change({ target: filter });
+    assert.equal(requestedUrl, 'http://localhost/report?section=analisis&year=2025&unit_year=2025');
+    finishRequest({ ok: true, text: async () => 'units updated' });
+    await new Promise((resolve) => setImmediate(resolve));
+});
+
+test('filtered chart failure sends one alert and preserves alternative data', (t) => {
+    const originalDocument = globalThis.document;
+    const originalWindow = globalThis.window;
+    const originalChart = globalThis.Chart;
+    t.after(() => {
+        globalThis.document = originalDocument;
+        globalThis.window = originalWindow;
+        if (originalChart === undefined) {
+            delete globalThis.Chart;
+        } else {
+            globalThis.Chart = originalChart;
+        }
+    });
+    t.mock.method(console, 'error', () => {});
+    delete globalThis.Chart;
+    const chartError = { hidden: true, textContent: 'Graf tidak dapat dimuatkan.' };
+    const details = { open: false };
+    const container = { hidden: false };
+    const elements = {
+        reportFilterStatus: {},
+        reportFilterError: {},
+        reportFilterRetry: { addEventListener() {} },
+        monthlyComplaintChart: {},
+        monthlyComplaintChartContainer: container,
+        monthlyComplaintChartError: chartError,
+        monthlyComplaintData: details,
+    };
+    globalThis.document = {
+        querySelector: () => ({
+            addEventListener() {},
+            querySelectorAll: () => [{ dataset: { reportFilterChart: 'monthly' } }],
+        }),
+        getElementById: (id) => elements[id],
+    };
+    globalThis.window = { location: { href: 'http://localhost/report' } };
+    const alerts = [];
+
+    initReportFilters(() => Promise.resolve(), (element) => alerts.push(element));
+
+    assert.deepEqual(alerts, [chartError]);
+    assert.equal(chartError.hidden, true);
+    assert.equal(container.hidden, true);
+    assert.equal(details.open, true);
+});
+
+test('report filter offers retry for connection failures and login for an expired session', async (t) => {
+    const originals = {
+        document: globalThis.document,
+        window: globalThis.window,
+        fetch: globalThis.fetch,
+        HTMLSelectElement: globalThis.HTMLSelectElement,
+    };
+    t.after(() => Object.assign(globalThis, originals));
+    t.mock.method(console, 'error', () => {});
+
+    const events = {};
+    const content = {
+        addEventListener: (name, callback) => { events[name] = callback; },
+        querySelectorAll: () => [],
+    };
+    const status = { hidden: true, textContent: '' };
+    const error = { hidden: true, textContent: 'Penapis tidak dapat dikemas kini. Sila cuba lagi.' };
+    const retry = {
+        hidden: true,
+        addEventListener: (name, callback) => { events.retry = callback; },
+    };
+    const panel = { setAttribute() {}, removeAttribute() {}, querySelector: () => null };
+    const expired = { hidden: true };
+    const elements = {
+        reportFilterStatus: status,
+        reportFilterError: error,
+        reportFilterRetry: retry,
+        reportSessionExpired: expired,
+        reportGenerator: panel,
+        panel,
+    };
+    globalThis.document = {
+        querySelector: () => content,
+        querySelectorAll: () => [],
+        getElementById: (id) => elements[id],
+    };
+    globalThis.window = {
+        location: { href: 'http://localhost/report' },
+        clearTimeout() {},
+    };
+    globalThis.HTMLSelectElement = class {};
+    let requests = 0;
+    globalThis.fetch = async () => { requests++; throw new Error('network error'); };
+    let closeAlert;
+    const alerts = [];
+    initReportFilters((options) => {
+        alerts.push(options);
+        return new Promise((resolve) => { closeAlert = resolve; });
+    }, () => {});
+    const filter = new globalThis.HTMLSelectElement();
+    filter.form = { dataset: { reportFragment: 'panel' }, querySelectorAll: () => [] };
+
+    events.change({ target: filter });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(alerts[0].text, error.textContent);
+    assert.equal(error.hidden, true);
+    assert.equal(retry.hidden, false);
+    closeAlert();
+    await Promise.resolve();
+    assert.equal(error.hidden, true);
+    events.retry();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(requests, 2);
+    assert.equal(retry.hidden, false);
+
+    filter.form = {
+        dataset: { reportFragment: 'reportGenerator' },
+        elements: { form_type: { value: 'KEW.PA-10' }, asset_id: {}, complaint_id: {} },
+        querySelectorAll: () => [],
+    };
+    globalThis.fetch = async () => ({ ok: false, status: 401 });
+    events.change({ target: filter });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(expired.hidden, false);
+    assert.equal(retry.hidden, true);
+    assert.equal(alerts.length, 2);
+
+    const pending = [];
+    globalThis.fetch = (url) => new Promise((resolve) => pending.push({ url, resolve }));
+    const analysisFilter = new globalThis.HTMLSelectElement();
+    analysisFilter.form = { dataset: { reportFragment: 'panel' }, querySelectorAll: () => [] };
+
+    events.change({ target: filter });
+    events.change({ target: analysisFilter });
+    pending[0].resolve({ ok: false, status: 503 });
+    await new Promise((resolve) => setImmediate(resolve));
+    events.retry();
+
+    assert.equal(pending[1].url.searchParams.get('section'), 'analisis');
+    assert.equal(pending[2].url.searchParams.get('section'), 'laporan');
+    pending[1].resolve({ ok: false, status: 401 });
+    pending[2].resolve({ ok: false, status: 401 });
+    await new Promise((resolve) => setImmediate(resolve));
+});
