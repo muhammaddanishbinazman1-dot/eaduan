@@ -3455,7 +3455,7 @@ class AssetManagementTest extends TestCase
 
         $this->from(route('asset.index'))
             ->put($updateUrl, [...$payload, $statusField => 'Baik'])
-            ->assertSessionHasErrors([$statusField => 'Status aset yang telah dilupuskan tidak boleh ditukar.']);
+            ->assertSessionHasErrors([$statusField => 'Maklumat aset yang telah dilupuskan tidak lagi boleh ditukar.']);
 
         $this->put($updateUrl, [...$payload, 'asset_name' => 'Aset arkib', 'preserve_asset_status' => '1'])
             ->assertSessionDoesntHaveErrors();

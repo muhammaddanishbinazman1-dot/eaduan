@@ -490,7 +490,7 @@ class AssetOperations
                     : 'asset_status';
 
                 throw ValidationException::withMessages([
-                    $statusField => 'Status aset yang telah dilupuskan tidak boleh ditukar.',
+                    $statusField => 'Maklumat aset yang telah dilupuskan tidak lagi boleh ditukar.',
                 ]);
             }
 
