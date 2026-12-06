@@ -43,7 +43,7 @@ class StaffController extends Controller
 
     private const STAFF_STATUSES = ['Aktif', 'Tidak Aktif'];
 
-    /* Senaraikan staf dan tentukan tindakan yang dibenarkan ikut jawatan. */
+    /* Senaraikan staf dan tentukan tindakan yang dibenarkan mengikut akses (Pentadbir Utama, Pentadbir dan Staf). */
     public function index(Request $request)
     {
         $staffId = session('Staff_ID');

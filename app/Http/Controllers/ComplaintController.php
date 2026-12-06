@@ -186,7 +186,7 @@ class ComplaintController extends Controller
         return $liveListRefresh ? $view->fragments() : $view;
     }
 
-    /* Simpan aduan baru jika aset tiada aduan yang masih terbuka. */
+    /* Simpan aduan jika dan hanya jika aset layak dan aduan yang tidak selesai tidak melebihi dua. */
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
