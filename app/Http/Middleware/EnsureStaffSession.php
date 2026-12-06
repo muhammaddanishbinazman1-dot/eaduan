@@ -69,7 +69,7 @@ class EnsureStaffSession
         /* Had sesi: tamatkan akses bila staf sudah lama tak aktif. */
 
         $lastActivity = $request->session()->get('last_activity');
-        $timeout = (int) config('session.staff_idle_timeout_minutes', 30) * 60;
+        $timeout = (int) config('session.staff_idle_timeout_minutes', 15) * 60;
 
         if (! $lastActivity || time() - $lastActivity >= $timeout) {
             // Navigasi biasa mengurus penamatan sesi dan sejarah log masuk.

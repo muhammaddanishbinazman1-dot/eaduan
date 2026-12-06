@@ -84,7 +84,7 @@
                     name="asset_type"
                     value="{{ old('asset_type') }}"
                     maxlength="50"
-                    placeholder="contoh: Komputer, Keyboard, Tetikus"
+                    placeholder="contoh: Komputer, Papan Kekunci, Tetikus"
                     @if (old('asset_category', 'main') === 'main') required @else disabled @endif
                 >
                 @error('asset_type')

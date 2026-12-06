@@ -33,7 +33,7 @@ return [
     */
 
     'lifetime' => (int) env('SESSION_LIFETIME', 120),
-    'staff_idle_timeout_minutes' => (int) env('STAFF_IDLE_TIMEOUT_MINUTES', 30),
+    'staff_idle_timeout_minutes' => (int) env('STAFF_IDLE_TIMEOUT_MINUTES', 15),
 
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 
