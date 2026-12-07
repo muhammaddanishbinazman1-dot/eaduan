@@ -8,8 +8,12 @@ Persekitaran projek yang direkodkan menggunakan **PHP 8.3.37**, **Laravel 13.44.
 
 1. Sediakan PHP dengan `pdo_mysql` dan `pdo_sqlite`, Composer, MariaDB serta Node.js yang serasi dengan Vite. Pasang kebergantungan dengan `composer install` dan `npm ci`.
 2. Untuk pemasangan baharu, salin `.env.example` ke `.env` dan jalankan `php artisan key:generate`. Untuk pemasangan sedia ada, kekalkan `.env` dan `APP_KEY`.
-3. Tetapkan `DB_CONNECTION=mysql` dan butiran sambungan MariaDB tempatan dalam `.env`. Nama sambungan `mysql` ialah konfigurasi Laravel yang digunakan untuk mencapai MariaDB.
-4. Untuk pangkalan data pembangunan baharu yang kosong, pastikan klien `mysql` tersedia dalam `PATH`, sahkan nama pangkalan data, kemudian jalankan `php artisan migrate --database=mysql`. Laravel memuatkan [skema awal](database/schema/mysql-schema.sql) dan meneruskan migrasi yang belum dijalankan. Untuk pangkalan data sedia ada, semak dahulu dengan `php artisan migrate:status --database=mysql`.
+3. Tetapkan `DB_CONNECTION=mariadb` dan butiran sambungan MariaDB tempatan (`DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` dan `DB_PASSWORD`) dalam `.env`. Jika konfigurasi pernah dicache, jalankan `php artisan config:clear` selepas mengubah `.env`.
+4. Untuk pangkalan data pembangunan baharu, cipta pangkalan data yang benar-benar kosong dan sahkan `DB_DATABASE` menunjuk kepadanya. Pastikan klien `mariadb` tersedia dalam `PATH`, kemudian jalankan `php artisan migrate --database=mariadb --no-interaction`. Laravel memuatkan [skema MariaDB](database/schema/mariadb-schema.sql) dan menjalankan migrasi yang belum direkodkan dalam skema. Semak hasilnya dengan `php artisan migrate:status --database=mariadb --no-interaction`. Skema ini tidak menyediakan data aplikasi atau akaun staf.
+
+   Pada XAMPP Windows, klien biasanya berada dalam `C:\xampp\mysql\bin`. Untuk menambahnya ke `PATH` bagi terminal PowerShell semasa, jalankan `$env:PATH = "C:\xampp\mysql\bin;$env:PATH"` sebelum arahan migration. Jangan import fail skema secara manual ke pangkalan data sedia ada kerana fail itu mengandungi arahan `DROP TABLE`.
+
+   Untuk pangkalan data sedia ada, sahkan sambungan dan semak status migration dahulu; jangan bina semula pangkalan data yang mengandungi data penting. Sambungan `mysql` juga dikekalkan: pemasangan baharu yang memilih `DB_CONNECTION=mysql` menggunakan klien `mysql`, [skema MySQL](database/schema/mysql-schema.sql) dan pilihan `--database=mysql` pada arahan migration.
 5. Jalankan `php artisan serve`, `npm run dev` dan `php artisan reverb:start` dalam terminal berasingan. Jika menggunakan Apache XAMPP untuk melayan Laravel, gunakan Apache bagi menggantikan `php artisan serve`. Jika PowerShell menyekat skrip npm, gunakan `npm.cmd`.
 
 ## Aliran kod
