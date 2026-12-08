@@ -71,6 +71,21 @@ body {
 
 .butanghantar {
     min-width: 160px;
+    transition: transform 0.2s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+.butanghantar:hover {
+    transform: scale(1.05);
+}
+
+/* Gerakan butang dimatikan jika pengguna memilih kurang animasi. */
+@media (prefers-reduced-motion: reduce) {
+    .butanghantar {
+        transition: none;
+    }
+
+    .butanghantar:hover {
+        transform: none;
+    }
 }
 
 .header {
@@ -90,6 +105,11 @@ body {
     min-height: 560px;
     gap: 14px;
     padding: 32px 24px;
+}
+
+/* Latar borang aduan hanya satu gambar, jadi satu lajur penuh. */
+.portal-complaint .hero-banner .gambar-latar {
+    grid-template-columns: 1fr;
 }
 
 .logo-mdm {

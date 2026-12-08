@@ -4,11 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Aduan MDM</title>
-    @php($heroImageUrl = asset('images/bangunanmdm.jpg'))
-    @php($secondHeroImageUrl = asset('images/bangunanmdm2.jpg'))
+    @php($heroImageUrl = asset('images/bg_brgaduan.jpg'))
     {{-- Foto latar tidak digunakan pada mudah alih. --}}
     <link rel="preload" as="image" href="{{ $heroImageUrl }}" media="(width > 700px)">
-    <link rel="preload" as="image" href="{{ $secondHeroImageUrl }}" media="(width > 700px)">
     @vite([
         'resources/css/entries/complaint-form.css',
         'resources/js/public-feedback.js',
@@ -31,7 +29,6 @@
 
         <main class="hero-banner">
             <div class="gambar-latar public-desktop-only" aria-hidden="true">
-                <div style="background-image: url('{{ $secondHeroImageUrl }}');"></div>
                 <div style="background-image: url('{{ $heroImageUrl }}');"></div>
             </div>
 

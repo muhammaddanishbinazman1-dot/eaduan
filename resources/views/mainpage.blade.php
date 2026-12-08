@@ -4,11 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Halaman Utama Sistem Pengurusan IT</title>
-    @php($heroImageUrl = asset('images/bangunanmdm.jpg'))
-    @php($secondHeroImageUrl = asset('images/bangunanmdm2.jpg'))
-    {{-- Foto utama digunakan pada kedua-dua paparan. Foto kedua hanya muncul pada desktop. --}}
-    <link rel="preload" as="image" href="{{ $heroImageUrl }}" fetchpriority="high">
-    <link rel="preload" as="image" href="{{ $secondHeroImageUrl }}" media="(width > 700px)">
+   @php($heroImageUrl = asset('images/bg_mainpage.jpg'))
+   @php($mobileHeroImageUrl = asset('images/bangunanmdm.jpg'))
+   {{-- Desktop menggunakan imej gelombang; mudah alih menggunakan foto bangunan MDM. --}}
+   <link rel="preload" as="image" href="{{ $heroImageUrl }}" media="(width > 700px)" fetchpriority="high">
+   <link rel="preload" as="image" href="{{ $mobileHeroImageUrl }}" media="(width <= 700px)" fetchpriority="high">
     @vite('resources/css/entries/mainpage.css')
 </head>
 <body class="portal-home">
@@ -26,7 +26,6 @@
         <main class="hero-banner">
 
             <div class="gambar-latar public-desktop-only" aria-hidden="true">
-                <div style="background-image: url('{{ $secondHeroImageUrl }}');"></div>
                 <div style="background-image: url('{{ $heroImageUrl }}');"></div>
             </div>
 
@@ -51,10 +50,9 @@
             <h1 class="tajuk-utama public-desktop-only"><b>SISTEM E-ADUAN & PENGURUSAN ASET ICT</b></h1>
             <p class="deskripsi public-desktop-only">Sistem untuk membuat aduan berkaitan masalah aset, pengurusan dan penyelenggaraan untuk aset-aset ICT Majlis Daerah Marang.</p>
 
-            {{-- Foto bangunan menjadi latar hiasan untuk tajuk mudah alih. --}}
-            <div class="public-mobile-only public-mobile-intro" style="--mobile-hero-image: url('{{ $heroImageUrl }}');">
+            <div class="public-mobile-only public-mobile-intro" style="--mobile-hero-image: url('{{ $mobileHeroImageUrl }}');">
                 <h1>Sistem E-Aduan & Pengurusan Aset ICT</h1>
-                <p>Sistem Untuk Adu Sebarang Masalah Aset ICT ke Bahagian Teknologi Maklumat Majlis Daerah Marang.</p>
+                <p class="deskripsi">Sistem Untuk Adu Sebarang Masalah Aset ICT ke Bahagian Teknologi Maklumat Majlis Daerah Marang.</p>
             </div>
 
             <div class="aksi">

@@ -87,6 +87,7 @@ body {
 .hero-banner p.deskripsi {
     color: #E7EEF7;
     font-size: 20px;
+    font-weight: 700;
     max-width: 520px;
     line-height: 1.5;
 }
@@ -146,12 +147,6 @@ body {
     color: #777;
     letter-spacing: 0.2px;
     text-shadow: none;
-}
-
-/* Skrin kecil: hanya gambar tengah */
-@media (max-width: 900px) {
-    .hero-banner .gambar-latar { grid-template-columns: 1fr; }
-    .hero-banner .gambar-latar div:not(:nth-child(2)) { display: none; }
 }
 
 /* Kecilkan tajuk supaya tidak terpotong pada skrin telefon. */
