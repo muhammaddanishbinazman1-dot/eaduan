@@ -1086,6 +1086,36 @@ class NoticeOnStaffManagementTest extends TestCase
         $this->post(route('notice.read-all'))->assertRedirect(route('login.form'));
     }
 
+    public function test_marking_all_as_read_with_json_returns_no_content_and_updates_only_the_current_staff(): void
+    {
+        $this->createNoticeTables();
+        $this->createStaff(1);
+        $this->createStaff(2);
+        DB::table('staff_notification')->insert([
+            ['Staff_ID' => 1, 'Notification_ID' => 1, 'read_at' => null],
+            ['Staff_ID' => 2, 'Notification_ID' => 1, 'read_at' => null],
+        ]);
+        DB::table('staff_notice')->insert([
+            ['Staff_ID' => 1, 'Notice_ID' => 1, 'isRead' => 'Belum Dibaca'],
+            ['Staff_ID' => 2, 'Notice_ID' => 1, 'isRead' => 'Belum Dibaca'],
+        ]);
+
+        $this->withSession($this->staffSession(1))
+            ->postJson(route('notification.read-all'), ['Staff_ID' => 2])->assertNoContent();
+        $this->assertDatabaseMissing('staff_notification', ['Staff_ID' => 1, 'Notification_ID' => 1, 'read_at' => null]);
+        $this->assertDatabaseHas('staff_notification', ['Staff_ID' => 2, 'Notification_ID' => 1, 'read_at' => null]);
+
+        $this->postJson(route('notice.read-all'), ['Staff_ID' => 2])->assertNoContent();
+        $this->assertDatabaseHas('staff_notice', ['Staff_ID' => 1, 'Notice_ID' => 1, 'isRead' => 'Dibaca']);
+        $this->assertDatabaseHas('staff_notice', ['Staff_ID' => 2, 'Notice_ID' => 1, 'isRead' => 'Belum Dibaca']);
+    }
+
+    public function test_marking_all_as_read_with_json_requires_a_staff_session(): void
+    {
+        $this->postJson(route('notification.read-all'))->assertUnauthorized();
+        $this->postJson(route('notice.read-all'))->assertUnauthorized();
+    }
+
     public function test_reading_notice_updates_only_the_current_staff_record(): void
     {
         $this->createNoticeTables();

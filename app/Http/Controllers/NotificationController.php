@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -55,13 +56,26 @@ class NotificationController extends Controller
             'jumlahNotification' => $data['jumlahNotification'],
             'jumlahNotice' => $data['jumlahNotice'],
             'html' => view('partials.itemnotif', [
+                'jumlahNotification' => $data['jumlahNotification'],
                 'senaraiNotification' => $data['senaraiNotification'],
             ])->render(),
 
             'htmlNotice' => view('partials.itemnotice', [
+                'jumlahNotice' => $data['jumlahNotice'],
                 'senaraiNotice' => $data['senaraiNotice'],
             ])->render(),
         ]);
+    }
+
+    /** Tandakan semua notifikasi belum dibaca milik staf semasa, termasuk yang tidak dipaparkan. */
+    public function markAllAsRead(Request $request): RedirectResponse|Response
+    {
+        DB::table('staff_notification')
+            ->where('Staff_ID', $request->session()->get('Staff_ID'))
+            ->whereNull('read_at')
+            ->update(['read_at' => now()]);
+
+        return $request->expectsJson() ? response()->noContent() : back();
     }
 
     /* Tandakan notifikasi sebagai dibaca dan buka halaman berkaitan. */

@@ -7,6 +7,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -49,6 +50,17 @@ class NoticeController extends Controller
                     return $notice;
                 }),
         ];
+    }
+
+    /** Tandakan semua notis belum dibaca milik akaun staf semasa termasuk yang tidak dipaparkan. */
+    public function markAllAsRead(Request $request): RedirectResponse|Response
+    {
+        DB::table('staff_notice')
+            ->where('Staff_ID', $request->session()->get('Staff_ID'))
+            ->where('isRead', 'Belum Dibaca')
+            ->update(['isRead' => 'Dibaca']);
+
+        return $request->expectsJson() ? response()->noContent() : back();
     }
 
     /* Tandakan notis sebagai dibaca dan kembali ke paparan notis itu. */

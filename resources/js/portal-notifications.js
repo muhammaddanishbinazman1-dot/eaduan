@@ -1,7 +1,8 @@
-export function initPortalNotifications(onNotificationUpdate, onAssetUpdate) {
+export function initPortalNotifications(onNotificationUpdate, onAssetUpdate, Swal) {
     let refreshPanels;
     const pendingPanelMarkup = new WeakMap();
     const renderedPanelMarkup = new WeakMap();
+    let confirmingPanel = null;
 
     const renderPanel = (panel, html) => {
         pendingPanelMarkup.delete(panel);
@@ -18,7 +19,7 @@ export function initPortalNotifications(onNotificationUpdate, onAssetUpdate) {
         }
 
         // Mengganti HTML ketika pautan atau butang masih fokus akan memutuskan navigasi papan kekunci.
-        if (!panel.hidden && panel.contains(document.activeElement)) {
+        if (panel === confirmingPanel || (!panel.hidden && panel.contains(document.activeElement))) {
             pendingPanelMarkup.set(panel, html);
             return;
         }
@@ -46,7 +47,7 @@ export function initPortalNotifications(onNotificationUpdate, onAssetUpdate) {
 
         refreshPanels = async () => {
             if (sessionExpired) {
-                return;
+                return 'expired';
             }
 
             notificationRequest?.abort();
@@ -65,14 +66,14 @@ export function initPortalNotifications(onNotificationUpdate, onAssetUpdate) {
                 });
 
                 if (request.signal.aborted) {
-                    return;
+                    return 'superseded';
                 }
 
                 if (response.status === 401) {
                     sessionExpired = true;
                     window.clearInterval(refreshTimer);
                     setRefreshStatus('');
-                    return;
+                    return 'expired';
                 }
 
                 if (!response.ok) {
@@ -82,7 +83,7 @@ export function initPortalNotifications(onNotificationUpdate, onAssetUpdate) {
                 const data = await response.json();
                 // Akaun staf boleh menerima beberapa kemas kini sebelum respons pertama selesai.
                 if (request.signal.aborted) {
-                    return;
+                    return 'superseded';
                 }
                 // Gunakan respons API untuk mengemas kini kiraan dan panel tanpa memuat semula halaman.
                 const notifBadge = document.getElementById('notifBadge');
@@ -101,12 +102,15 @@ export function initPortalNotifications(onNotificationUpdate, onAssetUpdate) {
                 updatePanel(notifPanel, data.html);
                 updatePanel(noticePanel, data.htmlNotice);
                 setRefreshStatus('');
+                return 'updated';
             } catch (error) {
                 if (!request.signal.aborted && error.name !== 'AbortError') {
                     // Kekalkan kiraan terakhir hingga semakan sedia ada berjaya semula.
                     setRefreshStatus('Kiraan sementara. Kemas kini tergendala.');
                     console.error('Gagal memuat notifikasi dan notis:', error);
+                    return 'failed';
                 }
+                return 'superseded';
             } finally {
                 if (notificationRequest === request) {
                     notificationRequest = null;
@@ -156,12 +160,121 @@ export function initPortalNotifications(onNotificationUpdate, onAssetUpdate) {
     }
 
     const panels = [[notificationToggle, notificationPanel], [noticeToggle, noticePanel]];
+    let readAllInProgress = false;
 
     const renderPendingPanel = (panel) => {
-        if (pendingPanelMarkup.has(panel)) {
+        if (panel !== confirmingPanel && pendingPanelMarkup.has(panel)) {
             renderPanel(panel, pendingPanelMarkup.get(panel));
         }
     };
+
+    // Sahkan tindakan dan kemas kini panel tanpa memuat semula halaman supaya draf kekal.
+    if (Swal) {
+        document.addEventListener('submit', async (event) => {
+            const form = event.target;
+            if (!(form instanceof HTMLFormElement) || !form.matches('[data-read-all]')) {
+                return;
+            }
+
+            event.preventDefault();
+            if (readAllInProgress) {
+                return;
+            }
+
+            const panel = form.closest('.notif-panel');
+            confirmingPanel = panel;
+            readAllInProgress = true;
+            const button = form.querySelector('button[type="submit"]');
+
+            try {
+                const type = form.dataset.readAll === 'notis' ? 'notis' : 'notifikasi';
+                const result = await Swal.fire({
+                    icon: 'warning',
+                    title: `Tanda 'Dibaca' semua?`,
+                    text: `Semua ${type} yang belum dibaca akan ditanda termasuk yang tidak dipaparkan.`,
+                    showCancelButton: true,
+                    confirmButtonText: 'Ya',
+                    cancelButtonText: 'Batal',
+                    cancelButtonColor: '#6c757d',
+                    focusCancel: true,
+                    allowOutsideClick: false,
+                });
+
+                if (!result.isConfirmed) {
+                    return;
+                }
+
+                if (button) {
+                    button.disabled = true;
+                }
+                form.setAttribute('aria-busy', 'true');
+
+                let response;
+                const request = new AbortController();
+                const timeout = window.setTimeout(() => request.abort(), 15000);
+                try {
+                    response = await fetch(form.action, {
+                        method: 'POST',
+                        body: new FormData(form),
+                        credentials: 'same-origin',
+                        signal: request.signal,
+                        headers: {
+                            Accept: 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                        },
+                    });
+                } catch (error) {
+                    console.error('Gagal menghantar permintaan baca semua:', error);
+                } finally {
+                    window.clearTimeout(timeout);
+                }
+
+                if (!response || response.redirected || response.status !== 204) {
+                    let message = 'Status baca semua tidak dapat dipastikan. Semak panel sebelum mencuba lagi.';
+                    if (response?.status === 401) {
+                        message = 'Sesi telah tamat. Salin draf anda sebelum log masuk semula.';
+                    } else if (response?.status === 419) {
+                        message = 'Sesi atau token keselamatan telah tamat. Salin draf anda sebelum memuat semula halaman.';
+                    }
+                    await Swal.fire({ icon: 'error', title: 'Baca semua tidak dapat disahkan', text: message, confirmButtonText: 'OK' });
+                    return;
+                }
+
+                // Buang paparan lama supaya status yang sudah dibaca tidak muncul semula.
+                pendingPanelMarkup.delete(panel);
+                confirmingPanel = null;
+                if (form.contains(document.activeElement)) {
+                    panels.find(([, currentPanel]) => currentPanel === panel)?.[0].focus();
+                }
+
+                const refreshResult = await refreshPanels?.();
+                if (refreshResult === 'failed' || refreshResult === undefined || refreshResult === 'expired') {
+                    await Swal.fire({
+                        icon: 'warning',
+                        title: 'Paparan belum dikemas kini',
+                        text: refreshResult === 'expired'
+                            ? 'Baca semua berjaya, tetapi sesi telah tamat. Salin draf anda sebelum log masuk semula.'
+                            : 'Baca semua berjaya, tetapi panel belum dapat dikemas kini. Buka semula panel untuk menyemak.',
+                        confirmButtonText: 'OK',
+                    });
+                }
+            } catch (error) {
+                console.error('Gagal memproses baca semua:', error);
+                window.alert('Baca semua tidak dapat disahkan. Semak panel sebelum mencuba lagi.');
+            } finally {
+                confirmingPanel = null;
+                readAllInProgress = false;
+                if (button) {
+                    button.disabled = false;
+                }
+                form.removeAttribute('aria-busy');
+                if (panel && !panel.contains(document.activeElement)) {
+                    renderPendingPanel(panel);
+                }
+            }
+        });
+        window.portalReadAllConfirmationReady = true;
+    }
 
     // Pastikan keadaan visual dan keadaan untuk pembaca skrin sentiasa sepadan.
     const setPanelOpen = (toggle, panel, open) => {

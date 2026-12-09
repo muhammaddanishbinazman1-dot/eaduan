@@ -35,11 +35,17 @@ Route::middleware('staff.session')->group(function () {
     Route::get('/notifikasi/semasa', [NotificationController::class, 'feed'])
         ->name('notification.feed');
 
+    Route::post('/notifikasi/baca-semua', [NotificationController::class, 'markAllAsRead'])
+        ->name('notification.read-all');
+
     Route::post('/notifikasi/{notification}/baca', [NotificationController::class, 'markAsRead'])
         ->name('notification.read');
 
     /* Baca notis dan akses lampiran yang dibenarkan. */
     Route::get('/notis', [NoticeController::class, 'show'])->name('notice.index');
+
+    Route::post('/notis/baca-semua', [NoticeController::class, 'markAllAsRead'])
+        ->name('notice.read-all');
 
     Route::post('/notis/{notice}/baca', [NoticeController::class, 'markAsRead'])
         ->name('notice.read');

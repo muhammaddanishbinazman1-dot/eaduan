@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Halaman Utama Sistem E-Aduan &Pengurusan IT</title>
-    @php($heroImageUrl = asset('images/bangunanmdm7.jpeg'))
+    @php($heroImageUrl = asset('images/bg_bangunan.jpeg'))
     <link rel="preload" as="image" href="{{ $heroImageUrl }}" fetchpriority="high">
     @vite('resources/css/entries/mainpage.css')
 </head>

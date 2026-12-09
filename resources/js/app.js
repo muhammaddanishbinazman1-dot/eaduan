@@ -148,6 +148,7 @@ const refreshLiveSearch = initPortalSearch(showSystemAlert, syncAssetComplaintLa
 initPortalNotifications(
     refreshLiveSearch,
     document.body.classList.contains('asset-page') ? refreshLiveSearch : undefined,
+    Swal,
 );
 
 if (document.body.classList.contains('report-page')) {
