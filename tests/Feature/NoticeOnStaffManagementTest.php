@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Events\StaffNotificationUpdated;
+use App\Http\Controllers\NotificationController;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -956,6 +957,133 @@ class NoticeOnStaffManagementTest extends TestCase
 
         $detailResponse->assertSee($title);
         $detailResponse->assertSee($description);
+    }
+
+    public function test_marking_all_as_read_updates_only_the_current_staff_including_items_outside_the_panel(): void
+    {
+        $this->createNoticeTables();
+        $this->createStaff(1);
+        $this->createStaff(2);
+        $this->travelTo(now()->startOfSecond());
+
+        $notifications = [];
+        $notificationRecipients = [];
+        for ($id = 1; $id <= 101; $id++) {
+            $notifications[] = [
+                'Notification_ID' => $id,
+                'Notification_title' => 'Notifikasi '.$id,
+                'Notification_desc' => 'Maklumat notifikasi.',
+                'notification_date' => now(),
+            ];
+            $notificationRecipients[] = ['Staff_ID' => 1, 'Notification_ID' => $id, 'read_at' => null];
+        }
+        $notifications[] = [
+            'Notification_ID' => 102,
+            'Notification_title' => 'Notifikasi dibaca',
+            'Notification_desc' => 'Maklumat notifikasi.',
+            'notification_date' => now(),
+        ];
+        DB::table('notification')->insert($notifications);
+        DB::table('staff_notification')->insert([
+            ...$notificationRecipients,
+            ['Staff_ID' => 2, 'Notification_ID' => 1, 'read_at' => null],
+            ['Staff_ID' => 1, 'Notification_ID' => 102, 'read_at' => '2025-01-01 10:00:00'],
+        ]);
+
+        $notices = [];
+        $noticeRecipients = [];
+        for ($id = 1; $id <= 16; $id++) {
+            $notices[] = [
+                'Notice_ID' => $id,
+                'Notice_name' => 'Notis '.$id,
+                'Notice_Description' => 'Maklumat notis.',
+                'Notice_type' => 'Spesifik',
+                'Notice_date' => now(),
+            ];
+            $noticeRecipients[] = ['Staff_ID' => 1, 'Notice_ID' => $id, 'isRead' => 'Belum Dibaca'];
+        }
+        DB::table('notice')->insert($notices);
+        DB::table('staff_notice')->insert([
+            ...$noticeRecipients,
+            ['Staff_ID' => 2, 'Notice_ID' => 1, 'isRead' => 'Belum Dibaca'],
+        ]);
+
+        $this->withSession($this->staffSession(1));
+        $feed = $this->get(route('notification.feed'))->assertOk()
+            ->assertJsonPath('jumlahNotification', 101)
+            ->assertJsonPath('jumlahNotice', 16);
+        $this->assertStringContainsString('Tandakan semua notifikasi dibaca (101)', $feed->json('html'));
+        $this->assertStringContainsString('Tandakan semua notis dibaca (16)', $feed->json('htmlNotice'));
+
+        $this->from(route('staff.dashboard'))->post(route('notification.read-all'))
+            ->assertRedirect(route('staff.dashboard'));
+        $this->assertSame(0, DB::table('staff_notification')->where('Staff_ID', 1)->whereNull('read_at')->count());
+        $this->assertDatabaseHas('staff_notification', ['Staff_ID' => 2, 'Notification_ID' => 1, 'read_at' => null]);
+        $this->assertDatabaseHas('staff_notification', ['Staff_ID' => 1, 'Notification_ID' => 102, 'read_at' => '2025-01-01 10:00:00']);
+        $this->assertSame(16, DB::table('staff_notice')->where('Staff_ID', 1)->where('isRead', 'Belum Dibaca')->count());
+
+        $this->from(route('staff.dashboard'))->post(route('notice.read-all'))
+            ->assertRedirect(route('staff.dashboard'));
+        $this->assertSame(0, DB::table('staff_notice')->where('Staff_ID', 1)->where('isRead', 'Belum Dibaca')->count());
+        $this->assertDatabaseHas('staff_notice', ['Staff_ID' => 2, 'Notice_ID' => 1, 'isRead' => 'Belum Dibaca']);
+
+        $feed = $this->get(route('notification.feed'))->assertJsonPath('jumlahNotification', 0)
+            ->assertJsonPath('jumlahNotice', 0);
+        $this->assertStringNotContainsString('Tandakan semua notifikasi dibaca', $feed->json('html'));
+        $this->assertStringNotContainsString('Tandakan semua notis dibaca', $feed->json('htmlNotice'));
+    }
+
+    public function test_read_all_actions_remain_available_when_unread_items_are_outside_the_panel_limit(): void
+    {
+        $this->createNoticeTables();
+        $this->createStaff(1);
+
+        for ($id = 1; $id <= 101; $id++) {
+            DB::table('notification')->insert([
+                'Notification_ID' => $id,
+                'Notification_title' => 'Notifikasi '.$id,
+                'Notification_desc' => 'Maklumat notifikasi.',
+                'notification_date' => $id === 1 ? '2025-01-01 10:00:00' : '2026-01-01 10:00:00',
+            ]);
+            DB::table('staff_notification')->insert([
+                'Staff_ID' => 1,
+                'Notification_ID' => $id,
+                'read_at' => $id === 1 ? null : '2026-01-01 10:00:00',
+            ]);
+        }
+
+        for ($id = 1; $id <= 16; $id++) {
+            DB::table('notice')->insert([
+                'Notice_ID' => $id,
+                'Notice_name' => 'Notis '.$id,
+                'Notice_Description' => 'Maklumat notis.',
+                'Notice_type' => 'Spesifik',
+                'Notice_date' => $id === 1 ? '2025-01-01 10:00:00' : '2026-01-01 10:00:00',
+            ]);
+            DB::table('staff_notice')->insert([
+                'Staff_ID' => 1,
+                'Notice_ID' => $id,
+                'isRead' => $id === 1 ? 'Belum Dibaca' : 'Dibaca',
+            ]);
+        }
+
+        $data = NotificationController::forStaff(1);
+        $this->assertStringContainsString('Tandakan semua notifikasi dibaca (1)', view('partials.itemnotif', $data)->render());
+        $this->assertStringContainsString('Tandakan semua notis dibaca (1)', view('partials.itemnotice', $data)->render());
+
+        $feed = $this->withSession($this->staffSession(1))->get(route('notification.feed'))->assertOk()
+            ->assertJsonPath('jumlahNotification', 1)
+            ->assertJsonPath('jumlahNotice', 1);
+        $this->assertStringContainsString('Tandakan semua notifikasi dibaca (1)', $feed->json('html'));
+        $this->assertStringContainsString('Tandakan semua notis dibaca (1)', $feed->json('htmlNotice'));
+        $this->assertStringNotContainsString('Notifikasi 1</', $feed->json('html'));
+        $this->assertStringNotContainsString('Notis 1</', $feed->json('htmlNotice'));
+    }
+
+    public function test_marking_all_as_read_requires_a_staff_session(): void
+    {
+        $this->post(route('notification.read-all'))->assertRedirect(route('login.form'));
+        $this->post(route('notice.read-all'))->assertRedirect(route('login.form'));
     }
 
     public function test_reading_notice_updates_only_the_current_staff_record(): void

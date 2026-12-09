@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Aduan MDM</title>
-    @php($heroImageUrl = asset('images/bg_brgaduan.jpg'))
+    @php($heroImageUrl = asset('images/bangunanmdm9.jpeg'))
     {{-- Foto latar tidak digunakan pada mudah alih. --}}
     <link rel="preload" as="image" href="{{ $heroImageUrl }}" media="(width > 700px)">
     @vite([

@@ -53,6 +53,19 @@ body {
     margin-top: 2px;
 }
 
+.portal-home .hero-banner .gambar-latar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.portal-home .hero-banner .gambar-latar div {
+    flex: 0 0 100%;
+    height: 100%;
+    background-size: cover;
+    background-position: center;
+}
+
 .hero-banner h1,
 .hero-banner p {
     text-shadow: 0 2px 8px rgba(0,0,0,0.7);
@@ -85,11 +98,23 @@ body {
 }
 
 .hero-banner p.deskripsi {
-    color: #E7EEF7;
-    font-size: 20px;
+    color: black;
+    font-size: 19px;
     font-weight: 700;
     max-width: 520px;
     line-height: 1.5;
+}
+
+.portal-home .hero-banner > p.deskripsi.public-desktop-only {
+    padding: 16px 24px;
+    background: whitesmoke;
+    border: 1px solid #dce5ef;
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+    color: black;
+    font-weight: 600;
+    line-height: 1.6;
+    text-shadow: none;
 }
 
 /* Kad tindakan aduan/logmasuk */

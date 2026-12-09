@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Log Masuk Staff IT</title>
-    @php($loginBackgroundImageUrl = asset('images/bg_logmasuk2.jpg'))
+    @php($loginBackgroundImageUrl = asset('images/bangunanmdm9.jpeg'))
     {{-- Mula muat turun foto desktop lebih awal bersama CSS. --}}
     <link rel="preload" as="image" href="{{ $loginBackgroundImageUrl }}" media="(width > 700px)">
     @vite(['resources/css/entries/login.css', 'resources/js/public-feedback.js'])
