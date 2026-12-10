@@ -322,7 +322,7 @@ function initAssetInventoryStatusChart(showChartError) {
                 labels: inventoryStatus.map(({ label }) => label),
                 datasets: [{
                     data: inventoryStatus.map(({ jumlah }) => jumlah),
-                    backgroundColor: ['#257456', '#ac4148', '#326caa', '#68778b'],
+                    backgroundColor: ['#257456', '#ac4148', '#326caa', '#b7791f', '#68778b'],
                 }],
             },
             options: {

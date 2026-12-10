@@ -1038,6 +1038,7 @@ class ReportControllerTest extends TestCase
             ['A4', 'main', 'Dalam Penyelenggaraan', null],
             ['A5', 'main', 'Dilupuskan', null],
             ['A6', 'main', 'Selesai', null],
+            ['A7', 'main', 'Dalam Gantian', null],
             ['L1', 'license', 'Bermasalah', 'Unit Lesen'],
         ] as [$assetId, $category, $status, $unit]) {
             DB::table('asset')->insert([
@@ -1057,7 +1058,7 @@ class ReportControllerTest extends TestCase
 
         $response->assertOk()
             ->assertViewHas('statusAsetIct', fn ($status): bool => $status->pluck('jumlah', 'label')->all() === [
-                'Baik' => 1, 'Bermasalah' => 2, 'Dalam Penyelenggaraan' => 1, 'Dilupuskan' => 1,
+                'Baik' => 1, 'Bermasalah' => 2, 'Dalam Penyelenggaraan' => 1, 'Dalam Gantian' => 1, 'Dilupuskan' => 1,
             ])
             ->assertViewHas('bilanganStatusAsetLain', 1)
             ->assertViewHas('unitAsetBermasalah', fn ($units): bool => $units->items() === [

@@ -276,7 +276,7 @@ class ReportController extends Controller
             ->selectRaw('COUNT(*) as jumlah')
             ->groupBy('asset_status')
             ->pluck('jumlah', 'asset_status');
-        $statusAsetIct = collect(['Baik', 'Bermasalah', 'Dalam Penyelenggaraan', 'Dilupuskan'])
+        $statusAsetIct = collect(['Baik', 'Bermasalah', 'Dalam Penyelenggaraan', 'Dalam Gantian', 'Dilupuskan'])
             ->map(fn (string $status): array => [
                 'label' => $status,
                 'jumlah' => (int) $bilanganMengikutStatusAset->get($status, 0),

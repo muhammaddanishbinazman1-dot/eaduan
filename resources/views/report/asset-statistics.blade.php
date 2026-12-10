@@ -16,14 +16,14 @@
 
             @if ($statusAsetIct->sum('jumlah') > 0)
                 <div class="report-analysis-chart" id="assetInventoryStatusChartContainer">
-                    <canvas id="assetInventoryStatusChart" role="img" aria-label="Carta kawasan kutub bagi empat status aset. Data tersedia di bawah."></canvas>
+                    <canvas id="assetInventoryStatusChart" role="img" aria-label="Carta kawasan kutub bagi lima status aset. Data tersedia di bawah."></canvas>
                 </div>
                 <p id="assetInventoryStatusChartError" role="alert" hidden>Carta status aset tidak dapat dimuatkan. Data masih tersedia di bawah.</p>
                 <script type="application/json" data-report-static-chart="asset-inventory-status">
                     {!! Illuminate\Support\Js::encode($statusAsetIct) !!}
                 </script>
             @else
-                <p>Tiada aset direkodkan dalam empat status ini.</p>
+                <p>Tiada aset direkodkan dalam lima status ini.</p>
             @endif
 
             @if ($bilanganStatusAsetLain > 0)
