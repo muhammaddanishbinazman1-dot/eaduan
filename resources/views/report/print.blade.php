@@ -80,17 +80,19 @@
             <tr><td class="field-number">5.</td><td class="field-label">Perihal Kerosakan</td><td class="field-colon">:</td><td class="field-value">{{ $isBlankForm ? '' : $details->c_description }}</td></tr>
             <tr><td class="field-number">6.</td><td class="field-label">Nama Dan Jawatan</td><td class="field-colon">:</td><td class="field-value">{{ $isBlankForm ? '' : $details->nama.($details->c_reporter_position ? ' - '.$details->c_reporter_position : '') }}</td></tr>
             <tr><td class="field-number">7.</td><td class="field-label">Tarikh</td><td class="field-colon">:</td><td class="field-value">{{ $isBlankForm ? '' : ($details->c_date ? \Illuminate\Support\Carbon::parse($details->c_date)->format('d/m/Y') : 'Tidak direkodkan') }}</td></tr>
+            <tr><td class="field-number">8.</td><td class="field-label">Tandatangan</td><td class="field-colon">:</td><td class="field-value"></td></tr>
+            
         </table>
     </section>
     <section class="form-section">
         <h2>Bahagian II (Untuk diisi oleh Pegawai Aset/ Pegawai Teknikal)</h2>
         <table class="fields" role="presentation">
-            <tr><td class="field-number">8.</td><td class="field-label">Jumlah Kos Penyelenggaraan Terdahulu</td><td class="field-colon">:</td><td class="field-value">{{ $isBlankForm ? '' : ($details->previous_m_total !== null ? 'RM '.number_format((float) $details->previous_m_total, 2) : 'Tidak direkodkan') }}</td></tr>
-            <tr><td class="field-number">9.</td><td class="field-label">Anggaran Kos Penyelenggaraan</td><td class="field-colon">:</td><td class="field-value">{{ $isBlankForm ? '' : ($details->estimated_m_cost !== null ? 'RM '.number_format((float) $details->estimated_m_cost, 2) : 'Tidak direkodkan') }}</td></tr>
-            <tr><td class="field-number">10.</td><td class="field-label">Syor Dan Ulasan</td><td class="field-colon">:</td><td class="field-value">{{ $isBlankForm ? '' : ($details->staff_review ?: 'Tidak direkodkan') }}</td></tr>
-            <tr><td class="field-number">11.</td><td class="field-label">Nama Dan Jawatan</td><td class="field-colon">:</td><td class="field-value">{{ $isBlankForm ? '' : (($details->reviewer_name ?: 'Tidak direkodkan').($details->reviewer_position ? ' - '.$details->reviewer_position : '')) }}</td></tr>
+            <tr><td class="field-number">9.</td><td class="field-label">Jumlah Kos Penyelenggaraan Terdahulu</td><td class="field-colon">:</td><td class="field-value">{{ $isBlankForm ? '' : ($details->previous_m_total !== null ? 'RM '.number_format((float) $details->previous_m_total, 2) : 'Tidak direkodkan') }}</td></tr>
+            <tr><td class="field-number">10.</td><td class="field-label">Anggaran Kos Penyelenggaraan</td><td class="field-colon">:</td><td class="field-value">{{ $isBlankForm ? '' : ($details->estimated_m_cost !== null ? 'RM '.number_format((float) $details->estimated_m_cost, 2) : 'Tidak direkodkan') }}</td></tr>
+            <tr><td class="field-number">11.</td><td class="field-label">Syor Dan Ulasan</td><td class="field-colon">:</td><td class="field-value">{{ $isBlankForm ? '' : ($details->staff_review ?: 'Tidak direkodkan') }}</td></tr>
+            <tr><td class="field-number">12.</td><td class="field-label">Nama Dan Jawatan</td><td class="field-colon">:</td><td class="field-value">{{ $isBlankForm ? '' : (($details->reviewer_name ?: 'Tidak direkodkan').($details->reviewer_position ? ' - '.$details->reviewer_position : '')) }}</td></tr>
             {{-- Tarikh penyelenggaraan hanya dipaparkan selepas status aduan selesai. --}}
-            <tr><td class="field-number">12.</td><td class="field-label">Tarikh</td><td class="field-colon">:</td><td class="field-value">{{ $isBlankForm ? '' : ((($details->m_status ?? null) === 'Selesai' && ($details->m_date ?? null)) ? \Illuminate\Support\Carbon::parse($details->m_date)->format('d/m/Y') : 'Tidak direkodkan') }}</td></tr>
+            <tr><td class="field-number">13.</td><td class="field-label">Tarikh</td><td class="field-colon">:</td><td class="field-value">{{ $isBlankForm ? '' : ((($details->m_status ?? null) === 'Selesai' && ($details->m_date ?? null)) ? \Illuminate\Support\Carbon::parse($details->m_date)->format('d/m/Y') : 'Tidak direkodkan') }}</td></tr>
         </table>
     </section>
     <section class="form-section">

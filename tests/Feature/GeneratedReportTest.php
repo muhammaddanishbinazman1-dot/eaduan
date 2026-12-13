@@ -31,7 +31,7 @@ class GeneratedReportTest extends TestCase
 
         $this->withSession($session)->get(route('report.generated.show', 1))
             ->assertSee('<td class="field-number">3.</td><td class="field-label">Pengguna Terakhir</td><td class="field-colon">:</td><td class="field-value">Pemilik &lt;asal&gt;</td>', false)
-            ->assertSee('<td class="field-number">12.</td><td class="field-label">Tarikh</td><td class="field-colon">:</td><td class="field-value">05/11/2026</td>', false)
+            ->assertSee('<td class="field-number">13.</td><td class="field-label">Tarikh</td><td class="field-colon">:</td><td class="field-value">05/11/2026</td>', false)
             ->assertDontSee('Pemilik baharu');
 
         $pdfViewData = null;
@@ -63,7 +63,7 @@ class GeneratedReportTest extends TestCase
 
         $this->withSession($session)->get(route('report.generated.show', 1))
             ->assertSee('<td class="field-number">3.</td><td class="field-label">Pengguna Terakhir</td><td class="field-colon">:</td><td class="field-value">Tidak direkodkan</td>', false)
-            ->assertSee('<td class="field-number">12.</td><td class="field-label">Tarikh</td><td class="field-colon">:</td><td class="field-value">Tidak direkodkan</td>', false);
+            ->assertSee('<td class="field-number">13.</td><td class="field-label">Tarikh</td><td class="field-colon">:</td><td class="field-value">Tidak direkodkan</td>', false);
     }
 
     public function test_report_saves_a_snapshot_of_the_selected_complaint_and_can_be_printed(): void
@@ -96,7 +96,7 @@ class GeneratedReportTest extends TestCase
             ->assertSee('Kerosakan asal')
             ->assertDontSee('Diubah kemudian')
             ->assertSee('<td class="field-number">7.</td><td class="field-label">Tarikh</td><td class="field-colon">:</td><td class="field-value">01/11/2026</td>', false)
-            ->assertSee('<td class="field-number">12.</td><td class="field-label">Tarikh</td><td class="field-colon">:</td><td class="field-value">Tidak direkodkan</td>', false)
+            ->assertSee('<td class="field-number">13.</td><td class="field-label">Tarikh</td><td class="field-colon">:</td><td class="field-value">Tidak direkodkan</td>', false)
             ->assertSee('Bahagian I (Untuk diisi oleh Pengadu)')
             ->assertSee('Bahagian II (Untuk diisi oleh Pegawai Aset/ Pegawai Teknikal)')
             ->assertSee('Bahagian III (Keputusan Ketua Jabatan/ Bahagian/ Seksyen/ Unit)')
@@ -217,7 +217,7 @@ class GeneratedReportTest extends TestCase
             ->assertDontSee('Dijana pada:')
             ->assertDontSee('Kod aduan:')
             ->assertSee('<td class="field-number">1.</td><td class="field-label">Jenis Aset</td><td class="field-colon">:</td><td class="field-value"></td>', false)
-            ->assertSee('<td class="field-number">12.</td><td class="field-label">Tarikh</td><td class="field-colon">:</td><td class="field-value"></td>', false);
+            ->assertSee('<td class="field-number">13.</td><td class="field-label">Tarikh</td><td class="field-colon">:</td><td class="field-value"></td>', false);
     }
 
     public function test_only_primary_administrator_can_delete_reports_and_staff_can_view_them(): void
@@ -308,8 +308,9 @@ class GeneratedReportTest extends TestCase
             },
         ]]);
         $standardPdf->render();
-        $this->assertCount(12, $columnPositions['field-label']);
-        $this->assertCount(12, $columnPositions['field-value']);
+        // Satu baris tambahan disediakan untuk tandatangan pengadu.
+        $this->assertCount(13, $columnPositions['field-label']);
+        $this->assertCount(13, $columnPositions['field-value']);
         $pageWidth = $document->getCanvas()->get_width();
         $this->assertLessThan($pageWidth * 0.1, max($columnPositions['field-label']));
         $this->assertGreaterThan($pageWidth * 0.4, min($columnPositions['field-value']));
