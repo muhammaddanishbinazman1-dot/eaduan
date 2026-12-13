@@ -133,7 +133,6 @@ class ReportController extends Controller
 
         /* Sediakan tahun penyelenggaraan yang boleh dipilih. */
         $tarikhPenyelenggaraanTerlama = DB::table('maintenance')
-            ->where('m_status', 'Selesai')
             ->whereNotNull('m_date')
             ->min('m_date');
 
@@ -476,7 +475,6 @@ class ReportController extends Controller
             : 'MONTH(m_date)';
 
         $kosPenyelenggaraanMengikutBulan = DB::table('maintenance')
-            ->where('m_status', 'Selesai')
             ->whereNotNull('m_date')
             ->where('m_date', '>=', $tarikhMulaKos)
             ->where('m_date', '<', $tarikhMulaTahunBerikutnyaKos)

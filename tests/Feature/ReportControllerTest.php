@@ -634,14 +634,14 @@ class ReportControllerTest extends TestCase
         ])->get(route('report.index', ['section' => 'analisis', 'maintenance_year' => 2025]));
 
         $response->assertSee('id="monthlyMaintenanceCostChart"', false);
-        $response->assertSee('Jan: RM 125.50');
+        $response->assertSee('Jan: RM 625.50');
         $response->assertSee('Feb: RM 10.00');
         $response->assertSee('Mac: RM 0.00');
         $response->assertViewHas('tahunPenyelenggaraanDipilih', 2025);
         $response->assertViewHas('trendKosPenyelenggaraan', function ($trend): bool {
             return $trend->count() === 12
                 && $trend[0]->label === 'Jan'
-                && $trend[0]->jumlahKos === 125.5
+                && $trend[0]->jumlahKos === 625.5
                 && $trend[1]->label === 'Feb'
                 && $trend[1]->jumlahKos === 10.0
                 && $trend->slice(2)->every(
@@ -799,11 +799,20 @@ class ReportControllerTest extends TestCase
         ])->get(route('report.index', ['section' => 'analisis', 'maintenance_year' => 2025]));
 
         $response->assertSee(
-            'Jumlah kos penyelenggaraan aset ICT pada tahun 2025 ialah <strong>RM 250.00</strong>.',
+            'Jumlah kos penyelenggaraan aset ICT pada tahun 2025 ialah <strong>RM 1,150.00</strong>.',
             false
         );
         $response->assertSee(
-            'Kos penyelenggaraan aset ICT paling tinggi pada tahun 2025 yang dicatatkan ialah pada bulan <strong>Januari dan Februari, iaitu sebanyak RM 100.00 setiap bulan</strong>.',
+            'Kos penyelenggaraan aset ICT paling tinggi pada tahun 2025 yang dicatatkan ialah pada bulan <strong>April, iaitu sebanyak RM 900.00</strong>.',
+            false
+        );
+
+        // Kekalkan liputan apabila dua bulan mempunyai jumlah kos tertinggi yang sama.
+        DB::table('maintenance')->where('m_date', '2025-02-15')->update(['m_cost' => 900.00]);
+
+        $response = $this->get(route('report.index', ['section' => 'analisis', 'maintenance_year' => 2025]));
+        $response->assertSee(
+            'Kos penyelenggaraan aset ICT paling tinggi pada tahun 2025 yang dicatatkan ialah pada bulan <strong>Februari dan April, iaitu sebanyak RM 900.00 setiap bulan</strong>.',
             false
         );
     }
