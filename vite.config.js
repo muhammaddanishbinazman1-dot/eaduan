@@ -17,7 +17,9 @@ export default defineConfig({
                 'resources/css/entries/report.css',
                 'resources/css/entries/staff.css',
                 'resources/js/app.js',
+                'resources/js/portal-session.js',
                 'resources/js/public-feedback.js',
+                'resources/js/login-restore.js',
                 // Skrip carian aset untuk borang aduan.
                 'resources/js/complaint-asset-picker.js',
             ],

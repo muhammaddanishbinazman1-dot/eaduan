@@ -9,6 +9,7 @@ use App\Http\Controllers\NoticeController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\StaffController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 /* bahagian aduan */
@@ -26,6 +27,14 @@ Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:lo
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::middleware('staff.session')->group(function () {
+
+    Route::get('/sesi-staf/semasa', function (Request $request) {
+        $marker = $request->header('X-Portal-Session', '');
+
+        return hash_equals(hash('sha256', $request->session()->token()), $marker)
+            ? response()->noContent()
+            : response()->noContent(409);
+    })->name('staff.session.check');
 
     /* bahagian urus aduan di dashboard */
     Route::get('/urus-aduan', [ComplaintController::class, 'index'])

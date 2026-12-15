@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Notis</title>
+    @include('partials.portal-session-guard')
     @vite(['resources/css/entries/notice.css', 'resources/js/app.js'])
 </head>
 <body @class(['portal-document notice-page', 'notice-has-detail' => $notis !== null])>

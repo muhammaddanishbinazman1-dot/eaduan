@@ -95,6 +95,13 @@ class AuthControllerTest extends TestCase
         $this->assertSame(1, preg_match_all('/<body\b/i', $response->getContent()));
     }
 
+    public function test_login_form_is_not_cached_by_the_browser(): void
+    {
+        $this->get(route('login.form'))
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private');
+    }
+
     public function test_successful_login_replaces_the_previous_staff_session(): void
     {
         $this->createStaffTable();
@@ -221,6 +228,96 @@ class AuthControllerTest extends TestCase
                 ->where('id', $loginHistoryId)
                 ->value('login_at')
         );
+    }
+
+    public function test_staff_html_responses_are_not_cached(): void
+    {
+        $this->createStaffTable();
+        DB::table('staff')->insert([
+            'Staff_ID' => 1,
+            'Staff_Name' => 'Staf Ujian',
+            'Staff_Password' => 'unused',
+            'Staff_Status' => 'Aktif',
+        ]);
+        Route::middleware(['web', 'staff.session'])
+            ->get('/_test/private-page', static fn () => response('<h1>Portal</h1>'));
+
+        $response = $this->withSession(['Staff_ID' => 1, 'last_activity' => time()])
+            ->get('/_test/private-page');
+
+        $response->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+    }
+
+    public function test_session_check_accepts_original_session_without_extending_activity(): void
+    {
+        $this->createStaffTable();
+        DB::table('staff')->insert([
+            'Staff_ID' => 1,
+            'Staff_Name' => 'Staf Ujian',
+            'Staff_Password' => 'unused',
+            'Staff_Status' => 'Aktif',
+        ]);
+        $lastActivity = time() - 60;
+
+        $response = $this->withSession([
+            'Staff_ID' => 1,
+            'last_activity' => $lastActivity,
+            '_token' => 'original-token',
+        ])->withHeaders([
+            'Accept' => 'application/json',
+            'X-Portal-Session' => hash('sha256', 'original-token'),
+        ])->get(route('staff.session.check'));
+
+        $response->assertNoContent()->assertHeader('Cache-Control', 'no-store, private');
+        $response->assertSessionHas('last_activity', $lastActivity);
+    }
+
+    public function test_session_check_rejects_a_page_from_another_session(): void
+    {
+        $this->createStaffTable();
+        DB::table('staff')->insert([
+            'Staff_ID' => 1,
+            'Staff_Name' => 'Staf Ujian',
+            'Staff_Password' => 'unused',
+            'Staff_Status' => 'Aktif',
+        ]);
+
+        $response = $this->withSession([
+            'Staff_ID' => 1,
+            'last_activity' => time(),
+            '_token' => 'new-token',
+        ])->withHeaders([
+            'Accept' => 'application/json',
+            'X-Portal-Session' => hash('sha256', 'original-token'),
+        ])->get(route('staff.session.check'));
+
+        $response->assertConflict();
+    }
+
+    public function test_session_check_rejects_a_logged_out_visitor(): void
+    {
+        $this->getJson(route('staff.session.check'))->assertUnauthorized();
+    }
+
+    public function test_session_check_rejects_an_expired_session(): void
+    {
+        $this->createStaffTable();
+        DB::table('staff')->insert([
+            'Staff_ID' => 1,
+            'Staff_Name' => 'Staf Ujian',
+            'Staff_Password' => 'unused',
+            'Staff_Status' => 'Aktif',
+        ]);
+        $this->app['config']->set('session.staff_idle_timeout_minutes', 15);
+
+        $this->withSession([
+            'Staff_ID' => 1,
+            'last_activity' => time() - 901,
+            '_token' => 'original-token',
+        ])->withHeaders([
+            'Accept' => 'application/json',
+            'X-Portal-Session' => hash('sha256', 'original-token'),
+        ])->get(route('staff.session.check'))->assertUnauthorized();
     }
 
     private function createStaffTable(): void

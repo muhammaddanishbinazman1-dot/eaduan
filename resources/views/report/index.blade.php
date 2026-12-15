@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Laporan dan Analisis aset aduan</title>
+    @include('partials.portal-session-guard')
     @vite(['resources/css/entries/report.css', 'resources/js/app.js'])
 </head>
 <body class="portal-ui portal-mobile-layout portal-records-mobile report-page" data-notification-feed-url="{{ route('notification.feed') }}" data-staff-id="{{ session('Staff_ID') }}"

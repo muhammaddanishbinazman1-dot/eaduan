@@ -51,7 +51,7 @@
 
             <div class="public-mobile-only public-mobile-form-intro">
                 <h1>Borang aduan ICT</h1>
-                <p>Medan bertanda * wajib diisi.</p>
+                <p>Medan bertanda <span class="asterisk-color" aria-hidden="true">*</span> wajib diisi.</p>
             </div>
             <h1 class="tajuk-utama public-desktop-only">ADUAN ASET ICT MDM</h1>
 
@@ -81,7 +81,7 @@
                                 <h2 class="public-mobile-section-title">Maklumat pengadu</h2>
                             </div>
                             <div class="col-12 col-md-6">
-                                <label class="form-label" for="reporter_name">Nama Pengadu: *</label>
+                                <label class="form-label" for="reporter_name">Nama Pengadu: <span class="asterisk-color" aria-hidden="true">*</span></label>
                                 <input
                                     class="form-control"
                                     id="reporter_name"
@@ -99,7 +99,7 @@
                             </div>
 
                             <div class="col-12 col-md-6">
-                                <label class="form-label" for="department">Jabatan: *</label>
+                                <label class="form-label" for="department">Jabatan: <span class="asterisk-color" aria-hidden="true">*</span></label>
                                 <select
                                     class="departments form-select"
                                     id="department"
@@ -119,7 +119,7 @@
                             </div>
 
                             <div class="col-12 col-md-6">
-                                <label class="form-label" for="c_reporter_position">Jawatan Pengadu: *</label>
+                                <label class="form-label" for="c_reporter_position">Jawatan Pengadu: <span class="asterisk-color" aria-hidden="true">*</span></label>
                                 <input
                                     class="form-control"
                                     id="c_reporter_position"
@@ -142,7 +142,7 @@
                             </div>
 
                             <div class="col-12 col-md-6">
-                                <label class="form-label" for="c_damage_date">Tarikh Kerosakan: *</label>
+                                <label class="form-label" for="c_damage_date">Tarikh Kerosakan: <span class="asterisk-color" aria-hidden="true">*</span></label>
                                 <input
                                     class="form-control"
                                     id="c_damage_date"
@@ -159,7 +159,7 @@
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label" for="c_title">Tajuk: *</label>
+                                <label class="form-label" for="c_title">Tajuk: <span class="asterisk-color" aria-hidden="true">*</span></label>
                                 <input
                                     class="form-control"
                                     id="c_title"
@@ -177,7 +177,7 @@
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label" for="c_description">Perihal: *</label>
+                                <label class="form-label" for="c_description">Perihal: <span class="asterisk-color" aria-hidden="true">*</span></label>
                                 <input
                                     class="form-control"
                                     id="c_description"
@@ -197,7 +197,7 @@
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label" for="asset_ID">Kod Aset MDM: *</label>
+                                <label class="form-label" for="asset_ID">Kod Aset MDM: <span class="asterisk-color" aria-hidden="true">*</span></label>
                                 {{-- Pemilih ini mencari aset melalui kod siri atau nama. --}}
                                 <div class="asset-picker" data-asset-picker>
                                     <div class="asset-picker-control input-group">

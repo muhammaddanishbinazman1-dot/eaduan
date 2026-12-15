@@ -7,7 +7,7 @@
     @php($loginBackgroundImageUrl = asset('images/bg_bangunan2.jpeg'))
     {{-- Mula muat turun foto desktop lebih awal bersama CSS. --}}
     <link rel="preload" as="image" href="{{ $loginBackgroundImageUrl }}" media="(width > 700px)">
-    @vite(['resources/css/entries/login.css', 'resources/js/public-feedback.js'])
+    @vite(['resources/css/entries/login.css', 'resources/js/public-feedback.js', 'resources/js/login-restore.js'])
 </head>
 <body class="portal-login"
     data-login-error="{{ $errors->first('login') ?: $errors->first() }}"
@@ -61,7 +61,7 @@
                         @csrf
 
                         <div class="mb-3 text-start">
-                            <label class="form-label" for="username">E-MEL STAF: *</label>
+                            <label class="form-label" for="username">E-MEL STAF: <span class="asterisk-color" aria-hidden="true">*</span></label>
                             <input class="form-control" type="email" id="username" name="username" placeholder="Masukkan E-Mel Anda" autocomplete="username"
                                 @error('username') aria-invalid="true" aria-describedby="loginUsernameError" @enderror required>
                             @error('username')
@@ -70,7 +70,7 @@
                         </div>
 
                         <div class="mb-3 text-start">
-                            <label class="form-label" for="password">KATA LALUAN: *</label>
+                            <label class="form-label" for="password">KATA LALUAN: <span class="asterisk-color" aria-hidden="true">*</span></label>
                             <div class="public-password-field">
                                 <input class="form-control" type="password" id="password" name="password" placeholder="Masukkan Kata Laluan" autocomplete="current-password"
                                     @error('password') aria-invalid="true" aria-describedby="loginPasswordError" @enderror required>

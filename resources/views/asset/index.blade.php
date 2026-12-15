@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Maklumat Aset-Aset ICT</title>
+    @include('partials.portal-session-guard')
     {{-- Cegah kilatan mesej sandaran sebelum SweetAlert2 siap. --}}
     <style>
         html.asset-feedback-pending .asset-page .status-message,

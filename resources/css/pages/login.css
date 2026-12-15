@@ -119,6 +119,10 @@ body {
     text-decoration: none;
 }
 
+.asterisk-color {
+    color: #c62828;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .btn-login {
         transition: none;

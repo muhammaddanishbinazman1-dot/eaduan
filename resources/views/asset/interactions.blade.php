@@ -239,12 +239,16 @@ document.addEventListener('DOMContentLoaded', async function () {
         const assetTypeInput = document.getElementById('asset_type');
         const assetBrandField = document.getElementById('assetBrandField');
         const assetBrandInput = document.getElementById('brand');
+        const assetBrandMark = document.getElementById('brandRequiredMark');
 
         function kemasKiniJenamaTambah() {
             const tiadaJenama = ['license', 'server'].includes(assetCategoryInput.value);
+            const wajibJenama = assetCategoryInput.value === 'main';
 
             assetBrandField.hidden = tiadaJenama;
             assetBrandInput.disabled = tiadaJenama;
+            assetBrandInput.required = wajibJenama;
+            assetBrandMark.hidden = !wajibJenama;
         }
 
         assetCategoryInput.addEventListener('change', kemasKiniJenamaTambah);

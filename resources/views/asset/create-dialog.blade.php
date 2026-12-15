@@ -11,7 +11,7 @@
             <h2 id="assetCreateDialogTitle" class="asset-create-heading">Daftar Aset Baharu</h2>
 
             <div class="asset-create-field">
-                <label for="asset_ID">Kod aset</label>
+                <label for="asset_ID">Kod aset <span class="asterisk-color" aria-hidden="true">*</span></label>
                 <input
                     id="asset_ID"
                     name="asset_ID"
@@ -25,7 +25,7 @@
             </div>
 
             <div class="asset-create-field">
-                <label for="asset_name">Nama aset</label>
+                <label for="asset_name">Nama aset <span class="asterisk-color" aria-hidden="true">*</span></label>
                 <input
                     id="asset_name"
                     name="asset_name"
@@ -39,7 +39,7 @@
             </div>
 
             <div class="asset-create-field">
-                <label for="asset_owner">Nama Pemilik aset: *</label>
+                <label for="asset_owner">Nama Pemilik aset: <span class="asterisk-color" aria-hidden="true">*</span></label>
                 <input id="asset_owner" name="asset_owner" value="{{ old('asset_owner') }}" maxlength="100" required>
                 @error('asset_owner')
                     <span class="asset-error">{{ $message }}</span>
@@ -47,7 +47,7 @@
             </div>
 
             <div class="asset-create-field">
-                <label for="asset_sub_unit">Unit Bahagian: *</label>
+                <label for="asset_sub_unit">Unit Bahagian: <span class="asterisk-color" aria-hidden="true">*</span></label>
                 <select id="asset_sub_unit" name="asset_sub_unit" required>
                     @include('asset.unit-options', ['selectedUnit' => old('asset_sub_unit')])
                 </select>
@@ -57,7 +57,7 @@
             </div>
 
             <div class="asset-create-field">
-                <label for="asset_category">Kategori aset</label>
+                <label for="asset_category">Kategori aset:</label>
                 <select id="asset_category" name="asset_category" required>
                     <option value="main" @selected(old('asset_category', 'main') === 'main')>
                         Lain-lain[Aset Utama]
@@ -78,7 +78,7 @@
             </div>
 
             <div id="assetTypeField" class="asset-create-field" @if (old('asset_category', 'main') !== 'main') hidden @endif>
-                <label for="asset_type">Jenis aset utama</label>
+                <label for="asset_type">Jenis aset utama: <span class="asterisk-color" aria-hidden="true">*</span></label>
                 <input
                     id="asset_type"
                     name="asset_type"
@@ -93,18 +93,24 @@
             </div>
 
             <div id="assetBrandField" class="asset-create-field" @if (old('asset_category') === 'license') hidden @endif>
-                <label for="brand">Jenama</label>
+                <label for="brand">Jenama:
+                    <span id="brandRequiredMark" class="asterisk-color" aria-hidden="true" @if (old('asset_category', 'main') !== 'main') hidden @endif>*</span>
+                </label>
                 <input
                     id="brand"
                     name="brand"
                     value="{{ old('brand') }}"
                     maxlength="50"
+                    @if (old('asset_category', 'main') === 'main') required @endif
                     @if (old('asset_category') === 'license') disabled @endif
                 >
+                @error('brand')
+                    <span class="asset-error">{{ $message }}</span>
+                @enderror
             </div>
 
             <div class="asset-create-field">
-                <label for="asset_cost">Kos (RM)</label>
+                <label for="asset_cost">Kos (RM): <span class="asterisk-color" aria-hidden="true">*</span></label>
                 <input
                     id="asset_cost"
                     name="asset_cost"
@@ -121,7 +127,7 @@
 
             <div id="assetStatusField" class="asset-create-field asset-create-field-wide" @if (old('asset_category') === 'license') hidden @endif>
                 <div id="assetStandardStatusField" class="asset-create-field">
-                    <label for="asset_status">Status aset</label>
+                    <label for="asset_status">Status aset:</label>
                     <select id="asset_status" name="asset_status" required>
                         @foreach ($newAssetStatuses as $status)
                             <option value="{{ $status }}" @selected(old('asset_status', 'Baik') === $status)>
@@ -219,7 +225,7 @@
             </div>
 
             <div id="assetDateReceivedField" class="asset-create-field" @if (old('asset_category') === 'license') hidden @endif>
-                <label for="date_received">Tarikh perolehan</label>
+                <label for="date_received">Tarikh perolehan: <span class="asterisk-color" aria-hidden="true">*</span></label>
                 <input
                     id="date_received"
                     name="date_received"

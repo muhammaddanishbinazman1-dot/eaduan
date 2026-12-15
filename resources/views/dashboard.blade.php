@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Portal Staf IT</title>
+    @include('partials.portal-session-guard')
     @vite(['resources/css/entries/dashboard.css', 'resources/js/app.js'])
 
 </head>

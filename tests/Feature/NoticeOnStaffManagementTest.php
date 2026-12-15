@@ -80,6 +80,24 @@ class NoticeOnStaffManagementTest extends TestCase
         $response->assertDontSee('<div class="status-message success">', false);
     }
 
+    public function test_staff_form_marks_every_field_as_required_only_when_adding_staff(): void
+    {
+        $this->createNoticeTables();
+        $this->createStaff(1, 'Ketua Unit Teknologi Maklumat', 'Pentadbir Utama');
+
+        $html = $this->withSession($this->staffSession(1))->get(route('staff.index'))->getContent();
+
+        foreach (['staffName', 'staffPosition', 'staffRole', 'staffEmail', 'staffPhone', 'staffStatus', 'staffPassword'] as $field) {
+            $this->assertMatchesRegularExpression(
+                '/<label for="'.$field.'">[^<]*<span class="asterisk-color staff-required-mark" aria-hidden="true">\*<\/span><\/label>/',
+                $html
+            );
+        }
+
+        $this->assertMatchesRegularExpression('/function bukaTambah\(\)\s*\{[^}]*tunjukTandaWajib\(true\);/s', $html);
+        $this->assertMatchesRegularExpression('/function bukaKemaskini\(button\)\s*\{.*?tunjukTandaWajib\(false\);/s', $html);
+    }
+
     public function test_staff_update_success_is_available_to_sweetalert_without_an_inline_message(): void
     {
         $this->createNoticeTables();

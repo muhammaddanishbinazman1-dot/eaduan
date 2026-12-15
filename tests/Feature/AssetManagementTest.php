@@ -3830,6 +3830,44 @@ class AssetManagementTest extends TestCase
         ]);
     }
 
+    public function test_main_asset_requires_a_brand_but_network_asset_does_not(): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+
+        $mainResponse = $this->withSession($this->managerSession())
+            ->from(route('asset.index'))
+            ->post(route('asset.store'), [
+                ...$this->assetOwnerInput(),
+                'asset_ID' => 'ICT-2101',
+                'asset_name' => 'Komputer tanpa jenama',
+                'asset_category' => 'main',
+                'asset_type' => 'Desktop',
+                'asset_cost' => '2500.00',
+                'asset_status' => 'Baik',
+                'date_received' => '2026-10-01',
+            ]);
+
+        $mainResponse->assertRedirect(route('asset.index'));
+        $mainResponse->assertSessionHasErrors('brand');
+        $this->assertDatabaseMissing('asset', ['asset_ID' => 'ICT-2101']);
+
+        $networkResponse = $this->withSession($this->managerSession())
+            ->post(route('asset.store'), [
+                ...$this->assetOwnerInput(),
+                'asset_ID' => 'ICT-2102',
+                'asset_name' => 'Switch tanpa jenama',
+                'asset_category' => 'network',
+                'hardware_type' => 'Switch',
+                'hardware_status' => 'Baik',
+                'asset_cost' => '1200.00',
+                'date_received' => '2026-10-01',
+            ]);
+
+        $networkResponse->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('asset', ['asset_ID' => 'ICT-2102', 'asset_category' => 'network']);
+    }
+
     public function test_manager_cannot_register_an_asset_without_owner_and_sub_unit(): void
     {
         $this->createAssetTables();

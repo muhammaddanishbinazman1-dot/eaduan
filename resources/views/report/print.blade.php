@@ -4,6 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $report->name }} — KEW.PA-10</title>
+    @unless ($isPdf ?? false)
+        @include('partials.portal-session-guard')
+    @endunless
     @php($isBlankForm = ($report->form_type ?? null) === 'KEW.PA-10(Kosong)')
     <style>
         @page { size: A4; margin: 0.8cm 1cm; }

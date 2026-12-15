@@ -501,7 +501,7 @@ class AssetController extends Controller
             'asset_name' => ['required', 'string', 'max:100'],
             'asset_category' => ['required', Rule::in(['main', ...array_keys(self::ASSET_CATEGORY_TYPES)])],
             'asset_type' => ['required_if:asset_category,main', 'nullable', 'string', 'max:50'],
-            'brand' => ['nullable', 'string', 'max:50'],
+            'brand' => ['required_if:asset_category,main', 'nullable', 'string', 'max:50'],
             'asset_owner' => ['required', 'string', 'max:100'],
             'asset_sub_unit' => ['required', 'string', 'max:100'],
             'asset_cost' => ['required', 'numeric', 'min:0', 'max:99999999.99'],

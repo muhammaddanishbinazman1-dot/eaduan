@@ -77,6 +77,10 @@ body {
     transform: scale(1.05);
 }
 
+.asterisk-color {
+    color: #c62828;
+}
+
 /* Gerakan butang dimatikan jika pengguna memilih kurang animasi. */
 @media (prefers-reduced-motion: reduce) {
     .butanghantar {

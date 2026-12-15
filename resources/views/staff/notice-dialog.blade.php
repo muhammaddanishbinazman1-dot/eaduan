@@ -12,7 +12,7 @@
 
                 <div class="notice-form-grid">
                     <div class="notice-form-message">
-                        <label for="noticeTitle">Tajuk notis:</label>
+                        <label for="noticeTitle">Tajuk notis: <span class="asterisk-color" aria-hidden="true">*</span></label>
                         <input
                             id="noticeTitle"
                             name="Notice_name"
@@ -22,7 +22,7 @@
                             required
                         >
 
-                        <label for="noticeDescription">Kandungan notis:</label>
+                        <label for="noticeDescription">Kandungan notis: <span class="asterisk-color" aria-hidden="true">*</span></label>
                         <textarea
                             id="noticeDescription"
                             name="Notice_Description"

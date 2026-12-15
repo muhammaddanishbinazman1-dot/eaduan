@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Maklumat Staf IT</title>
+    @include('partials.portal-session-guard')
     @vite(['resources/css/entries/staff.css', 'resources/js/app.js'])
 </head>
 @php
@@ -256,10 +257,10 @@
 
                 <h2 id="staffDialogTitle">Tambah Staf</h2>
 
-                <label for="staffName">Nama:</label>
+                <label for="staffName">Nama: <span class="asterisk-color staff-required-mark" aria-hidden="true">*</span></label>
                 <input id="staffName" name="Staff_Name" type="text" maxlength="100" required>
 
-                <label for="staffPosition">Jawatan:</label>
+                <label for="staffPosition">Jawatan: <span class="asterisk-color staff-required-mark" aria-hidden="true">*</span></label>
                 <select id="staffPosition" name="Staff_Position" required>
                     <option value="">Pilih jawatan</option>
                     @foreach ($jawatanOptions as $position)
@@ -268,27 +269,27 @@
                 </select>
 
                 {{-- Peranan menentukan akses. Jawatan hanya menerangkan tugas staf. --}}
-                <label for="staffRole">Peranan:</label>
+                <label for="staffRole">Peranan: </label>
                 <select id="staffRole" name="Staff_Role" required>
                     @foreach ($roleOptions as $role)
                         <option value="{{ $role }}" @selected($role === \App\Models\StaffRole::Staff->value)>{{ $role }}</option>
                     @endforeach
                 </select>
 
-                <label for="staffEmail">E-mel:</label>
+                <label for="staffEmail">E-mel: <span class="asterisk-color staff-required-mark" aria-hidden="true">*</span></label>
                 <input id="staffEmail" name="Email" type="email" maxlength="80" autocomplete="off" required>
 
-                <label for="staffPhone">Telefon:</label>
+                <label for="staffPhone">Telefon: <span class="asterisk-color staff-required-mark" aria-hidden="true">*</span></label>
                 <input id="staffPhone" name="PhoneNo" type="tel" maxlength="12" required>
 
-                <label for="staffStatus">Status:</label>
+                <label for="staffStatus">Status: </label>
                 <select id="staffStatus" name="Staff_Status" required>
                     @foreach ($statusOptions as $status)
                         <option value="{{ $status }}">{{ $status }}</option>
                     @endforeach
                 </select>
 
-                <label for="staffPassword">Kata laluan:</label>
+                <label for="staffPassword">Kata laluan: <span class="asterisk-color staff-required-mark" aria-hidden="true">*</span></label>
                 <input id="staffPassword" name="Staff_Password" type="password" minlength="8">
                 <p>
                     Abaikan jika ingin mengekalkan kata laluan yang sama, kecuali Staf baru.
@@ -385,6 +386,12 @@
                 });
             });
 
+            function tunjukTandaWajib(isTambah) {
+                staffForm.querySelectorAll('.staff-required-mark').forEach((mark) => {
+                    mark.hidden = !isTambah;
+                });
+            }
+
             function bukaTambah() {
                 originalStaffValues = null;
                 staffForm.reset();
@@ -395,6 +402,7 @@
                 staffPosition.required = true;
                 staffRole.disabled = false;
                 document.getElementById('staffPassword').required = true;
+                tunjukTandaWajib(true);
                 staffDialog.showModal();
             }
 
@@ -415,6 +423,7 @@
                 document.getElementById('staffPhone').value = button.dataset.phone;
                 document.getElementById('staffStatus').value = button.dataset.status;
                 document.getElementById('staffPassword').required = false;
+                tunjukTandaWajib(false);
                 originalStaffValues = readStaffFormValues();
                 staffDialog.showModal();
             }

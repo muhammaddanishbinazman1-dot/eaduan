@@ -114,6 +114,12 @@ class EnsureStaffSession
         Auth::guard('staff-session')->forgetUser();
         Auth::shouldUse('staff-session');
 
-        return $next($request);
+        $response = $next($request);
+
+        if ($request->isMethod('GET') && str_starts_with((string) $response->headers->get('Content-Type'), 'text/html')) {
+            $response->headers->set('Cache-Control', 'private, no-store');
+        }
+
+        return $response;
     }
 }
