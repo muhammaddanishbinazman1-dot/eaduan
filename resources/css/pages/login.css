@@ -123,6 +123,81 @@ body {
     color: #c62828;
 }
 
+@media (width > 700px) {
+    .portal-login .page-bg {
+        min-height: 0;
+        padding-block: clamp(16px, 4vh, 36px);
+    }
+
+    .portal-login .login-banner {
+        width: 100%;
+    }
+
+    /* Selarikan logo dengan tajuk supaya lebih banyak ruang tersedia untuk medan borang. */
+    .portal-login .login-card-heading {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        margin-bottom: 20px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--portal-border, #d5deea);
+        text-align: left;
+    }
+
+    .portal-login .logo {
+        width: 110px;
+        height: auto;
+        padding: 0;
+        margin: 0;
+        box-shadow: none;
+        object-fit: contain;
+    }
+
+    .portal-login .login-box {
+        max-width: 540px;
+        margin-inline: auto;
+        padding-block: 36px;
+    }
+
+    .portal-login .login-card-heading .title {
+        font-size: 1.5rem;
+        letter-spacing: 1px;
+    }
+
+    .portal-login .login-card-heading .subtitle {
+        margin-bottom: 0;
+    }
+
+    .portal-login .login-box :is(.form-label, .form-control, .btn) {
+        font-family: inherit;
+        font-size: 1rem;
+    }
+
+    .portal-login .login-box form > .mb-3 {
+        margin-bottom: 1.75rem !important;
+    }
+
+    .portal-login .login-box form > .d-flex {
+        margin-top: 1.75rem !important;
+    }
+}
+
+@media (min-width: 768px) {
+    .portal-login .login-box form > .d-flex {
+        flex-direction: row !important;
+        flex-wrap: wrap;
+        column-gap: 1.25rem !important;
+        justify-content: center;
+    }
+}
+
+@media (width > 700px) and (max-height: 650px) {
+    .portal-login .page-bg {
+        padding-block: 12px;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .btn-login {
         transition: none;

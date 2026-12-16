@@ -89,14 +89,6 @@
     vertical-align: middle;
 }
 
-.staff-page .staff-table td {
-    text-align: center;
-}
-
-.staff-page .staff-table tr > :nth-child(2) {
-    text-align: left;
-}
-
 /* Gunakan padanan warna status lesen untuk lencana staf. */
 .staff-page :is(.staff-status, .staff-mobile-status) {
     background: #e2e8f0;

@@ -3,6 +3,7 @@ import 'sweetalert2/dist/sweetalert2.min.css';
 import '../css/shared/sweetalert-buttons.css';
 import { showLoginAlerts } from './login-alerts.js';
 import { initPublicFormControls } from './public-form-controls.js';
+import { initPublicSubmitLoading } from './public-submit-loading.js';
 
 const sweetAlertClasses = {
     confirmButton: 'btn btn-primary app-swal-confirm',
@@ -11,6 +12,7 @@ const Swal = SweetAlert.mixin({ customClass: sweetAlertClasses });
 
 window.Swal = Swal;
 initPublicFormControls();
+initPublicSubmitLoading();
 showLoginAlerts(Swal);
 
 if (document.body.classList.contains('portal-complaint')) {

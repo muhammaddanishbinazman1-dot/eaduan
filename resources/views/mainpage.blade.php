@@ -13,12 +13,6 @@
     <div class="container">
         @include('partials.public-mobile-bar')
 
-        <div class="header public-desktop-only">
-            <div class="tajuk">
-                <h2><b>Majlis Daerah Marang</b></h2>
-            </div>
-        </div>
-
         {{-- Paparkan pengenalan sistem dan pautan ke borang aduan atau log masuk. --}}
         <main class="hero-banner">
 
@@ -43,7 +37,6 @@
                 >
             </picture>
 
-            <p class="eyebrow public-desktop-only">Selamat Datang Ke</p>
             <h1 class="tajuk-utama public-desktop-only"><b>SISTEM E-ADUAN & PENGURUSAN ASET ICT</b></h1>
             <p class="deskripsi public-desktop-only">Sistem untuk membuat aduan dan mengurus rekod berkaitan masalah, kerosakan, pengurusan dan penyelenggaraan untuk aset-aset ICT Majlis Daerah Marang.</p>
 

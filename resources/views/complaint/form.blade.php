@@ -21,41 +21,36 @@
 >
     <div class="container-fluid px-0 complaint-page">
         @include('partials.public-mobile-bar')
-        <div class="header public-desktop-only">
-            <div class="tajuk">
-                <h2><b>Majlis Daerah Marang</b></h2>
-            </div>
-        </div>
-
         <main class="hero-banner">
             <div class="gambar-latar public-desktop-only" aria-hidden="true">
                 <div style="background-image: url('{{ $heroImageUrl }}');"></div>
             </div>
 
-            <picture class="logo-picture public-desktop-only">
-                <source
-                    media="(max-width: 700px)"
-                    srcset="{{ asset('images/mdmlogoclean-mobile.webp') }}"
-                    type="image/webp"
-                >
-                <img
-                    src="{{ asset('images/mdmlogoclean.png') }}"
-                    alt="Logo Majlis Daerah Marang"
-                    class="logo-mdm"
-                    width="370"
-                    height="540"
-                    fetchpriority="high"
-                    decoding="async"
-                >
-            </picture>
-
             <div class="public-mobile-only public-mobile-form-intro">
                 <h1>Borang aduan ICT</h1>
                 <p>Medan bertanda <span class="asterisk-color" aria-hidden="true">*</span> wajib diisi.</p>
             </div>
-            <h1 class="tajuk-utama public-desktop-only">ADUAN ASET ICT MDM</h1>
 
             <div class="borang-container card border-0 shadow">
+                <div class="complaint-card-heading public-desktop-only">
+                    <picture class="logo-picture">
+                        <source
+                            media="(max-width: 700px)"
+                            srcset="{{ asset('images/mdmlogoclean-mobile.webp') }}"
+                            type="image/webp"
+                        >
+                        <img
+                            src="{{ asset('images/mdmlogoclean.png') }}"
+                            alt="Logo Majlis Daerah Marang"
+                            class="logo-mdm"
+                            width="370"
+                            height="540"
+                            fetchpriority="high"
+                            decoding="async"
+                        >
+                    </picture>
+                    <h1 class="tajuk-utama">ADUAN ASET ICT MDM</h1>
+                </div>
                 {{-- Blade memaparkan ralat apabila tiada SweetAlert khusus. Bootstrap alert-danger memberi gaya pada kotak ini. --}}
                 @if ($errors->any() && ! session('complaint_failure'))
                     <div class="alert alert-danger" role="alert">
@@ -158,7 +153,7 @@
                                 @enderror
                             </div>
 
-                            <div class="col-12">
+                            <div class="col-12 col-md-6">
                                 <label class="form-label" for="c_title">Tajuk: <span class="asterisk-color" aria-hidden="true">*</span></label>
                                 <input
                                     class="form-control"
@@ -176,7 +171,7 @@
                                 @enderror
                             </div>
 
-                            <div class="col-12">
+                            <div class="col-12 col-md-6">
                                 <label class="form-label" for="c_description">Perihal: <span class="asterisk-color" aria-hidden="true">*</span></label>
                                 <input
                                     class="form-control"
@@ -254,8 +249,17 @@
                         </div>
                     </fieldset>
 
-                    <div class="d-flex flex-column align-items-center gap-2 mt-4">
-                        <button class="butanghantar btn btn-primary" type="submit">HANTAR</button>
+                    <div class="d-flex flex-column flex-md-row justify-content-center align-items-center gap-2 mt-3">
+                        <button
+                            class="butanghantar btn btn-primary"
+                            type="submit"
+                            data-public-submit-loading
+                            data-loading-text="Sedang menghantar..."
+                            aria-busy="false"
+                        >
+                            <span class="spinner-border spinner-border-sm me-2 d-none" data-submit-spinner aria-hidden="true"></span>
+                            <span data-submit-label>HANTAR</span>
+                        </button>
                         <a href="{{ route('mainpage') }}" class="kembali btn btn-outline-primary">Kembali Ke Halaman Utama</a>
                     </div>
                 </form>

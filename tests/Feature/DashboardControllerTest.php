@@ -26,7 +26,9 @@ class DashboardControllerTest extends TestCase
             ->assertViewIs('dashboard')
             ->assertViewHasAll([
                 'jumlahAduan' => 2,
+                'aduanBaru' => 1,
                 'dalamSelenggara' => 0,
+                'dalamGantian' => 0,
                 'selesai' => 1,
                 'asetDilupuskan' => 1,
             ]);
@@ -46,6 +48,10 @@ class DashboardControllerTest extends TestCase
                 'department' => 'Unit QA', 'c_date' => '2026-11-03 09:00:00',
             ]);
         }
+        DB::table('complaint')->insert([
+            'c_ID' => 6, 'asset_ID' => 'QA-ICT', 'c_title' => 'Aduan dalam gantian',
+            'department' => 'Unit QA', 'c_date' => '2026-10-31 09:00:00',
+        ]);
         DB::table('maintenance')->insert([
             ['c_ID' => 3, 'asset_ID' => 'QA-ICT', 'm_status' => 'Dalam Proses Penyelenggaraan'],
             ['c_ID' => 3, 'asset_ID' => 'QA-ICT', 'm_status' => 'Baru'],
@@ -54,14 +60,17 @@ class DashboardControllerTest extends TestCase
             ['c_ID' => 5, 'asset_ID' => 'QA-ICT', 'm_status' => 'Selesai'],
             ['c_ID' => 5, 'asset_ID' => 'QA-ICT', 'm_status' => 'Selesai'],
             ['c_ID' => 5, 'asset_ID' => 'QA-OTHER', 'm_status' => 'Dalam Proses Penyelenggaraan'],
+            ['c_ID' => 6, 'asset_ID' => 'QA-ICT', 'm_status' => 'Dalam Proses Gantian'],
         ]);
 
         $response = $this->withSession(['Staff_ID' => 1, 'last_activity' => time()])
             ->get(route('staff.dashboard'));
 
         $response->assertOk()->assertViewHasAll([
-            'jumlahAduan' => 5,
+            'jumlahAduan' => 6,
+            'aduanBaru' => 2,
             'dalamSelenggara' => 1,
+            'dalamGantian' => 1,
             'selesai' => 2,
         ]);
         $recent = $response->viewData('aduanTerkini');

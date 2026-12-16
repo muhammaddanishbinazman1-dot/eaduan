@@ -28,14 +28,18 @@ class DashboardController extends Controller
                 $join->on('matched_c.c_ID', '=', 'eligible_m.c_ID')
                     ->on('matched_c.asset_ID', '=', 'eligible_m.asset_ID');
             })
+            ->select('eligible_m.c_ID')
             ->selectRaw('MAX(eligible_m.m_ID) as latest_m_ID')
             ->groupBy('eligible_m.c_ID');
 
-        $statusCounts = DB::query()
-            ->fromSub($latestMatchedMaintenance, 'latest_m')
-            ->join('maintenance as m', 'm.m_ID', '=', 'latest_m.latest_m_ID')
-            ->whereIn('m.m_status', ['Dalam Proses Penyelenggaraan', 'Selesai'])
+        // Aduan tanpa rekod penyelenggaraan dikira Baru, seperti dalam senarai aduan terkini.
+        $statusCounts = DB::table('complaint as c')
+            ->leftJoinSub($latestMatchedMaintenance, 'latest_m', 'latest_m.c_ID', '=', 'c.c_ID')
+            ->leftJoin('maintenance as m', 'm.m_ID', '=', 'latest_m.latest_m_ID')
+            ->selectRaw('COUNT(*) as jumlah_aduan')
+            ->selectRaw('COUNT(CASE WHEN COALESCE(m.m_status, ?) = ? THEN 1 END) as baru', ['Baru', 'Baru'])
             ->selectRaw('COUNT(CASE WHEN m.m_status = ? THEN 1 END) as dalam_selenggara', ['Dalam Proses Penyelenggaraan'])
+            ->selectRaw('COUNT(CASE WHEN m.m_status = ? THEN 1 END) as dalam_gantian', ['Dalam Proses Gantian'])
             ->selectRaw('COUNT(CASE WHEN m.m_status = ? THEN 1 END) as selesai', ['Selesai'])
             ->first();
 
@@ -54,8 +58,10 @@ class DashboardController extends Controller
         return view('dashboard', array_merge(NotificationController::forStaff(session('Staff_ID')), [
             'staffName' => $staffName,
             'staffRole' => $staff->Staff_Role ?? '—',
-            'jumlahAduan' => DB::table('complaint')->count(),
+            'jumlahAduan' => (int) $statusCounts->jumlah_aduan,
+            'aduanBaru' => (int) $statusCounts->baru,
             'dalamSelenggara' => (int) $statusCounts->dalam_selenggara,
+            'dalamGantian' => (int) $statusCounts->dalam_gantian,
             'selesai' => (int) $statusCounts->selesai,
             'asetDilupuskan' => DB::table('asset')
                 ->where('asset_status', 'Dilupuskan')

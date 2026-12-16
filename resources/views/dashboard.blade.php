@@ -69,8 +69,18 @@
                     </div>
 
                     <div class="chip">
+                        <div class="n">{{ $aduanBaru }}</div>
+                        <div class="l">Aduan Baru</div>
+                    </div>
+
+                    <div class="chip">
                         <div class="n">{{ $dalamSelenggara }}</div>
                         <div class="l">Dalam Penyelenggaraan</div>
+                    </div>
+
+                    <div class="chip">
+                        <div class="n">{{ $dalamGantian }}</div>
+                        <div class="l">Dalam Gantian</div>
                     </div>
 
                     <div class="chip">

@@ -1079,3 +1079,16 @@ body.portal-complaint {
     display: inline-block;
     filter: grayscale(1) brightness(1.25);
 }
+
+@media (min-width: 768px) {
+    .portal-login .login-box .btn-login,
+    .portal-login .login-box .back-link,
+    .portal-complaint .borang-container .butanghantar,
+    .portal-complaint .borang-container .kembali {
+        width: 200px;
+        min-width: 220px;
+        min-height: 22px;
+        font-size: 0.95rem;
+        white-space: nowrap;
+    }
+}

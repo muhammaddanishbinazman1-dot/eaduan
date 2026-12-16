@@ -14,42 +14,41 @@
     data-session-error="{{ session('error') }}">
     <div class="page-shell">
         @include('partials.public-mobile-bar')
-        <div class="topbar public-desktop-only">
-            <b>Majlis Daerah Marang</b>
-        </div>
-
         <main
             class="page-bg"
             style="--login-background-image: url('{{ $loginBackgroundImageUrl }}');"
         >
             <div class="login-banner">
-                <picture class="logo-picture public-desktop-only">
-                    <source
-                        media="(max-width: 700px)"
-                        srcset="{{ asset('images/mdmlogoclean-mobile.webp') }}"
-                        type="image/webp"
-                    >
-                    <img
-                        src="{{ asset('images/mdmlogoclean.png') }}"
-                        alt="Logo Majlis Daerah Marang"
-                        class="logo"
-                        width="370"
-                        height="540"
-                        fetchpriority="high"
-                        decoding="async"
-                    >
-                </picture>
                 {{-- Bootstrap menyediakan gaya asas kad. Kelas login-box mengawal rupa khusus halaman ini. --}}
                 <div class="login-box card border-0 shadow">
-
-                    <h1 class="title">
-                        <span class="public-desktop-only">PORTAL STAF IT</span>
-                        <span class="public-mobile-only">Log masuk</span>
-                    </h1>
-                    <p class="subtitle">
-                        <span class="public-desktop-only">Log Masuk Portal Staf IT</span>
-                        <span class="public-mobile-only">Portal Staf IT</span>
-                    </p>
+                    <div class="login-card-heading">
+                        <picture class="logo-picture public-desktop-only">
+                            <source
+                                media="(max-width: 700px)"
+                                srcset="{{ asset('images/mdmlogoclean-mobile.webp') }}"
+                                type="image/webp"
+                            >
+                            <img
+                                src="{{ asset('images/mdmlogoclean.png') }}"
+                                alt="Logo Majlis Daerah Marang"
+                                class="logo"
+                                width="370"
+                                height="540"
+                                fetchpriority="high"
+                                decoding="async"
+                            >
+                        </picture>
+                        <div>
+                            <h1 class="title">
+                                <span class="public-desktop-only">PORTAL STAF IT</span>
+                                <span class="public-mobile-only">Log masuk</span>
+                            </h1>
+                            <p class="subtitle">
+                                <span class="public-desktop-only">Log Masuk Portal Staf IT</span>
+                                <span class="public-mobile-only">Portal Staf IT</span>
+                            </p>
+                        </div>
+                    </div>
 
                     {{-- Kegagalan kelayakan menggunakan SweetAlert. Teks ini khusus untuk tamat sesi. --}}
                     @if (session('error') && ! $errors->has('login'))
@@ -82,8 +81,17 @@
                             @enderror
                         </div>
 
-                        <div class="d-flex flex-column align-items-center gap-2 mt-4">
-                            <button type="submit" class="btn-login btn btn-primary">LOG MASUK</button>
+                        <div class="d-flex flex-column align-items-center gap-2 mt-3">
+                            <button
+                                type="submit"
+                                class="btn-login btn btn-primary"
+                                data-public-submit-loading
+                                data-loading-text="Sedang log masuk..."
+                                aria-busy="false"
+                            >
+                                <span class="spinner-border spinner-border-sm me-2 d-none" data-submit-spinner aria-hidden="true"></span>
+                                <span data-submit-label>LOG MASUK</span>
+                            </button>
                             <a href="{{ route('mainpage') }}" class="back-link btn btn-outline-primary">Kembali ke Halaman Utama</a>
                         </div>
                     </form>
