@@ -63,10 +63,16 @@ body {
     margin-top: 12px;
 }
 
+.portal-complaint .borang-container .kembali {
+    color: var(--bs-btn-color);
+    transition: transform 0.2s ease, color 0.15s ease;
+}
+
 .portal-complaint .borang-container .kembali:hover,
 .portal-complaint .borang-container .kembali:focus-visible {
     color: var(--bs-btn-hover-color);
     text-decoration: none;
+    transform: scale(1.05);
 }
 
 .butanghantar {

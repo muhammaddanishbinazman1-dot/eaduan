@@ -60,7 +60,7 @@
                         @csrf
 
                         <div class="mb-3 text-start">
-                            <label class="form-label" for="username">E-MEL STAF: <span class="asterisk-color" aria-hidden="true">*</span></label>
+                            <label class="form-label" for="username">E-Mel Staf: <span class="asterisk-color" aria-hidden="true">*</span></label>
                             <input class="form-control" type="email" id="username" name="username" placeholder="Masukkan E-Mel Anda" autocomplete="username"
                                 @error('username') aria-invalid="true" aria-describedby="loginUsernameError" @enderror required>
                             @error('username')
@@ -69,7 +69,7 @@
                         </div>
 
                         <div class="mb-3 text-start">
-                            <label class="form-label" for="password">KATA LALUAN: <span class="asterisk-color" aria-hidden="true">*</span></label>
+                            <label class="form-label" for="password">Kata Laluan: <span class="asterisk-color" aria-hidden="true">*</span></label>
                             <div class="public-password-field">
                                 <input class="form-control" type="password" id="password" name="password" placeholder="Masukkan Kata Laluan" autocomplete="current-password"
                                     @error('password') aria-invalid="true" aria-describedby="loginPasswordError" @enderror required>
@@ -90,9 +90,9 @@
                                 aria-busy="false"
                             >
                                 <span class="spinner-border spinner-border-sm me-2 d-none" data-submit-spinner aria-hidden="true"></span>
-                                <span data-submit-label>LOG MASUK</span>
+                                <span data-submit-label><b>Log Masuk</b></span>
                             </button>
-                            <a href="{{ route('mainpage') }}" class="back-link btn btn-outline-primary">Kembali ke Halaman Utama</a>
+                            <a href="{{ route('mainpage') }}" class="back-link btn btn-primary"><b>Kembali ke Halaman Utama</b></a>
                         </div>
                     </form>
                 </div>

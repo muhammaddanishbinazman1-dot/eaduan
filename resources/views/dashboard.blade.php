@@ -75,7 +75,7 @@
 
                     <div class="chip">
                         <div class="n">{{ $dalamSelenggara }}</div>
-                        <div class="l">Dalam Penyelenggaraan</div>
+                        <div class="l">Aduan Dalam Penyelenggaraan</div>
                     </div>
 
                     <div class="chip">

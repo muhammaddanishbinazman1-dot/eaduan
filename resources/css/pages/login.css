@@ -111,12 +111,14 @@ body {
 
 .portal-login .login-box .back-link {
     color: var(--bs-btn-color);
+    transition: transform 0.2s ease, color 0.15s ease;
 }
 
 .portal-login .login-box .back-link:hover,
 .portal-login .login-box .back-link:focus-visible {
     color: var(--bs-btn-hover-color);
     text-decoration: none;
+    transform: scale(1.05);
 }
 
 .asterisk-color {
@@ -167,6 +169,7 @@ body {
 
     .portal-login .login-card-heading .subtitle {
         margin-bottom: 0;
+        text-align: center;
     }
 
     .portal-login .login-box :is(.form-label, .form-control, .btn) {
@@ -207,4 +210,3 @@ body {
         transform: none;
     }
 }
-

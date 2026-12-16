@@ -258,9 +258,9 @@
                             aria-busy="false"
                         >
                             <span class="spinner-border spinner-border-sm me-2 d-none" data-submit-spinner aria-hidden="true"></span>
-                            <span data-submit-label>HANTAR</span>
+                            <span data-submit-label><b>Hantar</b></span>
                         </button>
-                        <a href="{{ route('mainpage') }}" class="kembali btn btn-outline-primary">Kembali Ke Halaman Utama</a>
+                        <a href="{{ route('mainpage') }}" class="kembali btn btn-primary"><b>Kembali Ke Halaman Utama</b></a>
                     </div>
                 </form>
             </div>
