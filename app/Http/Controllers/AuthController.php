@@ -11,7 +11,7 @@ class AuthController extends Controller
     /* Papar halaman login staf. */
     public function showLoginForm()
     {
-        // no-store supaya Back mengambil borang dan token CSRF baharu.
+        // Minta cache HTTP tidak menyimpan borang log masuk yang mengandungi token CSRF.
         return response()
             ->view('auth.login')
             ->header('Cache-Control', 'no-store, private');

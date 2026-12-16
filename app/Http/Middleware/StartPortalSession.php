@@ -36,6 +36,7 @@ class StartPortalSession extends StartSession
         $response = $next($request);
         $config = $this->manager->getSessionConfig();
         $response->headers->removeCookie('XSRF-TOKEN', $config['path'], $config['domain']);
+        // Elakkan respons semakan sesi dan data staf digunakan semula daripada cache HTTP.
         $response->headers->set('Cache-Control', 'private, no-store');
 
         return $response;

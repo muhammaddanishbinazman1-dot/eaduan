@@ -313,11 +313,11 @@
                                             <td role="cell" data-label="Pemilik aset">{{ $asset->asset_owner ?: '—' }}</td>
                                             <td role="cell" data-label="Kos asal">{{ $asset->asset_cost !== null ? 'RM '.number_format((float) $asset->asset_cost, 2) : '—' }}</td>
                                             <td role="cell" data-label="Status aset" data-card-field="status">
-                                                {{ $statusFilter === 'Lain-lain'
+                                                @include('asset.status-badge', [
+                                                    'labelStatus' => ($statusFilter === 'Lain-lain' || $asset->complaint_filter === 'all')
                                                     ? ($asset->display_status ?? '—')
-                                                    : ($asset->complaint_filter === 'all'
-                                                        ? ($asset->display_status ?? '—')
-                                                        : ($asset->selected_complaint_status ?? '—')) }}
+                                                    : ($asset->selected_complaint_status ?? '—'),
+                                                ])
                                             </td>
                                             <td role="cell" data-label="Tarikh perolehan">{{ $asset->date_received ? \Carbon\Carbon::parse($asset->date_received)->format('d/m/Y') : '—' }}</td>
                                             <td role="cell" data-label="Jumlah kos penyelenggaraan">{{ $asset->maintenance_cost !== null ? 'RM '.number_format((float) $asset->maintenance_cost, 2) : '—' }}</td>
@@ -330,13 +330,15 @@
                                             <td role="cell" data-label="Kos aset">{{ $asset->asset_cost !== null ? 'RM '.number_format((float) $asset->asset_cost, 2) : '—' }}</td>
                                             <td role="cell" data-label="Jumlah kos penyelenggaraan">{{ $asset->maintenance_cost !== null ? 'RM '.number_format((float) $asset->maintenance_cost, 2) : '—' }}</td>
                                             <td role="cell" data-label="Status perkakasan" data-card-field="status">
-                                                {{ $asset->display_status ?? '—' }}
+                                                @include('asset.status-badge', ['labelStatus' => $asset->display_status ?? '—'])
                                             </td>
                                         @elseif ($category === 'license')
                                             <td role="cell" data-label="Kod aset">{{ $asset->asset_ID }}</td>
                                             <td role="cell" data-label="Nama aset" data-card-field="title">{{ $asset->asset_name }}</td>
                                             <td role="cell" data-label="Pemilik">{{ $asset->asset_owner ?? '—' }}</td>
-                                            <td role="cell" data-label="Status lesen" data-card-field="status">{{ $asset->license_status ?? 'Tiada status' }}</td>
+                                            <td role="cell" data-label="Status lesen" data-card-field="status">
+                                                @include('asset.status-badge', ['labelStatus' => $asset->license_status ?? 'Tiada status'])
+                                            </td>
                                             <td role="cell" data-label="Kos semasa">{{ $asset->license_price !== null ? 'RM '.number_format((float) $asset->license_price, 2) : '—' }}</td>
                                             <td role="cell" data-label="Jumlah bayaran langganan">RM {{ number_format((float) ($asset->amount_paid_total ?? 0), 2) }}</td>
                                             @elseif ($category === 'server')
@@ -344,7 +346,7 @@
                                                 <td role="cell" data-label="Kod aset">{{ $asset->asset_ID ?? '-' }}</td>
                                                 <td role="cell" data-label="Nama pelayan" data-card-field="title">{{ $asset->server_name ?? '-' }}</td>
                                                 <td role="cell" data-label="Status" data-card-field="status">
-                                                    {{ $asset->display_status ?? '—' }}
+                                                    @include('asset.status-badge', ['labelStatus' => $asset->display_status ?? '—'])
                                                 </td>
                                                 <td role="cell" data-label="Sistem operasi">{{ $asset->server_os ?? '-' }}</td>
                                                 {{-- Paparkan jumlah terkumpul bagi aset, termasuk apabila dialog menapis satu aduan. --}}
@@ -359,11 +361,11 @@
                                             <td role="cell" data-label="Jenama">{{ $asset->brand ?? '—' }}</td>
                                             <td role="cell" data-label="Kos asal">{{ $asset->asset_cost !== null ? 'RM ' . number_format((float) $asset->asset_cost, 2) : '-' }}</td>
                                             <td role="cell" data-label="Status aduan" data-card-field="status">
-                                                {{ $statusFilter === 'Lain-lain'
+                                                @include('asset.status-badge', [
+                                                    'labelStatus' => ($statusFilter === 'Lain-lain' || $asset->complaint_filter === 'all')
                                                     ? ($asset->display_status ?? '—')
-                                                    : ($asset->complaint_filter === 'all'
-                                                        ? ($asset->display_status ?? '—')
-                                                        : ($asset->selected_complaint_status ?? '—')) }}
+                                                    : ($asset->selected_complaint_status ?? '—'),
+                                                ])
                                             </td>
                                             <td role="cell" data-label="Tarikh perolehan">{{ $asset->date_received ? \Carbon\Carbon::parse($asset->date_received)->format('d/m/Y'): '-' }} </td>
                                             <td role="cell" data-label="Dimasukkan oleh">{{ $asset->Staff_Name ?? 'Staf tidak dijumpai' }}</td>

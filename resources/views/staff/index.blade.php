@@ -144,7 +144,7 @@
                                         <td>{{ $staff->Staff_Role }}</td>
                                         <td>{{ $staff->Email }}</td>
                                         <td>{{ $staff->PhoneNo }}</td>
-                                        <td>{{ $staff->Staff_Status }}</td>
+                                        <td><span class="staff-status" data-active="{{ $staff->Staff_Status === 'Aktif' ? 'true' : 'false' }}">{{ $staff->Staff_Status }}</span></td>
 
                                     </tr>
                                 @empty

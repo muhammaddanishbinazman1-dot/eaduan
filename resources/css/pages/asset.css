@@ -138,6 +138,27 @@
 .asset-table th, .asset-table td {
     text-align: center;}
 
+/* Ratakan nilai wang pada semua lajur harga dan kos. */
+.asset-page .asset-table td:is(
+    [data-label="Kos asal"],
+    [data-label="Kos aset"],
+    [data-label="Kos semasa"],
+    [data-label="Jumlah bayaran langganan"],
+    [data-label="Kos penyelenggaraan"],
+    [data-label="Jumlah kos penyelenggaraan"]
+) {
+    text-align: right;
+}
+
+.asset-table td[data-label="Pemilik aset"],
+.asset-page .maintenance-overview-table td[data-label="Pemilik aset"] {
+    text-align: left;
+}
+
+.asset-page .asset-table td[data-label="Pemilik"] {
+    text-align: left;
+}
+
 /* Baris Aset Utama boleh dibuka untuk melihat maklumat penuh. */
 .asset-detail-trigger {
     cursor: pointer;
@@ -946,5 +967,49 @@
 
 .asterisk-color {
     color: #c62828;
+}
+
+.asset-page .asset-status-badge.b-new {
+    background: #ffdeb8;
+    color: #7c3a0a;
+}
+
+.asset-page .asset-status-badge.b-urgent {
+    background: #ffd2d7;
+    color: #8b1d2c;
+}
+
+.asset-page .asset-status-badge.b-scheduled {
+    background: #fff0a6;
+    color: #654b00;
+}
+
+.asset-page .asset-status-badge.b-progress {
+    background: #cde7ff;
+    color: #123f70;
+}
+
+.asset-page .asset-status-badge.b-replacement {
+    background: #e5d5ff;
+    color: #4c267e;
+}
+
+.asset-page .asset-status-badge.b-done {
+    background: #bff2cc;
+    color: #14532d;
+}
+
+.asset-page .asset-status-badge.b-disposed {
+    background: #e2e8f0;
+    color: #334155;
+}
+
+@media (max-width: 700px) {
+    /* Gunakan latar lencana sahaja pada kad mudah alih. */
+    .asset-page.portal-records-mobile table[role="table"] tbody tr
+        > [data-card-field="status"]:has(.asset-status-badge) {
+        padding: 0;
+        background: transparent;
+    }
 }
 

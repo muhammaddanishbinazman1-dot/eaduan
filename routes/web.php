@@ -28,6 +28,7 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::middleware('staff.session')->group(function () {
 
+    // Sahkan halaman yang dipulihkan masih sepadan dengan sesi staf semasa.
     Route::get('/sesi-staf/semasa', function (Request $request) {
         $marker = $request->header('X-Portal-Session', '');
 

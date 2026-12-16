@@ -72,7 +72,7 @@
         background: var(--portal-surface);
         color: var(--portal-ink);
         font: inherit;
-        text-align: start;
+        text-align: center;
         overflow-wrap: anywhere;
         cursor: pointer;
     }
@@ -88,31 +88,17 @@
         color: var(--portal-navy);
         font-size: 1rem;
         line-height: 1.4;
+        text-align: left;
     }
 
     .staff-page .staff-mobile-meta,
     .staff-page .staff-mobile-detail {
         display: flex;
         align-items: center;
-        justify-content: space-between;
+        justify-content: center;
         flex-wrap: wrap;
         gap: 8px;
         font-size: 0.875rem;
-    }
-
-    .staff-page .staff-mobile-status {
-        display: inline-block;
-        padding: 4px 8px;
-        border-radius: 8px;
-        background: #edf0f4;
-        color: #39485b;
-        font-size: 0.8125rem;
-        font-weight: 650;
-    }
-
-    .staff-page .staff-mobile-status[data-active="true"] {
-        background: #def3e7;
-        color: #165c36;
     }
 
     .staff-page .staff-mobile-detail {

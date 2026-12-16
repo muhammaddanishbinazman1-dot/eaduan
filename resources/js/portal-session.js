@@ -1,3 +1,4 @@
+// Semak sesi sebelum memaparkan semula halaman portal yang dipulihkan oleh pelayar.
 export function initPortalSessionGuard() {
     const checkUrl = document.querySelector('meta[name="portal-session-check"]')?.content;
     const marker = document.querySelector('meta[name="portal-session-marker"]')?.content;
@@ -11,6 +12,7 @@ export function initPortalSessionGuard() {
     let guard;
     let activeRequest;
 
+    // Lindungi kandungan portal semasa halaman ditinggalkan atau sesi sedang disemak.
     function hidePage() {
         if (!guard) {
             guard = document.createElement('div');
@@ -22,6 +24,7 @@ export function initPortalSessionGuard() {
         document.documentElement.classList.add('portal-session-verifying');
     }
 
+    // Pulihkan paparan hanya selepas pelayan mengesahkan sesi halaman masih sah.
     async function checkSession() {
         if (activeRequest) {
             return;

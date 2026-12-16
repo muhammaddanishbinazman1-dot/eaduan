@@ -174,6 +174,7 @@ class GeneratedReportController extends Controller
             ->setPaper('a4')
             ->download($filename.'.pdf');
 
+        // Minta cache HTTP tidak menyimpan salinan laporan yang mengandungi data aduan.
         $response->headers->set('Cache-Control', 'private, no-store');
 
         return $response;

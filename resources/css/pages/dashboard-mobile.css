@@ -66,12 +66,6 @@
         gap: 8px;
     }
 
-    .dashboard-page .pcard .badge2 {
-        max-width: 100%;
-        padding: 4px 8px;
-        font-size: 0.8125rem;
-    }
-
     .dashboard-page .pcard .b-new { color: #734900; }
     .dashboard-page .pcard .b-done { color: #165c36; }
     .dashboard-page .pcard .b-disposed { background: #edf0f4; color: #39485b; }

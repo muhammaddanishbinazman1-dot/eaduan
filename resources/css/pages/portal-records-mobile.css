@@ -210,14 +210,12 @@
         text-transform: none;
     }
 
-    .complaint-page :is(.meta-value, .urus-desc, .card-status) {
+    .complaint-page :is(.meta-value, .urus-desc) {
         font-size: var(--record-card-label);
     }
 
     .complaint-page .card-status {
-        max-width: 100%;
         justify-self: start;
-        white-space: normal;
     }
 
     .complaint-page .card-status.b-new { color: #754800; }

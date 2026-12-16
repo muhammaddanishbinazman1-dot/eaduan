@@ -138,7 +138,7 @@
                 </div>
                 <div id="assetNetworkStatusField" class="asset-create-grid" hidden>
                     <div class="asset-create-field">
-                        <label for="hardware_type">Jenis perkakasan</label>
+                        <label for="hardware_type">Jenis perkakasan: <span class="asterisk-color" aria-hidden="true">*</span></label>
                         <input
                             id="hardware_type"
                             name="hardware_type"
@@ -177,7 +177,7 @@
 
             <div id="assetLicenseFields" class="asset-create-grid asset-create-field-wide" @if (old('asset_category') !== 'license') hidden @endif>
                 <div class="asset-create-field">
-                    <label for="expiration_date">Tarikh luput lesen</label>
+                    <label for="expiration_date">Tarikh luput lesen: <span class="asterisk-color" aria-hidden="true">*</span></label>
                     <input
                         id="expiration_date"
                         name="expiration_date"
@@ -191,7 +191,7 @@
                 </div>
 
                 <div class="asset-create-field">
-                    <label for="tarikh_pasang">Tarikh dilanggan:</label>
+                    <label for="tarikh_pasang">Tarikh dilanggan: <span class="asterisk-color" aria-hidden="true">*</span></label>
                     <input
                         id="tarikh_pasang"
                         name="tarikh_pasang"
@@ -205,7 +205,7 @@
                 </div>
 
                 <div class="asset-create-field">
-                    <label for="amount_paid">Bayaran awal sebenar (RM)</label>
+                    <label for="amount_paid">Bayaran awal sebenar (RM): <span class="asterisk-color" aria-hidden="true">*</span></label>
                     <input
                         id="amount_paid"
                         name="amount_paid"
@@ -240,7 +240,7 @@
 
             <div id="assetServerFields" class="asset-create-grid asset-create-field-wide" @if (old('asset_category') !== 'server') hidden @endif>
                 <div class="asset-create-field">
-                    <label for="server_OS">OS Pelayan</label>
+                    <label for="server_OS">OS Pelayan: <span class="asterisk-color" aria-hidden="true">*</span></label>
                     <input
                         id="server_OS"
                         name="server_OS"
@@ -254,7 +254,7 @@
                     @enderror
                 </div>
                 <div class="asset-create-field">
-                    <label for="server_performance">Prestasi Pelayan:</label>
+                    <label for="server_performance">Prestasi Pelayan: <span class="asterisk-color" aria-hidden="true">*</span></label>
                     <select
                         id="server_performance"
                         name="server_performance"

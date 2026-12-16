@@ -116,6 +116,7 @@ class EnsureStaffSession
 
         $response = $next($request);
 
+        // Minta cache HTTP tidak menyimpan halaman portal yang mengandungi maklumat staf.
         if ($request->isMethod('GET') && str_starts_with((string) $response->headers->get('Content-Type'), 'text/html')) {
             $response->headers->set('Cache-Control', 'private, no-store');
         }

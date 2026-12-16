@@ -215,19 +215,11 @@ body {
     margin: 4px 0 8px;
 }
 
-.card-status {
-    padding: 4px 12px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 700;
-    white-space: nowrap;
-}
-
-.b-new { background: #fde8d3; color: #b8860b; }
-.b-disposed { background: #e5e7eb; color: #374151; }
-.b-urgent { background: #fadada; color: #c0392b; }
-.b-progress { background: #dbe9fb; color: var(--navy); }
-.b-done { background: #dcf3e2; color: #1f8a4c; }
+.b-new { background: #ffdeb8; color: #7c3a0a; }
+.b-disposed { background: #e2e8f0; color: #334155; }
+.b-urgent { background: #ffd2d7; color: #8b1d2c; }
+.b-progress { background: #cde7ff; color: #123f70; }
+.b-done { background: #bff2cc; color: #14532d; }
 
 .urus-meta {
     display: grid;
@@ -357,11 +349,11 @@ body {
 }
 
 .b-scheduled {
-    background: #fff1c7;
-    color: #795b00;
+    background: #fff0a6;
+    color: #654b00;
 }
 
 .b-replacement {
-    background: #e8ddf5;
-    color: #563578;
+    background: #e5d5ff;
+    color: #4c267e;
 }

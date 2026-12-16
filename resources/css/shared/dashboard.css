@@ -332,22 +332,45 @@ html, body {
     color: var(--muted);
 }
 
-.badge2 {
-    padding: 3px 9px;
-    border-radius: 999px;
-    font-size: 10.5px;
+/* Seragamkan saiz lencana status pada Dashboard, Aduan, Aset dan Maklumat Staf. */
+.dashboard-page .pcard .badge2,
+.complaint-page .card-status,
+.asset-page .asset-status-badge,
+.staff-page :is(.staff-status, .staff-mobile-status) {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 9rem;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 1.625rem;
+    padding: 0.1875rem 0.5rem;
+    border-radius: 2rem;
+    font-size: 0.75rem;
     font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
-.b-new { background: #fde8d3; color: #b8860b; }
-.b-scheduled {
-    background: #fff1c7;
-    color: #795b00;
+@media (min-width: 701px) {
+    .dashboard-page .pcard .badge2 {
+        flex-shrink: 0;
+        max-width: 50%;
+    }
 }
-.b-progress { background: #dbe9fb; color: var(--navy); }
-.b-replacement {background: #e8ddf5;
-    color: #563578;}
-.b-done { background: #dcf3e2; color: #1f8a4c; }
+
+.b-new { background: #FFDEB8; color: #7C3A0A; }
+.b-scheduled {
+    background: #FFF0A6;
+    color: #654B00;
+}
+.b-progress { background: #CDE7FF; color: #123F70; }
+.b-replacement {background: #E5D5FF;
+    color: #4C267E;}
+.b-done { background: #BFF2CC; color: #14532D; }
 
 .quickpanel {
     width: 280px;

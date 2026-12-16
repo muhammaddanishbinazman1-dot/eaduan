@@ -164,7 +164,10 @@
                                             <div class="dashboard-desktop-label"><dt>Nama lesen</dt><dd>{{ $asset->asset_name }}</dd></div>
                                             <div><dt>Nama pemilik aset</dt><dd>{{ $asset->asset_owner ?: '—' }}</dd></div>
                                             <div><dt>Unit bahagian</dt><dd>{{ $asset->asset_sub_unit ?: '—' }}</dd></div>
-                                            <div><dt>Status lesen</dt><dd>{{ $asset->license_status ?? 'Tiada status' }}</dd></div>
+                                            <div>
+                                                <dt>Status lesen</dt>
+                                                <dd>@include('asset.status-badge', ['labelStatus' => $asset->license_status ?? 'Tiada status'])</dd>
+                                            </div>
                                             <div><dt>Kos lesen semasa</dt><dd>{{ $asset->license_price !== null ? 'RM '.number_format((float) $asset->license_price, 2) : '—' }}</dd></div>
                                             <div><dt>Jumlah terkumpul bayaran langganan</dt><dd>RM {{ number_format((float) ($asset->amount_paid_total ?? 0), 2) }}</dd></div>
                                             <div><dt>Tarikh mula dilanggan</dt><dd>{{ $asset->tarikh_pasang ? \Carbon\Carbon::parse($asset->tarikh_pasang)->format('d/m/Y') : '—' }}</dd></div>
