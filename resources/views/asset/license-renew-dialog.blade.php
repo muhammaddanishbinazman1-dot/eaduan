@@ -6,6 +6,8 @@
                 <input type="hidden" name="return_category" value="{{ $category }}">
                 <input type="hidden" name="return_q" value="{{ $search }}">
                 <input type="hidden" name="return_page" value="{{ $assets->currentPage() }}">
+                <input type="hidden" name="return_sort" value="{{ $listOptions['sort'] ?? '' }}">
+                <input type="hidden" name="return_per_page" value="{{ $listOptions['per_page'] ?? '' }}">
 
                 <h2 id="assetLicenseRenewDialogTitle">Pembaharuan Lesen</h2>
                 <label for="renewLicenseAssetId">Kod aset</label>

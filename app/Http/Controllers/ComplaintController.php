@@ -63,6 +63,7 @@ class ComplaintController extends Controller
         $carian = is_string($searchQuery) ? trim($searchQuery) : '';
         $statusData = $request->validate(['status' => ['sometimes', 'string', 'in:all,new,processing,completed']]);
         $statusFilter = $statusData['status'] ?? 'all';
+        $sortDirection = $request->query('sort') === 'desc' ? 'desc' : 'asc';
         $driver = DB::connection()->getDriverName();
         $tarikhFormatSearch = $driver === 'sqlite'
             ? "strftime('%d/%m/%Y', c.c_date)"
@@ -78,18 +79,6 @@ class ComplaintController extends Controller
         if ($goto > 0) {
             $carian = '';
             $statusFilter = 'all';
-
-            $tarikh = DB::table('complaint')
-                ->where('c_ID', $goto)
-                ->value('c_date');
-
-            if ($tarikh) {
-                $posisi = DB::table('complaint')
-                    ->where('c_date', '>', $tarikh)
-                    ->count();
-
-                $muka = (int) floor($posisi / 10) + 1;
-            }
         }
 
         // Cari dan tapis aduan bersama maklumat aset dan penyelenggaraan.
@@ -137,10 +126,24 @@ class ComplaintController extends Controller
         } elseif ($statusFilter === 'completed') {
             $complaintQuery->where('m.m_status', 'Selesai');
         }
+        // Hadkan saiz halaman kepada pilihan tetap untuk mengehadkan rekod dan sejarah yang dimuatkan.
+        $pilihanRekodSetiapMuka = [10, 25, 50, 100];
+        $saizDiminta = filter_var($request->query('per_page'), FILTER_VALIDATE_INT);
+        $rekodSetiapMuka = in_array($saizDiminta, $pilihanRekodSetiapMuka, true) ? $saizDiminta : 10;
+
+        // Kira baris sebelum aduan sasaran mengikut susunan nombor yang sama dengan jadual.
+        if ($goto > 0 && DB::table('complaint')->where('c_ID', $goto)->exists()) {
+            $operatorSebelum = $sortDirection === 'desc' ? '>' : '<';
+            $posisi = (clone $complaintQuery)->where('c.c_ID', $operatorSebelum, $goto)->count();
+            $muka = intdiv($posisi, $rekodSetiapMuka) + 1;
+        }
+
         $complaints = $complaintQuery
-            ->orderByDesc('c.c_date')
-            ->paginate(10, ['*'], 'page', $muka)
-            ->appends(['q' => $carian, 'status' => $statusFilter]);
+            ->orderBy('c.c_ID', $sortDirection)
+            ->paginate($rekodSetiapMuka, ['*'], 'page', $muka)
+            ->appends(['q' => $carian, 'status' => $statusFilter])
+            ->appends($sortDirection === 'desc' ? ['sort' => 'desc'] : [])
+            ->appends($rekodSetiapMuka !== 10 ? ['per_page' => $rekodSetiapMuka] : []);
 
         // Ambil sejarah hanya untuk aduan yang dipaparkan pada halaman ini.
         $maintenanceIds = $complaints->getCollection()
@@ -178,6 +181,8 @@ class ComplaintController extends Controller
                 'carian',
                 'goto',
                 'statusFilter',
+                'sortDirection',
+                'pilihanRekodSetiapMuka',
                 'liveListRefresh',
             ),
             $liveListRefresh ? [] : NotificationController::forStaff($staffId)

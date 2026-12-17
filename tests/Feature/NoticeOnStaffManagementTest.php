@@ -918,6 +918,34 @@ class NoticeOnStaffManagementTest extends TestCase
         $noResultsResponse->assertSee('<td colspan="7">', false);
     }
 
+    public function test_staff_list_options_preserve_search_and_sort_by_staff_id(): void
+    {
+        $this->createNoticeTables();
+        for ($staffId = 1; $staffId <= 26; $staffId++) {
+            $this->createStaff($staffId);
+        }
+        $this->withSession($this->staffSession(1));
+
+        $parameters = ['q' => 'Staff', 'sort' => 'desc', 'per_page' => 25];
+        $response = $this->get(route('staff.index', $parameters), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()
+            ->assertSee('form="staff-list-search"', false);
+        $firstPage = $response->viewData('senaraiStaff');
+        $this->assertSame(25, $firstPage->count());
+        $this->assertSame(26, $firstPage->first()->Staff_ID);
+        $this->assertSame(2, $firstPage->last()->Staff_ID);
+        $this->assertSame(route('staff.index', [...$parameters, 'page' => 2]), $firstPage->nextPageUrl());
+
+        $secondPage = $this->get($firstPage->nextPageUrl())->assertOk()->viewData('senaraiStaff');
+        $this->assertSame([1], $secondPage->pluck('Staff_ID')->all());
+
+        $fallback = $this->get(route('staff.index', ['sort' => ['desc'], 'per_page' => [50]]))
+            ->assertOk()
+            ->viewData('senaraiStaff');
+        $this->assertSame(10, $fallback->perPage());
+        $this->assertSame(1, $fallback->first()->Staff_ID);
+    }
+
     public function test_staff_search_updates_automatically_without_search_buttons(): void
     {
         $this->createNoticeTables();

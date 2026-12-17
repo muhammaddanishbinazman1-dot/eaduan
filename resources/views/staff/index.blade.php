@@ -95,6 +95,7 @@
 
                     {{-- Carian staf dikemas kini automatik oleh app.js tanpa memuat semula halaman. --}}
                     <form
+                        id="staff-list-search"
                         method="GET"
                         action="{{ route('staff.index') }}"
                         class="staff-search"
@@ -114,6 +115,10 @@
                                 value="{{ $carian }}"
                                 data-auto-submit-query
                             >
+                            <select name="sort" class="staff-list-sort" aria-label="Susun senarai staf" data-auto-submit-filter>
+                                <option value="asc" @selected($sortDirection === 'asc')>Menaik</option>
+                                <option value="desc" @selected($sortDirection === 'desc')>Menurun</option>
+                            </select>
                         </div>
                         <p id="staffSearchStatus" class="auto-search-status" role="status" aria-live="polite"></p>
                     </form>
@@ -196,14 +201,22 @@
 
                         {{-- Ringkasan rekod dan pagination kompak seperti kawalan halaman rujukan. --}}
                         <div class="record-pagination-bar">
-                        @if ($senaraiStaff->total() > 0)
-                            <p class="record-pagination-summary">
-                                Papar {{ $senaraiStaff->firstItem() }} hingga {{ $senaraiStaff->lastItem() }}
-                                daripada {{ $senaraiStaff->total() }} jumlah keseluruhan rekod
-                            </p>
-                        @else
-                            <p class="record-pagination-summary">Tiada rekod untuk dipaparkan.</p>
-                        @endif
+                        <div class="staff-pagination-summary">
+                            @if ($senaraiStaff->total() > 0)
+                                <p class="record-pagination-summary">
+                                    Papar {{ $senaraiStaff->firstItem() }} hingga {{ $senaraiStaff->lastItem() }}
+                                    daripada {{ $senaraiStaff->total() }} jumlah keseluruhan rekod
+                                </p>
+                            @else
+                                <p class="record-pagination-summary">Tiada rekod untuk dipaparkan.</p>
+                            @endif
+                            {{-- Kekalkan pilihan saiz bersama carian dan susunan selepas hasil diganti. --}}
+                            <select name="per_page" form="staff-list-search" class="staff-page-size" aria-label="Rekod setiap halaman" data-staff-page-size>
+                                @foreach ($pageSizes as $size)
+                                    <option value="{{ $size }}" @selected($senaraiStaff->perPage() === $size)>{{ $size }}</option>
+                                @endforeach
+                            </select>
+                        </div>
 
                         @if ($senaraiStaff->total() > 0)
                             @php
@@ -316,6 +329,14 @@
 
     {{-- Kawal penerima notis, carian staf dan paparan borang. --}}
     <script>
+        // Delegasi kekal aktif apabila pagination menggantikan hasil carian.
+        document.addEventListener('change', function (event) {
+            const field = event.target;
+            if (field instanceof HTMLSelectElement && field.matches('[data-staff-page-size]')) {
+                field.form?.requestSubmit();
+            }
+        });
+
         // Delegasi memastikan baris dan kad baharu selepas carian masih boleh dibuka.
         document.addEventListener('click', function (event) {
             const closeButton = event.target.closest('[data-close-staff-detail]');

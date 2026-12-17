@@ -110,12 +110,40 @@ body {
     background: #fff;
 }
 
-.urus-search select {
+.urus-search select,
+.complaint-page-size {
     padding: 8px 12px;
-    border: 1px solid var(--line);
+    border: 1px solid var(--portal-border);
     border-radius: 8px;
     font-size: 13px;
-    background: #fff;
+    background: var(--portal-surface);
+}
+
+.complaint-pagination-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+@media (width > 700px) {
+    .complaint-page .urus-search select:is([name="status"], [name="sort"]),
+    .complaint-page-size {
+        width: 9rem;
+    }
+}
+
+@media (max-width: 700px) {
+    .complaint-pagination-summary {
+        justify-content: center;
+        width: 100%;
+    }
+
+    .complaint-page-size {
+        width: 100%;
+        min-height: 48px;
+        font-size: 1rem;
+    }
 }
 
 .urus-btn,
@@ -136,49 +164,179 @@ body {
     padding: 8px 14px;
 }
 
-/* ===== Kad aduan ===== */
-.urus-card {
-    background: snow;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 20px 22px;
-    margin-bottom: 14px;
-    box-shadow: 0 6px 16px rgba(11, 61, 98, .05);
+/* ===== Jadual aduan ===== */
+.complaint-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--portal-border);
+    border-radius: 13px;
+    background: var(--portal-surface);
 }
 
-.complaint-asset-card {
-    cursor: pointer;
-    transition:
-        background-color 0.18s ease,
-        border-color 0.18s ease,
-        box-shadow 0.18s ease,
-        transform 0.18s ease;
+.complaint-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.875rem;
 }
 
-.portal-ui .complaint-asset-card:hover {
-    border-color: #8da9d1;
+.complaint-table :is(th, td) {
+    padding: 16px 14px;
+    border-block-end: 1px solid var(--portal-border);
+    text-align: center;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+}
+
+.complaint-table thead th {
     background: #e8edf5;
-    box-shadow: 0 8px 20px rgb(21 51 102 / 18%);
-    transform: translateY(-2px);
+    color: var(--portal-ink);
+    font-size: 0.75rem;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
 }
 
-/* Gunakan warna latar hover untuk mengenal pasti kad yang dibuka daripada notifikasi. */
-.portal-ui .urus-card.complaint-asset-card.sasaran {
-    border-color: var(--portal-border);
+.complaint-table .complaint-number {
+    width: 4rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.complaint-table .complaint-title-column {
+    width: 32%;
+}
+
+.complaint-table-row {
+    cursor: pointer;
+}
+
+.complaint-table-row:is(:hover, :focus-within) {
+    background: #E8EDF5;
+}
+
+/* Sorotan membantu staf mengenal pasti aduan yang dibuka daripada notifikasi. */
+.complaint-table-row.sasaran {
     background: #dbeafe;
 }
 
-.portal-ui .urus-card.complaint-asset-card.sasaran:hover {
+.complaint-table-row.sasaran:is(:hover, :focus-within) {
     background: #cfe3fd;
 }
 
+.complaint-table td.urus-empty {
+    text-align: center;
+}
+
+.complaint-details-toggle {
+    min-height: 44px;
+    max-width: 100%;
+    padding: 6px 8px;
+    font-weight: 650;
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .portal-ui .complaint-asset-card {
+    .portal-ui .urus-body .complaint-details-toggle {
         transition: none;
     }
 
-    .portal-ui .complaint-asset-card:hover {
+    .portal-ui .urus-body .complaint-details-toggle:hover {
         transform: none;
+    }
+}
+
+.complaint-details-dialog {
+    position: fixed;
+    inset: 0;
+    width: min(760px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    overflow: hidden;
+    border: 1px solid var(--portal-border);
+    border-radius: 12px;
+    background: var(--portal-surface);
+    color: var(--portal-ink);
+    text-align: start;
+}
+
+.complaint-details-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.complaint-details-dialog::backdrop {
+    background: rgb(15 23 42 / 55%);
+}
+
+.complaint-details-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--portal-border);
+}
+
+.complaint-details-heading h2 {
+    font-size: 1.125rem;
+}
+
+.complaint-details-close {
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--portal-border);
+    border-radius: 8px;
+    background: var(--portal-surface);
+    color: var(--portal-ink);
+    font-size: 1.5rem;
+    cursor: pointer;
+}
+
+.complaint-details-close:hover {
+    background: #e8edf5;
+}
+
+.complaint-details-close:focus-visible {
+    outline: 2px solid var(--portal-navy);
+    outline-offset: 2px;
+}
+
+/* Hadkan tatal pada kandungan supaya butang tutup kekal mudah dicapai. */
+.complaint-details-body {
+    min-height: 0;
+    padding: 16px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+}
+
+.complaint-details-section-title {
+    margin-bottom: 12px;
+    font-size: 1rem;
+}
+
+@media (max-width: 700px) {
+    /* Simpan tarikh dan kod aset penuh dalam dialog pada skrin sempit. */
+    .complaint-table {
+        table-layout: fixed;
+    }
+
+    .complaint-table .complaint-table-wide {
+        display: none;
+    }
+
+    .complaint-table :is(th, td) {
+        padding: 8px;
+    }
+
+    .complaint-table .complaint-number {
+        width: 2.75rem;
+    }
+
+    .complaint-table .complaint-title-column {
+        width: auto;
+    }
+
+    .complaint-table thead th:last-child {
+        width: 5.25rem;
     }
 }
 
@@ -194,25 +352,8 @@ body {
     text-underline-offset: 3px;
 }
 
-.urus-card-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 12px;
-    flex-wrap: wrap;
-}
-
-.card-id {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .3px;
-    color: var(--muted);
-}
-
 .card-title {
-    font-size: 16px;
     font-weight: 700;
-    margin: 4px 0 8px;
 }
 
 .b-new { background: #ffdeb8; color: #7c3a0a; }
@@ -223,40 +364,24 @@ body {
 
 .urus-meta {
     display: grid;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px 10px;
-    margin-top: 12px;
     font-size: 12.5px;
+    text-align: center;
+}
+
+.complaint-details-dialog .urus-meta > div:not(.complaint-status-maintenance),
+.complaint-details-dialog .complaint-status-maintenance > div {
+    min-width: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--portal-border);
+    border-radius: 8px;
+    background: #f8fafc;
 }
 
 .complaint-status-maintenance {
-    grid-column: span 2;
-    display: grid;
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-    align-items: flex-start;
-    gap: 6px;
-}
-
-.complaint-status-maintenance > div {
-    min-width: 0;
-}
-
-@media (max-width: 1200px) {
-    .urus-meta {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 600px) {
-    .urus-meta {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .complaint-status-maintenance {
-        grid-column: 1 / -1;
-        grid-template-columns: minmax(0, 1fr);
-        gap: 8px;
-    }
+    /* Gunakan lajur yang sama dengan maklumat pengadu untuk menjajarkan semua baris. */
+    display: contents;
 }
 
 .meta-label {
@@ -280,9 +405,6 @@ body {
     background: #E8F5E9;
     padding: 10px 12px;
     border-radius: 8px;
-    max-height: 150px;
-    overflow-x: hidden;
-    overflow-y: auto;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
 }
@@ -306,18 +428,17 @@ body {
     font-size: 12px;
 }
 
-.urus-audit-history summary {
+.urus-audit-history h3 {
     color: #0c447c;
-    cursor: pointer;
+    font-size: 0.875rem;
     font-weight: 700;
 }
 
 .urus-audit-history ol {
     display: grid;
     gap: 10px;
-    margin: 10px 0 0 20px;
-    max-height: 180px;
-    overflow-y: auto;
+    margin: 10px 0 0;
+    list-style-position: inside;
 }
 
 .urus-audit-history li > div {

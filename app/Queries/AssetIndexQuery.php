@@ -126,7 +126,10 @@ class AssetIndexQuery
         array $complaintSelections,
         array $validated,
         array $categoryValues,
-        Closure $filterHeavyMaintenance
+        Closure $filterHeavyMaintenance,
+        string $sortDirection,
+        int $assetsPerPage,
+        array $listOptions
     ): LengthAwarePaginator {
         $latestComplaintExistsSql = 'EXISTS (
             SELECT 1
@@ -410,12 +413,12 @@ class AssetIndexQuery
             // Pemutus seri memastikan aset rangkaian tanpa rekod perkakasan tetap tersusun konsisten.
             ->when(
                 $category === 'network',
-                fn (Builder $query) => $query->orderBy('nw.network_ID')->orderBy('a.asset_ID')
+                fn (Builder $query) => $query->orderBy('nw.network_ID', $sortDirection)
             )
-            ->when($category !== 'network', fn (Builder $query) => $query->orderByDesc('a.asset_ID'));
+            ->orderBy('a.asset_ID', $sortDirection);
 
         // Cari halaman aset sasaran mengikut susunan senarai sebelum membuka dialog.
-        $assetsPerPage = 10;
+        $before = $sortDirection === 'asc' ? '<' : '>';
         $targetAssetId = $validated['open_disposal'] ?? $validated['open_asset']
             ?? ($category === 'license' ? ($validated['goto_license'] ?? null) : null);
         $targetPage = null;
@@ -432,31 +435,38 @@ class AssetIndexQuery
                 $assetsBeforeTargetQuery = clone $assetQuery;
 
                 if ($category === 'network') {
-                    if ($targetAsset->network_ID === null) {
-                        $assetsBeforeTargetQuery
-                            ->whereNull('nw.network_ID')
-                            ->where('a.asset_ID', '<', $targetAssetId);
-                    } else {
-                        $assetsBeforeTargetQuery->where(function (Builder $query) use ($targetAsset): void {
-                            $query->whereNull('nw.network_ID')
-                                ->orWhere('nw.network_ID', '<', $targetAsset->network_ID);
-                        });
-                    }
+                    // Padankan kedudukan NULL dan pemutus seri dengan ORDER BY bagi kedua-dua arah.
+                    $networkId = $targetAsset->network_ID;
+                    $assetsBeforeTargetQuery->where(function (Builder $query) use ($networkId, $targetAsset, $before, $sortDirection): void {
+                        $query->where(fn (Builder $tie) => $tie->where('nw.network_ID', $networkId)
+                            ->where('a.asset_ID', $before, $targetAsset->asset_ID));
+
+                        if ($networkId === null && $sortDirection === 'desc') {
+                            $query->orWhereNotNull('nw.network_ID');
+                        }
+                        if ($networkId !== null) {
+                            $query->orWhere('nw.network_ID', $before, $networkId);
+                            if ($sortDirection === 'asc') {
+                                $query->orWhereNull('nw.network_ID');
+                            }
+                        }
+                    });
                 } else {
-                    $assetsBeforeTargetQuery->where('a.asset_ID', '>', $targetAssetId);
+                    $assetsBeforeTargetQuery->where('a.asset_ID', $before, $targetAsset->asset_ID);
                 }
 
                 $targetPage = intdiv($assetsBeforeTargetQuery->count(), $assetsPerPage) + 1;
             }
         }
 
-        // Papar 10 rekod aset per halaman.
+        // Bawa penapis bersama pautan pagination.
         return $assetQuery->paginate($assetsPerPage, ['*'], 'page', $targetPage)
             ->appends(array_filter([
                 'category' => $category,
                 'q' => $search !== '' ? $search : null,
                 'status' => $statusFilter !== 'all' ? $statusFilter : null,
                 'complaint_id' => $complaintSelections !== [] ? $complaintSelections : null,
+                ...$listOptions,
             ]));
     }
 }

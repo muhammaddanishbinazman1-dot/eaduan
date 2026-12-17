@@ -179,7 +179,7 @@
     }
 
     /* Susun butiran pendek dalam dua lajur sambil mengekalkan perihal dan sejarah penuh. */
-    .complaint-page :is(.urus-info, .urus-card-head, .urus-meta, .complaint-status-maintenance) {
+    .complaint-page :is(.urus-info, .urus-meta) {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
         gap: 8px;
@@ -190,7 +190,7 @@
         margin-top: 8px;
     }
 
-    .complaint-page :is(.urus-info, .urus-search, .urus-card) {
+    .complaint-page :is(.urus-info, .urus-search) {
         margin-block-end: 8px;
     }
 
@@ -204,7 +204,7 @@
         font-size: var(--record-card-text);
     }
 
-    .complaint-page :is(.meta-label, .card-id) {
+    .complaint-page .meta-label {
         font-size: var(--record-card-label);
         letter-spacing: normal;
         text-transform: none;

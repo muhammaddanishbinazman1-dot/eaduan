@@ -47,6 +47,8 @@ class AssetController extends Controller
         'Selesai',
     ];
 
+    private const ASSET_LIST_PAGE_SIZES = [10, 25, 50, 100];
+
     /* Nama kategori pada skrin dan padanannya dalam pangkalan data. */
     private const ASSET_CATEGORIES = [
         'main' => 'Aset Utama',
@@ -99,6 +101,18 @@ class AssetController extends Controller
             $search = '';
         }
 
+        // Kekalkan susunan asal setiap kategori apabila pilihan URL kosong atau tidak sah.
+        $defaultSort = $category === 'network' ? 'asc' : 'desc';
+        $requestedSort = $request->query('sort');
+        $sortDirection = in_array($requestedSort, ['asc', 'desc'], true) ? $requestedSort : $defaultSort;
+        $pageSizes = self::ASSET_LIST_PAGE_SIZES;
+        $requestedPageSize = filter_var($request->query('per_page'), FILTER_VALIDATE_INT);
+        $pageSize = in_array($requestedPageSize, $pageSizes, true) ? $requestedPageSize : $pageSizes[0];
+        $listOptions = array_filter([
+            'sort' => $sortDirection !== $defaultSort ? $sortDirection : null,
+            'per_page' => $pageSize !== $pageSizes[0] ? $pageSize : null,
+        ]);
+
         $statusOptionsByCategory = [
             'main' => ['Baik', 'Bermasalah', 'Lain-lain', 'Dilupuskan'],
             'network' => ['Baik', 'Bermasalah', 'Lain-lain', 'Dilupuskan'],
@@ -145,7 +159,11 @@ class AssetController extends Controller
             $complaintSelections,
             $validated,
             AssetOperations::ASSET_CATEGORY_DATABASE_VALUES,
-            $filterHeavyMaintenance
+            $filterHeavyMaintenance,
+            // Pilihan penyelenggaraan hanya dikenakan pada dua senarai yang dipaparkan.
+            $category === 'maintenance' ? $defaultSort : $sortDirection,
+            $category === 'maintenance' ? $pageSizes[0] : $pageSize,
+            $category === 'maintenance' ? [] : $listOptions
         );
 
         $licenseRenewalHistoryByAsset = $assetDetailsQuery->licenseRenewalHistory($assets);
@@ -387,7 +405,13 @@ class AssetController extends Controller
 
         // Dua bakul berasingan membolehkan setiap senarai mempunyai halaman sendiri.
         $maintenanceGroups = $category === 'maintenance'
-            ? $maintenanceOverviewQuery->get($request, AssetOperations::ASSET_CATEGORY_DATABASE_VALUES['license'])
+            ? $maintenanceOverviewQuery->get(
+                $request,
+                AssetOperations::ASSET_CATEGORY_DATABASE_VALUES['license'],
+                $sortDirection,
+                $pageSize,
+                $listOptions
+            )
             : [];
 
         $liveListRefresh = $request->attributes->getBoolean('portalLiveListRefresh');
@@ -411,6 +435,10 @@ class AssetController extends Controller
                 'category',
                 'statusOptions',
                 'statusFilter',
+                'sortDirection',
+                'pageSizes',
+                'pageSize',
+                'listOptions',
                 'jumlahAsetMengikutKategori',
                 'jumlahAsetIct',
                 'jumlahKosPenyelenggaraan',
@@ -1033,7 +1061,8 @@ class AssetController extends Controller
             ],
             'return_q' => ['nullable', 'string', 'max:255'],
             'return_page' => ['nullable', 'integer', 'min:1'],
-            'return_page_count' => ['nullable', 'integer', 'min:1', 'max:10'],
+            // Jumlah baris digunakan untuk kembali satu halaman apabila rekod terakhir dipadam.
+            'return_page_count' => ['nullable', 'integer', 'min:1', 'max:'.max(self::ASSET_LIST_PAGE_SIZES)],
         ]);
         $assetId = $data['asset_ID'];
 
@@ -1137,6 +1166,16 @@ class AssetController extends Controller
 
         if ($page > 1) {
             $parameters['page'] = $page;
+        }
+
+        // Bawa pilihan senarai pulang tanpa memasukkannya ke dalam data kemas kini aset.
+        $returnSort = $request->input('return_sort');
+        if (in_array($returnSort, ['asc', 'desc'], true)) {
+            $parameters['sort'] = $returnSort;
+        }
+        $returnPageSize = filter_var($request->input('return_per_page'), FILTER_VALIDATE_INT);
+        if ($returnPageSize !== self::ASSET_LIST_PAGE_SIZES[0] && in_array($returnPageSize, self::ASSET_LIST_PAGE_SIZES, true)) {
+            $parameters['per_page'] = $returnPageSize;
         }
 
         $url = route('asset.index', $parameters);

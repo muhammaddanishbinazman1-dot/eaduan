@@ -8,6 +8,50 @@
         const assetScrollStorageKey = 'asset-list-scroll-position';
         const assetScrollPanel = document.querySelector('.dash-content.staff-content');
 
+    // Gunakan delegasi supaya pilihan yang dirender semula oleh carian masih boleh dihantar.
+    document.addEventListener('change', function (event) {
+        const field = event.target;
+        if (field instanceof HTMLSelectElement && field.matches('[data-asset-list-submit]')) {
+            field.form?.requestSubmit();
+        }
+    });
+
+    // Segerakkan pautan tab desktop dan pilihan kategori telefon dengan hasil yang sudah dimuatkan.
+    const assetListResults = document.getElementById('assetResults');
+    if (assetListResults) {
+        new MutationObserver(() => {
+            const pageSize = assetListResults.querySelector('.asset-page-size');
+            if (!pageSize) {
+                return;
+            }
+
+            const listOptions = {
+                sort: pageSize.dataset.assetListSort,
+                per_page: pageSize.value !== '10' ? pageSize.value : '',
+            };
+            document.querySelectorAll('[data-asset-category-tab]').forEach((tab) => {
+                const url = new URL(tab.href);
+                Object.entries(listOptions).forEach(([name, value]) => {
+                    if (value) {
+                        url.searchParams.set(name, value);
+                    } else {
+                        url.searchParams.delete(name);
+                    }
+                });
+                tab.href = url.href;
+            });
+
+            // Borang kemas kini dan pembaharuan berada di luar serpihan yang diganti.
+            const search = new URLSearchParams(window.location.search).get('q') ?? '';
+            document.querySelectorAll('#assetEditForm, #assetLicenseRenewForm').forEach((form) => {
+                form.elements.namedItem('return_sort').value = listOptions.sort ?? '';
+                form.elements.namedItem('return_per_page').value = listOptions.per_page;
+                form.elements.namedItem('return_page').value = assetListResults.dataset.livePage ?? '1';
+                form.elements.namedItem('return_q').value = search.trim();
+            });
+        }).observe(assetListResults, { childList: true });
+    }
+
     document.addEventListener('submit', function (event) {
         if (event.target.matches('[data-preserve-asset-position]')) {
             // Senarai aset menatal dalam panel. Simpan juga kedudukan tetingkap untuk paparan kecil.

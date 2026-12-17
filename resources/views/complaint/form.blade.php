@@ -213,6 +213,13 @@
                                             @error('asset_ID') aria-describedby="assetIdError" @enderror
                                         >
                                         <button
+                                            class="asset-picker-reset"
+                                            type="button"
+                                            aria-label="Kosongkan carian kod aset"
+                                            aria-controls="asset_ID"
+                                            hidden
+                                        ><span aria-hidden="true">×</span></button>
+                                        <button
                                             class="asset-picker-toggle btn btn-outline-secondary"
                                             type="button"
                                             aria-label="Papar senarai aset"

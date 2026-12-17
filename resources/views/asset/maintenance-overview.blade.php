@@ -35,8 +35,17 @@
         </table>
 
         <div class="record-pagination-bar">
+            <div class="asset-pagination-summary">
+                @if ($paginator->total())
+                    <p class="record-pagination-summary">Papar {{ $paginator->firstItem() }} hingga {{ $paginator->lastItem() }} daripada {{ $paginator->total() }} rekod</p>
+                @else
+                    <p class="record-pagination-summary">Tiada rekod untuk dipaparkan.</p>
+                @endif
+                @if ($loop->first)
+                    @include('asset.list-page-size')
+                @endif
+            </div>
             @if ($paginator->total())
-                <p class="record-pagination-summary">Papar {{ $paginator->firstItem() }} hingga {{ $paginator->lastItem() }} daripada {{ $paginator->total() }} rekod</p>
                 <nav class="record-pagination-nav" aria-label="Halaman {{ $label }}">
                     @if ($paginator->onFirstPage())
                         <span class="record-pagination-control is-disabled" title="Halaman pertama" aria-label="Halaman pertama {{ $label }}" aria-disabled="true">«</span>
@@ -59,8 +68,6 @@
                         <span class="record-pagination-control is-disabled" title="Halaman terakhir" aria-label="Halaman terakhir {{ $label }}" aria-disabled="true">»</span>
                     @endif
                 </nav>
-            @else
-                <p class="record-pagination-summary">Tiada rekod untuk dipaparkan.</p>
             @endif
         </div>
 

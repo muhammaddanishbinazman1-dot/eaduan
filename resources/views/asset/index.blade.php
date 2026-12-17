@@ -152,15 +152,16 @@
                         </select>
                     </label>
 
-                    {{-- Carian aset dihantar automatik melalui resources/js/app.js apabila teks atau status berubah. --}}
-                    @if ($category !== 'maintenance')
-                        <form
-                            method="GET"
-                            action="{{ route('asset.index') }}"
-                            class="urus-search asset-search"
-                            data-auto-submit-search
-                            data-live-search
-                        >
+                    {{-- Carian dan tapisan senarai berkongsi satu borang supaya nilainya dihantar bersama. --}}
+                    <form
+                        id="asset-list-search"
+                        method="GET"
+                        action="{{ route('asset.index') }}"
+                        class="{{ $category === 'maintenance' ? 'asset-maintenance-controls' : 'urus-search asset-search' }}"
+                        @if ($category !== 'maintenance') data-auto-submit-search data-live-search @endif
+                    >
+                        <input type="hidden" name="category" value="{{ $category }}">
+                        @if ($category !== 'maintenance')
                             <input
                                 aria-label="Carian aset"
                                 name="q"
@@ -169,7 +170,6 @@
                                 value="{{ $search }}"
                                 data-auto-submit-query
                             >
-                            <input type="hidden" name="category" value="{{ $category }}">
 
                             <select
                                 name="status"
@@ -183,13 +183,21 @@
                                     </option>
                                 @endforeach
                             </select>
+                        @endif
 
+                        <select name="sort" aria-label="Susun senarai aset"
+                            @if ($category === 'maintenance') data-asset-list-submit @else data-auto-submit-filter @endif>
+                            <option value="asc" @selected($sortDirection === 'asc')>Menaik</option>
+                            <option value="desc" @selected($sortDirection === 'desc')>Menurun</option>
+                        </select>
+
+                        @if ($category !== 'maintenance')
                             @foreach ($complaintSelections as $selectedAssetId => $selectedComplaintId)
                                 <input type="hidden" name="complaint_id[{{ $selectedAssetId }}]" value="{{ $selectedComplaintId }}">
                             @endforeach
                             <p id="assetSearchStatus" class="asset-search-status" role="status" aria-live="polite"></p>
-                        </form>
-                    @endif
+                        @endif
+                    </form>
 
                     {{-- Pilihan kategori dan senarai aset mengikut kategori. --}}
                     @fragment('assetCategoryCounts')
@@ -199,6 +207,7 @@
                                 $tabParameters = array_filter([
                                     'category' => $categoryKey,
                                     'q' => $search !== '' ? $search : null,
+                                    ...$listOptions,
                                 ]);
                             @endphp
                             <a
@@ -216,7 +225,7 @@
                     </nav>
                     @endfragment
 
-                    {{-- Ringkasan penyelenggaraan tiada borang carian. Ia menerima kemas kini senarai sahaja. --}}
+                    {{-- Ringkasan penyelenggaraan tiada carian teks dan menerima kemas kini senarai sahaja. --}}
                     @fragment('assetResults')
                     <div id="assetResults" data-async-results data-live-category="{{ $category }}"
                         @if ($category === 'maintenance') data-live-results @else data-live-page="{{ $assets->currentPage() }}" @endif>
@@ -305,7 +314,7 @@
                                         @endif
                                     >
                                         @if (! in_array($category, ['network', 'server'], true))
-                                            <td role="cell" data-label="Bil." class="asset-row-number">{{ ($assets->firstItem() ?? 1) + $loop->index }}</td>
+                                            <td role="cell" data-label="Bil." class="asset-row-number">{{ str_pad((string) (($assets->firstItem() ?? 1) + $loop->index), 2, '0', STR_PAD_LEFT) }}</td>
                                         @endif
                                         @if ($category === 'main')
                                             <td role="cell" data-label="Kod aset">{{ $asset->asset_ID }}</td>
@@ -378,6 +387,9 @@
                                                 <form method="GET" action="{{ route('asset.index') }}">
                                                     <input type="hidden" name="category" value="{{ $category }}">
                                                     <input type="hidden" name="page" value="{{ $assets->currentPage() }}">
+                                                    @foreach ($listOptions as $name => $value)
+                                                        <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                                                    @endforeach
                                                     @if ($statusFilter !== 'all')
                                                         <input type="hidden" name="status" value="{{ $statusFilter }}">
                                                     @endif
@@ -551,6 +563,9 @@
                                                     <input type="hidden" name="return_q" value="{{ $search }}">
                                                     <input type="hidden" name="return_page" value="{{ $assets->currentPage() }}">
                                                     <input type="hidden" name="return_page_count" value="{{ $assets->count() }}">
+                                                    @foreach ($listOptions as $name => $value)
+                                                        <input type="hidden" name="return_{{ $name }}" value="{{ $value }}">
+                                                    @endforeach
                                                     <button type="submit" class="urus-btn staff-delete">Padam</button>
                                                 </form>
                                             </td>
@@ -612,14 +627,17 @@
 
                     {{-- Ringkasan rekod dan pagination kompak seperti kawalan halaman rujukan. --}}
                     <div class="record-pagination-bar">
-                        @if ($assets->total() > 0)
-                            <p class="record-pagination-summary">
-                                Papar {{ $assets->firstItem() }} hingga {{ $assets->lastItem() }}
-                                daripada {{ $assets->total() }} jumlah keseluruhan rekod
-                            </p>
-                        @else
-                            <p class="record-pagination-summary">Tiada rekod untuk dipaparkan.</p>
-                        @endif
+                        <div class="asset-pagination-summary">
+                            @if ($assets->total() > 0)
+                                <p class="record-pagination-summary">
+                                    Papar {{ $assets->firstItem() }} hingga {{ $assets->lastItem() }}
+                                    daripada {{ $assets->total() }} jumlah keseluruhan rekod
+                                </p>
+                            @else
+                                <p class="record-pagination-summary">Tiada rekod untuk dipaparkan.</p>
+                            @endif
+                            @include('asset.list-page-size')
+                        </div>
 
                         @if ($assets->total() > 0)
                             @php

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class ComplaintSearchTest extends TestCase
@@ -43,7 +44,22 @@ class ComplaintSearchTest extends TestCase
             ->assertSessionMissing('Staff_ID');
     }
 
-    public function test_complaint_card_and_asset_link_open_its_asset_details_and_selected_complaint(): void
+    public function test_live_complaint_refresh_keeps_descending_order(): void
+    {
+        $this->createSearchTables();
+        $this->createSearchData();
+
+        $this->withSession(['Staff_ID' => 1, 'last_activity' => time()])
+            ->get(route('complaint.index', ['sort' => 'desc']), [
+                'X-Requested-With' => 'XMLHttpRequest',
+                'X-Portal-Live-Refresh' => '1',
+            ])
+            ->assertOk()
+            ->assertSee('aria-sort="descending"', false)
+            ->assertSeeInOrder(['id="aduan-43"', 'id="aduan-42"'], false);
+    }
+
+    public function test_complaint_table_row_and_asset_link_open_its_asset_details_and_selected_complaint(): void
     {
         $this->createSearchTables();
         $this->createSearchData();
@@ -63,6 +79,12 @@ class ComplaintSearchTest extends TestCase
 
         $response->assertSee('data-asset-url="'.$escapedAssetUrl.'"', false);
         $response->assertSee('href="'.$escapedAssetUrl.'"', false);
+        $response->assertSee('<table class="complaint-table"', false);
+        $response->assertSee('aria-sort="ascending">Bil.</th>', false);
+        $response->assertSee('>42</a>', false);
+        $response->assertSee('aria-controls="butiran-aduan-42"', false);
+        $response->assertSee('aria-haspopup="dialog"', false);
+        $response->assertSee('id="butiran-aduan-42"', false);
     }
 
     public function test_completed_complaint_link_opens_asset_in_its_actual_category(): void
@@ -284,7 +306,9 @@ class ComplaintSearchTest extends TestCase
             ->assertViewHas('carian', '');
     }
 
-    public function test_complaint_list_shows_ten_records_and_keeps_search_filters_in_pagination(): void
+    #[TestWith([null])]
+    #[TestWith(['desc'])]
+    public function test_complaint_list_shows_ten_records_and_keeps_search_filters_in_pagination(?string $sort): void
     {
         $this->createSearchTables();
         $this->createSearchData();
@@ -296,7 +320,7 @@ class ComplaintSearchTest extends TestCase
                 'department' => 'Jabatan pagination',
                 'c_title' => 'Aduan pagination',
                 'c_description' => 'Rekod untuk menguji senarai aduan.',
-                'c_date' => '2026-10-'.str_pad((string) ($complaintId - 43), 2, '0', STR_PAD_LEFT).' 10:00:00',
+                'c_date' => '2026-10-'.str_pad((string) (55 - $complaintId), 2, '0', STR_PAD_LEFT).' 10:00:00',
                 'asset_ID' => 'ASET-CARI-UNIK',
             ]);
         }
@@ -306,45 +330,122 @@ class ComplaintSearchTest extends TestCase
             'Staff_Position' => 'Ketua Unit Teknologi Maklumat',
             'last_activity' => time(),
         ];
+        $filters = ['q' => 'pagination', 'status' => 'all'];
+        if ($sort !== null) {
+            $filters['sort'] = $sort;
+        }
+
         $firstPageResponse = $this->withSession($session)
-            ->get(route('complaint.index', ['q' => 'pagination', 'status' => 'all']));
+            ->get(route('complaint.index', $filters));
         $firstPageComplaints = $firstPageResponse->viewData('complaints');
 
         $this->assertSame(10, $firstPageComplaints->perPage());
         $this->assertSame(10, $firstPageComplaints->count());
         $this->assertSame(11, $firstPageComplaints->total());
+        $expectedIds = $sort === 'desc' ? range(54, 45) : range(44, 53);
+        $this->assertSame($expectedIds, $firstPageComplaints->pluck('c_ID')->map(fn ($id): int => (int) $id)->all());
         $firstPageResponse->assertSeeText('Papar 1 hingga 10 daripada 11 jumlah keseluruhan rekod');
         $firstPageResponse->assertSeeText('1 daripada 2 halaman');
         $firstPageResponse->assertSee('aria-label="Halaman sebelumnya" aria-disabled="true"', false);
-        $firstPageResponse->assertSee('q=pagination&amp;status=all&amp;page=2', false);
+        $firstPageResponse->assertSee('href="'.e(route('complaint.index', $filters + ['page' => 2])).'"', false);
         $firstPageResponse->assertSee('data-results-target="complaintResults"', false);
         $firstPageResponse->assertSee('data-auto-submit-query', false);
         $firstPageResponse->assertSee('data-auto-submit-filter', false);
         $firstPageResponse->assertSee('data-async-results', false);
         $firstPageResponse->assertSee('data-pagination-toggle', false);
-        $firstPageResponse->assertSee('data-page-url="'.e(route('complaint.index', [
-            'q' => 'pagination',
-            'status' => 'all',
-            'page' => 1,
-        ])).'"', false);
+        $firstPageResponse->assertSee('data-page-url="'.e(route('complaint.index', $filters + ['page' => 1])).'"', false);
         $firstPageResponse->assertSee('max="2"', false);
         $firstPageResponse->assertDontSee('record-pagination-jump-submit', false);
         $firstPageResponse->assertDontSee('<b>Carian</b>', false);
         $firstPageResponse->assertDontSee('<b>Kembali</b>', false);
 
+        if ($sort === 'desc') {
+            $firstPageResponse->assertSee('<select name="sort"', false);
+            $this->assertMatchesRegularExpression(
+                '/<option value="desc"\s+selected(?:="selected")?>Menurun<\/option>/',
+                $firstPageResponse->getContent()
+            );
+            $firstPageResponse->assertSee('aria-sort="descending">Bil.</th>', false);
+        }
+
         $secondPageResponse = $this->withSession($session)
-            ->get(route('complaint.index', [
-                'q' => 'pagination',
-                'status' => 'all',
-                'page' => 2,
-            ]));
+            ->get(route('complaint.index', $filters + ['page' => 2]));
 
         $secondPageResponse->assertSeeText('Papar 11 hingga 11 daripada 11 jumlah keseluruhan rekod');
+        $this->assertSame($sort === 'desc' ? 44 : 54, (int) $secondPageResponse->viewData('complaints')->first()->c_ID);
         $secondPageResponse->assertSeeText('2 daripada 2 halaman');
         $secondPageResponse->assertSee('aria-label="Halaman sebelumnya"', false);
     }
 
-    public function test_notification_goto_uses_the_same_ten_records_per_page_logic(): void
+    #[TestWith([10])]
+    #[TestWith([25])]
+    #[TestWith([50])]
+    #[TestWith([100])]
+    public function test_complaint_page_size_keeps_filters_and_notification_position(int $pageSize): void
+    {
+        $this->createSearchTables();
+        $this->createSearchData();
+
+        DB::table('complaint')->insert(array_map(fn (int $id): array => [
+            'c_ID' => $id,
+            'nama' => 'Pengadu ujian',
+            'department' => 'Jabatan ujian',
+            'c_title' => 'Ujian saiz halaman',
+            'c_description' => 'Rekod untuk pagination.',
+            'c_date' => '2026-12-01 10:00:00',
+            'asset_ID' => 'ASET-CARI-UNIK',
+        ], range(101, 203)));
+
+        $session = ['Staff_ID' => 1, 'last_activity' => time()];
+        $filters = ['q' => 'saiz halaman', 'status' => 'new', 'sort' => 'desc'];
+        $requestFilters = $filters + ['per_page' => $pageSize];
+        $linkFilters = $pageSize === 10 ? $filters : $requestFilters;
+
+        $response = $this->withSession($session)
+            ->get(route('complaint.index', $requestFilters))
+            ->assertOk()
+            ->assertSee('href="'.e(route('complaint.index', $linkFilters + ['page' => 2])).'"', false)
+            ->assertSee('data-page-url="'.e(route('complaint.index', $linkFilters + ['page' => 1])).'"', false)
+            ->assertSee('name="per_page" form="complaint-search-form"', false);
+
+        $this->assertSame($pageSize, $response->viewData('complaints')->perPage());
+        $this->assertSame($pageSize, $response->viewData('complaints')->count());
+        $this->assertMatchesRegularExpression(
+            '/<option value="'.$pageSize.'"\s+selected(?:="selected")?>'.$pageSize.'<\/option>/',
+            $response->getContent()
+        );
+
+        $targetId = 203 - $pageSize;
+        $nextPage = $this->withSession($session)
+            ->get(route('complaint.index', $linkFilters + ['page' => 2]))
+            ->assertOk();
+        $this->assertSame($targetId, (int) $nextPage->viewData('complaints')->first()->c_ID);
+
+        $notification = $this->withSession($session)
+            ->get(route('complaint.index', ['goto' => $targetId, 'sort' => 'desc', 'per_page' => $pageSize]))
+            ->assertOk()
+            ->assertSee('class="complaint-table-row sasaran"', false);
+        $this->assertSame(2, $notification->viewData('complaints')->currentPage());
+        $this->assertSame($targetId, (int) $notification->viewData('complaints')->first()->c_ID);
+    }
+
+    #[TestWith(['1000'])]
+    #[TestWith([['25']])]
+    public function test_invalid_complaint_page_size_uses_the_ten_record_default(string|array $pageSize): void
+    {
+        $this->createSearchTables();
+        $this->createSearchData();
+
+        $response = $this->withSession(['Staff_ID' => 1, 'last_activity' => time()])
+            ->get(route('complaint.index', ['per_page' => $pageSize]))
+            ->assertOk();
+
+        $this->assertSame(10, $response->viewData('complaints')->perPage());
+    }
+
+    #[TestWith([108, null])]
+    #[TestWith([100, 'desc'])]
+    public function test_notification_goto_uses_the_same_ten_records_per_page_logic(int $complaintIdToOpen, ?string $sort): void
     {
         $this->createSearchTables();
         $this->createSearchData();
@@ -361,21 +462,26 @@ class ComplaintSearchTest extends TestCase
             ]);
         }
 
+        $parameters = ['goto' => $complaintIdToOpen];
+        if ($sort !== null) {
+            $parameters['sort'] = $sort;
+        }
+
         $response = $this->withSession([
             'Staff_ID' => 1,
             'Staff_Position' => 'Ketua Unit Teknologi Maklumat',
             'last_activity' => time(),
-        ])->get(route('complaint.index', ['goto' => 100]));
+        ])->get(route('complaint.index', $parameters));
 
         $complaints = $response->viewData('complaints');
 
         $this->assertSame(2, $complaints->currentPage());
         $this->assertContains(
-            100,
+            $complaintIdToOpen,
             $complaints->pluck('c_ID')->map(fn ($id): int => (int) $id)->all()
         );
-        $this->assertMatchesRegularExpression('/class="urus-card complaint-asset-card sasaran"\s+id="aduan-100"/', $response->getContent());
-        $this->assertSame(1, substr_count($response->getContent(), 'class="urus-card complaint-asset-card sasaran"'));
+        $this->assertMatchesRegularExpression('/class="complaint-table-row sasaran"\s+id="aduan-'.$complaintIdToOpen.'"/', $response->getContent());
+        $this->assertSame(1, substr_count($response->getContent(), 'class="complaint-table-row sasaran"'));
     }
 
     private function createSearchTables(): void

@@ -2,7 +2,47 @@
     display: none;
 }
 
+/* Gunakan rupa kotak tapisan portal pada kedua-dua pilihan senarai staf. */
+.staff-page :is(.staff-list-sort, .staff-page-size) {
+    width: 9rem;
+    max-width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--portal-border);
+    border-radius: 8px;
+    background: var(--portal-surface);
+    font-size: 13px;
+}
+
+.staff-page .staff-pagination-summary {
+    /* Guna lebar kandungan supaya ruang teks dikira bersama lebar kotak. */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    width: max-content;
+    max-width: 100%;
+}
+
+.staff-page .staff-pagination-summary .record-pagination-summary {
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+
 @media (max-width: 700px) {
+    .staff-page .staff-search-controls {
+        flex-wrap: wrap;
+    }
+
+    .staff-page :is(.staff-list-sort, .staff-page-size) {
+        min-height: 48px;
+        font-size: 1rem;
+    }
+
+    .staff-page .staff-list-sort {
+        width: 100%;
+    }
+
     .staff-page .staff-table-wrap {
         display: none;
     }

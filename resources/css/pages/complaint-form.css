@@ -165,6 +165,34 @@ body {
     opacity: 1;
 }
 
+/* Pangkah berada di dalam medan tanpa mengubah lebar input apabila dipaparkan. */
+.asset-picker-control:has(.asset-picker-reset:not([hidden])) .asset-picker-input {
+    padding-inline-end: 44px;
+}
+
+.asset-picker-reset {
+    position: absolute;
+    z-index: 6;
+    inset-block: 0;
+    inset-inline-end: 44px;
+    width: 44px;
+    border: 0;
+    background: transparent;
+    color: #425466;
+    font-size: 1.25rem;
+    cursor: pointer;
+}
+
+.asset-picker-reset:hover {
+    color: #0c447c;
+}
+
+@media (max-width: 700px) {
+    .asset-picker-reset {
+        inset-inline-end: 48px;
+    }
+}
+
 .asset-picker-toggle {
     display: grid;
     width: 44px;
@@ -263,6 +291,7 @@ body {
 }
 
 .asset-picker-input:focus-visible,
+.asset-picker-reset:focus-visible,
 .asset-picker-toggle:focus-visible {
     outline: 2px solid #0C447C;
     outline-offset: -3px;
@@ -338,15 +367,16 @@ body {
         background-position: center;
     }
 
-    /* Letakkan logo dan tajuk dalam satu baris di dalam kad. */
+    /* Ikut susunan kepala kad Log Masuk dengan garis pemisah sejajar medan. */
     .portal-complaint .complaint-card-heading {
         display: flex;
         align-items: center;
         justify-content: center;
         gap: 16px;
-        padding: 8px 16px;
+        margin-inline: 36px;
+        padding-block: 8px 12px;
         border-bottom: 1px solid var(--portal-border, #d5deea);
-        text-align: center;
+        text-align: left;
     }
 
     .portal-complaint .complaint-card-heading .logo-mdm {
@@ -362,6 +392,8 @@ body {
     .portal-complaint .complaint-card-heading .tajuk-utama {
         margin-bottom: 0;
         font-size: 1.5rem;
+        font-weight: 800;
+        letter-spacing: 1px;
         color: var(--portal-ink);
         text-shadow: none;
     }
@@ -371,16 +403,56 @@ body {
         border-radius: 16px;
     }
 
+    .portal-complaint .borang-container .card-body {
+        padding-inline: 36px;
+    }
+
     .portal-complaint .borang-container .row {
-        --bs-gutter-y: 0.625rem;
+        --bs-gutter-y: 0.75rem;
+    }
+
+    .portal-complaint .borang-container .row > .col-md-6 {
+        flex: 0 0 auto;
+        width: 50%;
     }
 
     .portal-complaint .borang-container .form-label {
-        margin-bottom: 4px;
+        margin-bottom: 8px;
     }
 
     .portal-complaint .borang-container :is(.form-label, .form-control, .form-select, .btn) {
+        font-family: inherit;
         font-size: 1rem;
+    }
+
+    /* Padankan jarak antara medan terakhir dan butang dengan borang Log Masuk. */
+    .portal-complaint .borang-container .card-body > .d-flex {
+        flex-direction: row !important;
+        flex-wrap: wrap;
+        column-gap: 1.25rem !important;
+        margin-top: 1.75rem !important;
+    }
+}
+
+@media (width > 700px) and (max-height: 800px) {
+    /* Rapatkan ruang kad pada skrin rendah sambil mengekalkan saiz logo Log Masuk. */
+    .portal-complaint .complaint-card-heading {
+        margin-inline: 24px;
+    }
+
+    .portal-complaint .borang-container .card-body {
+        padding-inline: 24px;
+    }
+}
+
+@media (width > 700px) and (max-height: 740px) {
+    /* Muatkan medan ringkas dalam dua baris dengan logo pada saiz penuh. */
+    .portal-complaint .borang-container .row {
+        --bs-gutter-x: 0.75rem;
+    }
+
+    .portal-complaint .borang-container .row > .col-md-6 {
+        width: calc(100% / 3);
     }
 }
 
@@ -392,11 +464,6 @@ body {
 
     .portal-complaint .complaint-card-heading {
         padding-block: 4px;
-    }
-
-    .portal-complaint .complaint-card-heading .logo-mdm {
-        width: 100px;
-        height: auto;
     }
 
     .portal-complaint .borang-container .card-body {
@@ -416,17 +483,16 @@ body {
         --bs-gutter-y: 0.375rem;
     }
 
-    .portal-complaint .borang-container .row > .col-md-6 {
-        flex: 0 0 auto;
-        width: 50%;
-    }
-
     .portal-complaint .borang-container .form-label {
         margin-bottom: 2px;
     }
 
     .portal-complaint .asset-picker-control {
         min-height: 38px;
+    }
+
+    .portal-complaint .borang-container .card-body > .d-flex {
+        margin-top: 1rem !important;
     }
 }
 

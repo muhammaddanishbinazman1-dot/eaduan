@@ -103,6 +103,9 @@
                                         <input type="hidden" name="category" value="{{ $category }}">
                                         <input type="hidden" name="open_asset" value="{{ $asset->asset_ID }}">
                                         <input type="hidden" name="page" value="{{ $assets->currentPage() }}">
+                                        @foreach ($listOptions as $name => $value)
+                                            <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                                        @endforeach
                                         @if ($statusFilter !== 'all')
                                             <input type="hidden" name="status" value="{{ $statusFilter }}">
                                         @endif
@@ -429,6 +432,9 @@
                                             <input type="hidden" name="return_q" value="{{ $search }}">
                                             <input type="hidden" name="return_page" value="{{ $assets->currentPage() }}">
                                             <input type="hidden" name="return_page_count" value="{{ $assets->count() }}">
+                                            @foreach ($listOptions as $name => $value)
+                                                <input type="hidden" name="return_{{ $name }}" value="{{ $value }}">
+                                            @endforeach
                                             <button type="submit" class="urus-btn staff-delete">Padam</button>
                                         </form>
                                     </div>

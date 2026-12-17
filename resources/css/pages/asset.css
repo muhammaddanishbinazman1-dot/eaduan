@@ -28,7 +28,9 @@
     font-size: 13px;
 }
 
-.asset-search select {
+.asset-search select,
+.asset-maintenance-controls select,
+.asset-page .asset-page-size {
     padding: 8px 12px;
     border: 1px solid var(--line);
     border-radius: 8px;
@@ -641,17 +643,51 @@
     background: #8f1d27;
 }
 
-.asset-page .asset-search {
+.asset-page :is(.asset-search, .asset-maintenance-controls) {
     align-items: stretch;
     gap: 10px;
     margin: 0;
 }
 
 .asset-page .asset-search input[type="search"],
-.asset-page .asset-search select {
+.asset-page :is(.asset-search, .asset-maintenance-controls) select,
+.asset-page .asset-page-size {
     min-height: 40px;
     border-color: var(--asset-border);
     border-radius: 9px;
+}
+
+/* Samakan rupa tapisan senarai dan rapatkan pilihan saiz dengan ringkasan rekod. */
+.asset-page :is(.asset-search, .asset-maintenance-controls) select,
+.asset-page .asset-page-size {
+    width: 9rem;
+    max-width: 100%;
+}
+
+.asset-page .asset-pagination-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    width: max-content;
+    max-width: 100%;
+}
+
+.asset-page .asset-pagination-summary .record-pagination-summary {
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+    .asset-page :is(.asset-search, .asset-maintenance-controls) select,
+    .asset-page .asset-page-size {
+        min-height: 48px;
+        font-size: 1rem;
+    }
+
+    .asset-page :is(.asset-search, .asset-maintenance-controls) select {
+        width: 100%;
+    }
 }
 
 .asset-page .asset-search-status {

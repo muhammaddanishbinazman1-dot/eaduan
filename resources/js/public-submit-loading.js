@@ -9,7 +9,12 @@ export function initPublicSubmitLoading() {
             throw new Error('Public submit button is missing loading-state markup.');
         }
 
-        form.addEventListener('submit', (event) => {
+        // Semak selepas pengesah pada borang berpeluang membatalkan penghantaran.
+        document.addEventListener('submit', (event) => {
+            if (event.target !== form || event.defaultPrevented) {
+                return;
+            }
+
             if (event.submitter && event.submitter !== button) {
                 return;
             }

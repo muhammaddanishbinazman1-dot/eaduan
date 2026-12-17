@@ -49,6 +49,11 @@ class StaffController extends Controller
         $staffId = session('Staff_ID');
         $searchQuery = $request->query('q');
         $carian = is_string($searchQuery) ? trim($searchQuery) : '';
+        // Terima pilihan senarai yang disokong dan gunakan susunan asal sebagai lalai.
+        $sortDirection = $request->query('sort') === 'desc' ? 'desc' : 'asc';
+        $pageSizes = [10, 25, 50, 100];
+        $requestedPageSize = filter_var($request->query('per_page'), FILTER_VALIDATE_INT);
+        $pageSize = in_array($requestedPageSize, $pageSizes, true) ? $requestedPageSize : $pageSizes[0];
         // Papar mesej notis sekali sahaja selepas penghantaran berjaya.
         $noticeSentToStaff = $request->cookie(self::NOTICE_SENT_COOKIE);
         $noticeSuccess = ! $request->ajax()
@@ -88,9 +93,13 @@ class StaffController extends Controller
         }
 
         $senaraiStaff = $staffQuery
-            ->orderBy('Staff_ID')
-            ->paginate(10)
-            ->appends(['q' => $carian !== '' ? $carian : null]);
+            ->orderBy('Staff_ID', $sortDirection)
+            ->paginate($pageSize)
+            ->appends([
+                'q' => $carian !== '' ? $carian : null,
+                'sort' => $sortDirection !== 'asc' ? $sortDirection : null,
+                'per_page' => $pageSize !== $pageSizes[0] ? $pageSize : null,
+            ]);
 
         if ($bolehUrus) {
             foreach ($senaraiStaff as $staff) {
@@ -127,6 +136,8 @@ class StaffController extends Controller
                 'roleOptions' => $this->assignableRoles(),
                 'statusOptions' => self::STAFF_STATUSES,
                 'senaraiStaff' => $senaraiStaff,
+                'sortDirection' => $sortDirection,
+                'pageSizes' => $pageSizes,
                 'staffAktif' => $staffAktif,
                 'carian' => $carian,
                 'bolehHantarNotis' => $bolehHantarNotis,

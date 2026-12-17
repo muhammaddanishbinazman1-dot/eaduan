@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 class MaintenanceOverviewQuery
 {
     /* Sediakan senarai berat dan ringan secara berasingan untuk paparan sahaja. */
-    public function get(Request $request, array $licenseCategories): array
+    public function get(Request $request, array $licenseCategories, string $sortDirection, int $pageSize, array $listOptions): array
     {
         // Campurkan kos bagi aduan yang sama; kos kosong bukan bermaksud RM0.
         $complaintCosts = DB::table('maintenance as m')
@@ -32,11 +32,13 @@ class MaintenanceOverviewQuery
                         ->whereColumn('costs.asset_ID', 'a.asset_ID')
                         ->where('costs.complaint_cost', $operator, 0);
                 })
-                ->orderByDesc('a.asset_ID')
-                ->paginate(10, ['a.asset_ID', 'a.asset_name', 'a.asset_type', 'a.asset_owner'], 'page_'.$type)
+                // Kongsi susunan dan saiz, dengan nombor halaman berasingan bagi setiap kumpulan.
+                ->orderBy('a.asset_ID', $sortDirection)
+                ->paginate($pageSize, ['a.asset_ID', 'a.asset_name', 'a.asset_type', 'a.asset_owner'], 'page_'.$type)
                 ->appends([
                     'category' => 'maintenance',
                     'page_'.($type === 'berat' ? 'ringan' : 'berat') => $request->query('page_'.($type === 'berat' ? 'ringan' : 'berat'), 1),
+                    ...$listOptions,
                 ]);
 
             $records = DB::table('maintenance as m')

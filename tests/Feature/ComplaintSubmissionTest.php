@@ -26,7 +26,7 @@ class ComplaintSubmissionTest extends TestCase
 
         $formUrl = route('complaint.form');
         $description = str_repeat('a', $length);
-        $form = $this->get($formUrl)->assertSee('Perihal: *');
+        $form = $this->get($formUrl)->assertSeeText('Perihal: *');
 
         // Semak kedua-dua atribut pada medan yang sama walaupun susunan HTML berubah.
         $this->assertMatchesRegularExpression(
@@ -76,8 +76,8 @@ class ComplaintSubmissionTest extends TestCase
             '/<input(?=[^>]*name="c_reporter_position")(?=[^>]*required)[^>]*>/s',
             $response->getContent()
         );
-        $response->assertSee('Tarikh Kerosakan: *', false);
-        $response->assertSee('Jawatan Pengadu: *', false);
+        $response->assertSeeText('Tarikh Kerosakan: *');
+        $response->assertSeeText('Jawatan Pengadu: *');
         $response->assertSee('class="form-control"', false);
         $response->assertSee('form-select', false);
         $response->assertSee('btn btn-primary', false);

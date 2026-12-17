@@ -71,6 +71,7 @@
 
                     {{-- Carian aduan dan penapis status dikemas kini automatik oleh app.js. --}}
                     <form
+                        id="complaint-search-form"
                         method="GET"
                         action="{{ route('complaint.index') }}"
                         class="urus-search"
@@ -94,6 +95,10 @@
                             <option value="processing" @selected($statusFilter === 'processing')>Sedang diproses</option>
                             <option value="completed" @selected($statusFilter === 'completed')>Siap</option>
                         </select>
+                        <select name="sort" aria-label="Susun mengikut nombor aduan" data-auto-submit-filter>
+                            <option value="asc" @selected($sortDirection === 'asc')>Menaik</option>
+                            <option value="desc" @selected($sortDirection === 'desc')>Menurun</option>
+                        </select>
                         <p id="complaintSearchStatus" class="auto-search-status" role="status" aria-live="polite"></p>
                     </form>
 
@@ -101,180 +106,227 @@
                     {{-- Kemas kini automatik menghantar ringkasan dan senarai sahaja. --}}
                     @fragment('complaintResults')
                     <div id="complaintResults" data-async-results>
-                        @forelse ($complaints as $complaint)
-                        @php
-                            $status = $complaint->m_status ?? 'Baru';
-                            $assetCategory = match ($complaint->asset_category ?? null) {
-                                'network', 'Rangkaian' => 'network',
-                                'server', 'Server', 'Pelayan' => 'server',
-                                'license', 'Lesen', 'Lesen Perisian' => 'license',
-                                default => 'main',
-                            };
-                            $assetDetailsUrl = $complaint->asset_ID !== null
-                                ? route('asset.index', [
-                                    'category' => $assetCategory,
-                                    'open_asset' => $complaint->asset_ID,
-                                    'detail_complaint_id' => [
-                                        $complaint->asset_ID => (string) $complaint->c_ID,
-                                    ],
-                                ])
-                                : route('asset.index');
+                        {{-- Dialog rujukan mengekalkan maklumat penuh tanpa memanjangkan jadual. --}}
+                        <div class="complaint-table-wrap">
+                            <table class="complaint-table" aria-label="Senarai aduan ICT">
+                                <thead>
+                                    <tr>
+                                        <th scope="col" class="complaint-number" aria-sort="{{ $sortDirection === 'desc' ? 'descending' : 'ascending' }}">Bil.</th>
+                                        <th scope="col" class="complaint-title-column">Tajuk aduan</th>
+                                        <th scope="col" class="complaint-table-wide">Kod aset</th>
+                                        <th scope="col" class="complaint-table-wide">Tarikh aduan</th>
+                                        <th scope="col">Status</th>
+                                        <th scope="col">Butiran Lengkap Aduan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse ($complaints as $complaint)
+                                    @php
+                                        $complaintNumber = str_pad($complaint->c_ID, 2, '0', STR_PAD_LEFT);
+                                        $status = $complaint->m_status ?? 'Baru';
+                                        $assetCategory = match ($complaint->asset_category ?? null) {
+                                            'network', 'Rangkaian' => 'network',
+                                            'server', 'Server', 'Pelayan' => 'server',
+                                            'license', 'Lesen', 'Lesen Perisian' => 'license',
+                                            default => 'main',
+                                        };
+                                        $assetDetailsUrl = $complaint->asset_ID !== null
+                                            ? route('asset.index', [
+                                                'category' => $assetCategory,
+                                                'open_asset' => $complaint->asset_ID,
+                                                'detail_complaint_id' => [
+                                                    $complaint->asset_ID => (string) $complaint->c_ID,
+                                                ],
+                                            ])
+                                            : route('asset.index');
 
-                            $statusClass = match ($status) {
-                                'Baru' => 'b-new',
-                                'Dilupuskan' => 'b-disposed',
-                                'Akan dijadualkan' => 'b-scheduled',
-                                'Dalam Proses Penyelenggaraan' => 'b-progress',
-                                'Dalam Proses Gantian' => 'b-replacement',
-                                'Selesai' => 'b-done',
-                                default => 'b-new',
-                            };
-                        @endphp
+                                        $statusClass = match ($status) {
+                                            'Baru' => 'b-new',
+                                            'Dilupuskan' => 'b-disposed',
+                                            'Akan dijadualkan' => 'b-scheduled',
+                                            'Dalam Proses Penyelenggaraan' => 'b-progress',
+                                            'Dalam Proses Gantian' => 'b-replacement',
+                                            'Selesai' => 'b-done',
+                                            default => 'b-new',
+                                        };
+                                    @endphp
 
-                        <div
-                            @class(['urus-card complaint-asset-card', 'sasaran' => ($goto ?? 0) === (int) $complaint->c_ID])
-                            id="aduan-{{ $complaint->c_ID }}"
-                            data-asset-url="{{ $assetDetailsUrl }}"
-                        >
-                            {{-- Tajuk dan status aduan --}}
-                            <div class="urus-card-head">
-                                <div>
-                                    <div class="card-id">
-                                        AD-{{ str_pad($complaint->c_ID, 4, '0', STR_PAD_LEFT) }}
-                                    </div>
-                                    <div class="card-title">{{ $complaint->c_title }}</div>
-                                </div>
+                                    <tr
+                                        @class(['complaint-table-row', 'sasaran' => ($goto ?? 0) === (int) $complaint->c_ID])
+                                        id="aduan-{{ $complaint->c_ID }}"
+                                        data-asset-url="{{ $assetDetailsUrl }}"
+                                    >
+                                        <th scope="row" class="complaint-number">
+                                            <a class="complaint-asset-link" href="{{ $assetDetailsUrl }}">{{ $complaintNumber }}</a>
+                                        </th>
+                                        <td class="card-title">{{ $complaint->c_title }}</td>
+                                        <td class="complaint-table-wide">
+                                            <a class="complaint-asset-link" href="{{ $assetDetailsUrl }}">{{ $complaint->asset_ID ?? '-' }}</a>
+                                        </td>
+                                        <td class="complaint-table-wide">{{ \Carbon\Carbon::parse($complaint->c_date)->format('d/m/Y H:i') }}</td>
+                                        <td>
+                                            <span class="card-status {{ $statusClass }}">
+                                                {{ $status }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <button
+                                                type="button"
+                                                class="complaint-details-toggle urus-btn"
+                                                aria-label="Butiran aduan {{ $complaintNumber }}"
+                                                aria-haspopup="dialog"
+                                                aria-controls="butiran-aduan-{{ $complaint->c_ID }}"
+                                            >Butiran</button>
+                                            <dialog
+                                                class="complaint-details-dialog"
+                                                id="butiran-aduan-{{ $complaint->c_ID }}"
+                                                aria-labelledby="tajuk-butiran-aduan-{{ $complaint->c_ID }}"
+                                            >
+                                                <header class="complaint-details-heading">
+                                                    <h2 id="tajuk-butiran-aduan-{{ $complaint->c_ID }}">Butiran aduan {{ $complaintNumber }}</h2>
+                                                    <form method="dialog">
+                                                        <button type="submit" class="complaint-details-close" aria-label="Tutup butiran aduan" autofocus>&times;</button>
+                                                    </form>
+                                                </header>
+                                                <div class="complaint-details-body">
+                                                    <h3 class="complaint-details-section-title">Maklumat pengadu</h3>
+                                                    <div class="urus-meta">
+                                                        <div>
+                                                            <div class="meta-label">Nama Pengadu:</div>
+                                                            <div class="meta-value">{{ $complaint->nama ?? '-' }}</div>
+                                                        </div>
 
-                                <span class="card-status {{ $statusClass }}">
-                                    {{ $status }}
-                                </span>
-                            </div>
+                                                        {{-- Maklumat penyelenggaraan --}}
+                                                        <div>
+                                                            <div class="meta-label">Jabatan:</div>
+                                                            <div class="meta-value">{{ $complaint->department }}</div>
+                                                        </div>
 
-                            {{-- Butiran aduan --}}
-                            
-                            <div class="urus-meta">
-                                <div>
-                                    <div class="meta-label">Nama Pengadu:</div>
-                                    <div class="meta-value">{{ $complaint->nama ?? '-' }}</div>
-                                </div>
+                                                        <div>
+                                                            <div class="meta-label">Jawatan Pengadu:</div>
+                                                            <div class="meta-value">{{ $complaint->c_reporter_position ?: 'Belum direkodkan' }}</div>
+                                                        </div>
 
-                                {{-- Maklumat penyelenggaraan --}}
-                                <div>
-                                    <div class="meta-label">Jabatan:</div>
-                                    <div class="meta-value">{{ $complaint->department }}</div>
-                                </div>
+                                                        <div>
+                                                            <div class="meta-label">Kod Aset:</div>
+                                                            <div class="meta-value">
+                                                                <a
+                                                                    class="complaint-asset-link"
+                                                                    href="{{ $assetDetailsUrl }}"
+                                                                >
+                                                                    {{ $complaint->asset_ID ?? '-' }} —
+                                                                    {{ $complaint->asset_name ?? 'Tiada aset' }}
+                                                                </a>
+                                                            </div>
+                                                        </div>
 
-                                <div>
-                                    <div class="meta-label">Jawatan Pengadu:</div>
-                                    <div class="meta-value">{{ $complaint->c_reporter_position ?: 'Belum direkodkan' }}</div>
-                                </div>
+                                                        <div>
+                                                            <div class="meta-label">Tarikh Aduan:</div>
+                                                            <div class="meta-value">
+                                                                {{ \Carbon\Carbon::parse($complaint->c_date)->format('d/m/Y H:i') }}
+                                                            </div>
+                                                        </div>
 
-                                <div>
-                                    <div class="meta-label">Kod Aset:</div>
-                                    <div class="meta-value">
-                                        <a
-                                            class="complaint-asset-link"
-                                            href="{{ $assetDetailsUrl }}"
-                                        >
-                                            {{ $complaint->asset_ID ?? '-' }} —
-                                            {{ $complaint->asset_name ?? 'Tiada aset' }}
-                                        </a>
-                                    </div>
-                                </div>
+                                                        <div>
+                                                            <div class="meta-label">Tarikh Kerosakan:</div>
+                                                            <div class="meta-value">
+                                                                {{ $complaint->c_damage_date ? \Carbon\Carbon::parse($complaint->c_damage_date)->format('d/m/Y') : 'Belum direkodkan' }}
+                                                            </div>
+                                                        </div>
 
-                                <div>
-                                    <div class="meta-label">Tarikh Aduan:</div>
-                                    <div class="meta-value">
-                                        {{ \Carbon\Carbon::parse($complaint->c_date)->format('d/m/Y H:i') }}
-                                    </div>
-                                </div>
+                                                        <div class="complaint-status-maintenance">
+                                                            <div>
+                                                                <div class="meta-label">Status:</div>
+                                                                <div class="meta-value">{{ $status }}</div>
+                                                                @if ($status === 'Akan dijadualkan' && $complaint->scheduled_date)
+                                                                    <div class="meta-value">
+                                                                        Tarikh dijadualkan: {{ \Carbon\Carbon::parse($complaint->scheduled_date)->format('d/m/Y') }}
+                                                                    </div>
+                                                                @endif
+                                                            </div>
 
-                                <div>
-                                    <div class="meta-label">Tarikh Kerosakan:</div>
-                                    <div class="meta-value">
-                                        {{ $complaint->c_damage_date ? \Carbon\Carbon::parse($complaint->c_damage_date)->format('d/m/Y') : 'Belum direkodkan' }}
-                                    </div>
-                                </div>
-
-                                <div class="complaint-status-maintenance">
-                                    <div @if ($status !== 'Akan dijadualkan' || ! $complaint->scheduled_date) class="dashboard-desktop-label" @endif>
-                                        <div class="meta-label dashboard-desktop-label">Status:</div>
-                                        <div class="meta-value dashboard-desktop-label">{{ $status }}</div>
-                                        @if ($status === 'Akan dijadualkan' && $complaint->scheduled_date)
-                                            <div class="meta-value">
-                                                Tarikh dijadualkan: {{ \Carbon\Carbon::parse($complaint->scheduled_date)->format('d/m/Y') }}
-                                            </div>
-                                        @endif
-                                    </div>
-
-                                    <div>
-                                        <div class="meta-label">Maklumat penyelenggaraan:</div>
-                                        <div class="meta-value">
-                                            Tarikh:
-                                            {{ $complaint->m_date ? \Carbon\Carbon::parse($complaint->m_date)->format('d/m/Y') : 'Belum direkodkan' }}
-                                        </div>
-                                        <div class="meta-value">
-                                            Kos:
-                                            {{ $complaint->m_cost !== null ? 'RM ' . number_format((float) $complaint->m_cost, 2) : 'Belum direkodkan' }}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {{-- Perihal aduan --}}
-                            @if (!empty($complaint->c_description))
-                                <div class="urus-desc">PERIHAL: {{ $complaint->c_description }} </div>
-                            @endif
-
-                            {{-- Sejarah perubahan status --}}
-                            @php
-                                $complaintAuditHistory = $auditHistory->get($complaint->maintenance_id, collect());
-                            @endphp
-                            @if ($complaintAuditHistory->isNotEmpty())
-                                <details class="urus-audit-history">
-                                    <summary>Rekod perkembangan status: ({{ $complaintAuditHistory->count() }})</summary>
-                                    <ol>
-                                        @foreach ($complaintAuditHistory as $auditEvent)
-                                            <li>
-                                                <strong>
-                                                    {{ $auditEvent->status_from ?? 'Aduan diterima' }}
-                                                    &rarr;
-                                                    {{ $auditEvent->status_to }}
-                                                </strong>
-                                                <div>
-                                                   Diubah pada {{ \Carbon\Carbon::parse($auditEvent->changed_at)->format('d/m/Y H:i') }}
-                                                    oleh
-                                                    {{ $auditEvent->Staff_Name ?? ($auditEvent->status_from === null ? 'Rekod awal' : 'Staf #'.$auditEvent->Staff_ID) }}
-                                                </div>
-
-                                                @if ($auditEvent->scheduled_date_from !== $auditEvent->scheduled_date_to)
-                                                    <div>
-                                                        Tarikh dijadualkan:
-                                                        {{ $auditEvent->scheduled_date_from ? \Carbon\Carbon::parse($auditEvent->scheduled_date_from)->format('d/m/Y') : '—' }}
-                                                        {{ $auditEvent->scheduled_date_to ? \Carbon\Carbon::parse($auditEvent->scheduled_date_to)->format('d/m/Y') : '—' }}
+                                                            <div>
+                                                                <div class="meta-label">Maklumat penyelenggaraan:</div>
+                                                                <div class="meta-value">
+                                                                    Tarikh:
+                                                                    {{ $complaint->m_date ? \Carbon\Carbon::parse($complaint->m_date)->format('d/m/Y') : 'Belum direkodkan' }}
+                                                                </div>
+                                                                <div class="meta-value">
+                                                                    Kos:
+                                                                    {{ $complaint->m_cost !== null ? 'RM ' . number_format((float) $complaint->m_cost, 2) : 'Belum direkodkan' }}
+                                                                </div>
+                                                            </div>
+                                                        </div>
                                                     </div>
-                                                @endif
 
-                                            </li>
-                                        @endforeach
-                                    </ol>
-                                </details>
-                            @endif
+                                                    {{-- Perihal aduan --}}
+                                                    @if (!empty($complaint->c_description))
+                                                        <div class="urus-desc">PERIHAL: {{ $complaint->c_description }} </div>
+                                                    @endif
+
+                                                    {{-- Sejarah perubahan status --}}
+                                                    @php
+                                                        $complaintAuditHistory = $auditHistory->get($complaint->maintenance_id, collect());
+                                                    @endphp
+                                                    @if ($complaintAuditHistory->isNotEmpty())
+                                                        <section class="urus-audit-history">
+                                                            <h3>Rekod perkembangan status: ({{ $complaintAuditHistory->count() }})</h3>
+                                                            <ol>
+                                                                @foreach ($complaintAuditHistory as $auditEvent)
+                                                                    <li>
+                                                                        <strong>
+                                                                            {{ $auditEvent->status_from ?? 'Aduan diterima' }}
+                                                                            &rarr;
+                                                                            {{ $auditEvent->status_to }}
+                                                                        </strong>
+                                                                        <div>
+                                                                           Diubah pada {{ \Carbon\Carbon::parse($auditEvent->changed_at)->format('d/m/Y H:i') }}
+                                                                            oleh
+                                                                            {{ $auditEvent->Staff_Name ?? ($auditEvent->status_from === null ? 'Rekod awal' : 'Staf #'.$auditEvent->Staff_ID) }}
+                                                                        </div>
+
+                                                                        @if ($auditEvent->scheduled_date_from !== $auditEvent->scheduled_date_to)
+                                                                            <div>
+                                                                                Tarikh dijadualkan:
+                                                                                {{ $auditEvent->scheduled_date_from ? \Carbon\Carbon::parse($auditEvent->scheduled_date_from)->format('d/m/Y') : '—' }}
+                                                                                {{ $auditEvent->scheduled_date_to ? \Carbon\Carbon::parse($auditEvent->scheduled_date_to)->format('d/m/Y') : '—' }}
+                                                                            </div>
+                                                                        @endif
+
+                                                                    </li>
+                                                                @endforeach
+                                                            </ol>
+                                                        </section>
+                                                    @endif
+                                                </div>
+                                            </dialog>
+                                        </td>
+                                    </tr>
+                                    @empty
+                                        <tr><td colspan="6" class="urus-empty">Maaf, tiada rekod ditemui untuk carian ini</td></tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
                         </div>
-                        @empty
-                            <div class="urus-empty">Maaf, tiada rekod ditemui untuk carian ini</div>
-                        @endforelse
 
                         {{-- Ringkasan rekod dan pagination kompak seperti kawalan halaman rujukan. --}}
                         <div class="record-pagination-bar">
-                        @if ($complaints->total() > 0)
-                            <p class="record-pagination-summary">
-                                Papar {{ $complaints->firstItem() }} hingga {{ $complaints->lastItem() }}
-                                daripada {{ $complaints->total() }} jumlah keseluruhan rekod
-                            </p>
-                        @else
-                            <p class="record-pagination-summary">Tiada rekod untuk dipaparkan.</p>
-                        @endif
+                            <div class="complaint-pagination-summary">
+                                @if ($complaints->total() > 0)
+                                    <p class="record-pagination-summary">
+                                        Papar {{ $complaints->firstItem() }} hingga {{ $complaints->lastItem() }}
+                                        daripada {{ $complaints->total() }} jumlah keseluruhan rekod
+                                    </p>
+                                @else
+                                    <p class="record-pagination-summary">Tiada rekod untuk dipaparkan.</p>
+                                @endif
+                                {{-- Kekalkan kawalan dalam serpihan pagination dan hantar nilainya bersama tapisan aduan. --}}
+                                <select name="per_page" form="complaint-search-form" class="complaint-page-size" aria-label="Rekod setiap halaman" data-complaint-page-size>
+                                    @foreach ($pilihanRekodSetiapMuka as $saiz)
+                                        <option value="{{ $saiz }}" @selected($complaints->perPage() === $saiz)>{{ $saiz }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
 
                         @if ($complaints->total() > 0)
                             @php
@@ -319,24 +371,41 @@
     </div>
 
     <script>
+        // Dengar pada dokumen supaya pilihan baharu terus berfungsi selepas hasil carian diganti.
+        document.addEventListener('change', function (event) {
+            const field = event.target;
+            if (field instanceof HTMLSelectElement && field.matches('[data-complaint-page-size]')) {
+                field.form?.requestSubmit();
+            }
+        });
+
         document.addEventListener('click', function (event) {
             if (!(event.target instanceof Element)) {
                 return;
             }
 
-            const card = event.target.closest('.complaint-asset-card');
-            const interactiveElement = event.target.closest(
-                'a, button, input, select, textarea, form, label, details, summary'
-            );
-
-            if (!card || interactiveElement) {
+            const detailsToggle = event.target.closest('.complaint-details-toggle');
+            if (detailsToggle) {
+                const dialog = document.getElementById(detailsToggle.getAttribute('aria-controls'));
+                if (dialog instanceof HTMLDialogElement && !dialog.open) {
+                    dialog.showModal();
+                }
                 return;
             }
 
-            window.location.assign(card.dataset.assetUrl);
+            const row = event.target.closest('.complaint-table-row');
+            const interactiveElement = event.target.closest(
+                'a, button, input, select, textarea, form, label, details, summary, dialog'
+            );
+
+            if (!row || interactiveElement) {
+                return;
+            }
+
+            window.location.assign(row.dataset.assetUrl);
         });
 
-        // Tatal ke kad yang sudah disorot pada paparan awal.
+        // Tatal ke baris yang sudah disorot pada paparan awal.
         @if (($goto ?? 0) > 0)
             document.addEventListener('DOMContentLoaded', function () {
                 const targetComplaint = document.getElementById('aduan-{{ $goto }}');

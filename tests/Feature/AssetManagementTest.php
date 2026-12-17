@@ -618,7 +618,7 @@ class AssetManagementTest extends TestCase
         $firstPageResponse->assertSeeText('Papar 1 hingga 10 daripada 11 jumlah keseluruhan rekod');
         $firstPageResponse->assertSeeText('1 daripada 2 halaman');
         $firstPageResponse->assertSee('<th scope="col">Bil.</th>', false);
-        $firstPageResponse->assertSee('class="asset-row-number">1</td>', false);
+        $firstPageResponse->assertSee('class="asset-row-number">01</td>', false);
         $firstPageResponse->assertSee('class="asset-row-number">10</td>', false);
         $firstPageResponse->assertSee('aria-label="Halaman pertama" aria-disabled="true"', false);
         $firstPageResponse->assertSee('aria-label="Halaman seterusnya"', false);
@@ -638,6 +638,66 @@ class AssetManagementTest extends TestCase
         $secondPageResponse->assertSee('class="asset-row-number">11</td>', false);
         $secondPageResponse->assertSee('title="Halaman pertama"', false);
         $secondPageResponse->assertSee('aria-label="Halaman seterusnya" aria-disabled="true"', false);
+    }
+
+    public function test_asset_list_options_preserve_filters_and_open_target_on_sorted_page(): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+
+        for ($number = 1; $number <= 26; $number++) {
+            $this->createCategorizedAsset(sprintf('MAIN-%02d', $number), 'main');
+        }
+        $this->createCategorizedAsset('OTHER', 'main');
+        $this->withSession($this->managerSession());
+
+        $parameters = ['category' => 'main', 'q' => 'MAIN-', 'status' => 'Baik', 'sort' => 'asc', 'per_page' => 25];
+        $firstPage = $this->get(route('asset.index', $parameters))->assertOk()->viewData('assets');
+        $this->assertSame(25, $firstPage->perPage());
+        $this->assertSame('MAIN-01', $firstPage->first()->asset_ID);
+        $this->assertSame('MAIN-25', $firstPage->last()->asset_ID);
+        $this->assertSame(route('asset.index', [...$parameters, 'page' => 2]), $firstPage->nextPageUrl());
+
+        $target = $this->get(route('asset.index', [...$parameters, 'open_asset' => 'MAIN-26']))
+            ->assertOk()
+            ->assertSee('data-open-on-load', false);
+        $this->assertSame(2, $target->viewData('assets')->currentPage());
+        $this->assertSame('MAIN-26', $target->viewData('assets')->first()->asset_ID);
+
+        $fallback = $this->get(route('asset.index', ['sort' => ['asc'], 'per_page' => 101]))
+            ->assertOk()
+            ->viewData('assets');
+        $this->assertSame(10, $fallback->perPage());
+        $this->assertSame('OTHER', $fallback->first()->asset_ID);
+    }
+
+    public function test_descending_network_target_with_missing_hardware_uses_the_sorted_page(): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+
+        for ($number = 1; $number <= 25; $number++) {
+            $assetId = sprintf('NETWORK-%02d', $number);
+            $this->createCategorizedAsset($assetId, 'network');
+            DB::table('network')->insert([
+                'asset_ID' => $assetId,
+                'hardware_type' => 'Router',
+                'hardware_status' => 'Baik',
+            ]);
+        }
+        $this->createCategorizedAsset('NETWORK-26', 'network');
+
+        $response = $this->withSession($this->managerSession())
+            ->get(route('asset.index', [
+                'category' => 'network',
+                'sort' => 'desc',
+                'per_page' => 25,
+                'open_asset' => 'NETWORK-26',
+            ]))
+            ->assertOk();
+
+        $this->assertSame(2, $response->viewData('assets')->currentPage());
+        $this->assertSame(['NETWORK-26'], $response->viewData('assets')->pluck('asset_ID')->all());
     }
 
     public function test_open_asset_opens_selected_main_asset_on_its_paginated_page(): void
@@ -2584,6 +2644,17 @@ class AssetManagementTest extends TestCase
         $response->assertSee('aria-label="Halaman terakhir Penyelenggaraan Ringan"', false);
         $this->assertMatchesRegularExpression('/<td role="cell" data-label="Bil\\.">11<\\/td>\\s*<td role="cell" data-label="Kod aset">ICT-0002<\\/td>/', $response->getContent());
         $this->assertMatchesRegularExpression('/<td role="cell" data-label="Bil\\.">1<\\/td>\\s*<td role="cell" data-label="Kod aset">ICT-0012<\\/td>/', $response->getContent());
+
+        $customGroups = $this->get(route('asset.index', [
+            'category' => 'maintenance', 'sort' => 'asc', 'per_page' => 25, 'page_ringan' => 1,
+        ]))->assertOk()->viewData('maintenanceGroups');
+        foreach (['berat', 'ringan'] as $type) {
+            $paginator = $customGroups[$type]['assets'];
+            $this->assertSame(25, $paginator->perPage());
+            $this->assertSame(12, $paginator->count());
+            $this->assertSame('ICT-0001', $paginator->first()->asset_ID);
+            $this->assertStringContainsString('sort=asc&per_page=25', $paginator->url(2));
+        }
     }
 
     public function test_maintenance_overview_moves_complaint_when_cost_changes_and_excludes_licenses(): void
@@ -6506,6 +6577,31 @@ class AssetManagementTest extends TestCase
             'page' => 2,
         ]));
         $this->assertDatabaseMissing('asset', ['asset_ID' => 'ICT-0001']);
+    }
+
+    public function test_asset_delete_accepts_more_than_ten_visible_rows_and_preserves_list_options(): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+
+        for ($number = 1; $number <= 36; $number++) {
+            $this->createAsset(sprintf('ICT-%04d', $number));
+        }
+
+        $this->withSession($this->managerSession())
+            ->post(route('asset.destroy'), [
+                'aksi' => 'padam_aset',
+                'asset_ID' => 'ICT-0026',
+                'return_category' => 'main',
+                'return_q' => 'ICT-',
+                'return_page' => 2,
+                'return_page_count' => 11,
+                'return_sort' => 'asc',
+                'return_per_page' => 25,
+            ])
+            ->assertRedirect(route('asset.index', ['q' => 'ICT-', 'page' => 2, 'sort' => 'asc', 'per_page' => 25]));
+
+        $this->assertDatabaseMissing('asset', ['asset_ID' => 'ICT-0026']);
     }
 
     public function test_manager_returns_to_previous_page_when_deleting_only_asset_on_last_page(): void

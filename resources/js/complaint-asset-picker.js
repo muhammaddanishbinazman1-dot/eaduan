@@ -3,6 +3,7 @@ const picker = document.querySelector('[data-asset-picker]');
 if (picker instanceof HTMLElement) {
     // Dapatkan kawalan carian, senarai aset dan borang.
     const input = picker.querySelector('.asset-picker-input');
+    const reset = picker.querySelector('.asset-picker-reset');
     const toggle = picker.querySelector('.asset-picker-toggle');
     const panel = picker.querySelector('.asset-picker-panel');
     const listbox = picker.querySelector('[role="listbox"]');
@@ -13,6 +14,7 @@ if (picker instanceof HTMLElement) {
 
     if (
         input instanceof HTMLInputElement
+        && reset instanceof HTMLButtonElement
         && toggle instanceof HTMLButtonElement
         && panel instanceof HTMLElement
         && listbox instanceof HTMLElement
@@ -26,6 +28,7 @@ if (picker instanceof HTMLElement) {
 
         // Tunjukkan maklumat aset selepas kod yang sah dipilih.
         const updateSelectionMessage = () => {
+            reset.hidden = input.value === '';
             const selectedOption = options.find((option) => option.dataset.assetValue === input.value.trim());
 
             if (!selectedOption) {
@@ -67,11 +70,11 @@ if (picker instanceof HTMLElement) {
         };
 
         // Buka atau tutup senarai pilihan.
-        const openPicker = (searchTerm = '') => {
+        const openPicker = () => {
             panel.hidden = false;
             input.setAttribute('aria-expanded', 'true');
             toggle.setAttribute('aria-expanded', 'true');
-            filterOptions(searchTerm);
+            filterOptions(input.value);
         };
 
         const closePicker = () => {
@@ -106,33 +109,31 @@ if (picker instanceof HTMLElement) {
             updateSelectionMessage();
             closePicker();
             input.focus();
-            closePicker();
         };
 
-        input.addEventListener('focus', () => openPicker());
         input.addEventListener('input', () => {
             input.setCustomValidity('');
-            openPicker(input.value);
+            // Tapis selepas pengguna membuka senarai melalui butang anak panah.
+            if (panel.hidden) {
+                updateSelectionMessage();
+            } else {
+                filterOptions(input.value);
+            }
+        });
+
+        reset.addEventListener('click', () => {
+            input.value = '';
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.focus({ preventScroll: true });
         });
 
         input.addEventListener('keydown', (event) => {
-            if (event.key === 'ArrowDown') {
+            if (event.key === 'ArrowDown' && !panel.hidden) {
                 event.preventDefault();
-
-                if (panel.hidden) {
-                    openPicker();
-                }
-
                 activateOption(activeOptionIndex + 1);
-            } else if (event.key === 'ArrowUp') {
+            } else if (event.key === 'ArrowUp' && !panel.hidden) {
                 event.preventDefault();
-
-                if (panel.hidden) {
-                    openPicker();
-                    activateOption(visibleOptions().length - 1);
-                } else {
-                    activateOption(activeOptionIndex - 1);
-                }
+                activateOption(activeOptionIndex < 0 ? visibleOptions().length - 1 : activeOptionIndex - 1);
             } else if (event.key === 'Enter' && !panel.hidden && activeOptionIndex >= 0) {
                 event.preventDefault();
                 selectOption(visibleOptions()[activeOptionIndex]);
@@ -143,10 +144,13 @@ if (picker instanceof HTMLElement) {
             }
         });
 
-        toggle.addEventListener('click', () => {
+        toggle.addEventListener('click', (event) => {
             if (panel.hidden) {
-                input.focus();
                 openPicker();
+                // Aktivasi papan kekunci terus membolehkan navigasi pilihan melalui medan.
+                if (event.detail === 0) {
+                    input.focus({ preventScroll: true });
+                }
             } else {
                 closePicker();
             }
@@ -176,8 +180,7 @@ if (picker instanceof HTMLElement) {
             if (!selectedAssetExists) {
                 event.preventDefault();
                 input.reportValidity();
-                input.focus();
-                openPicker(input.value);
+                input.focus({ preventScroll: true });
                 return;
             }
 
