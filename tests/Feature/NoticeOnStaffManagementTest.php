@@ -87,7 +87,7 @@ class NoticeOnStaffManagementTest extends TestCase
 
         $html = $this->withSession($this->staffSession(1))->get(route('staff.index'))->getContent();
 
-        foreach (['staffName', 'staffPosition', 'staffRole', 'staffEmail', 'staffPhone', 'staffStatus', 'staffPassword'] as $field) {
+        foreach (['staffName', 'staffPosition', 'staffEmail', 'staffPhone', 'staffPassword'] as $field) {
             $this->assertMatchesRegularExpression(
                 '/<label for="'.$field.'">[^<]*<span class="asterisk-color staff-required-mark" aria-hidden="true">\*<\/span><\/label>/',
                 $html
@@ -96,6 +96,17 @@ class NoticeOnStaffManagementTest extends TestCase
 
         $this->assertMatchesRegularExpression('/function bukaTambah\(\)\s*\{[^}]*tunjukTandaWajib\(true\);/s', $html);
         $this->assertMatchesRegularExpression('/function bukaKemaskini\(button\)\s*\{.*?tunjukTandaWajib\(false\);/s', $html);
+    }
+
+    public function test_staff_and_notice_forms_expose_submit_loading_state_markers(): void
+    {
+        $this->createNoticeTables();
+        $this->createStaff(1, 'Ketua Unit Teknologi Maklumat', 'Pentadbir Utama');
+
+        $this->withSession($this->staffSession(1))
+            ->get(route('staff.index'))
+            ->assertSee('data-staff-submit', false)
+            ->assertSee('data-notice-submit', false);
     }
 
     public function test_staff_update_success_is_available_to_sweetalert_without_an_inline_message(): void

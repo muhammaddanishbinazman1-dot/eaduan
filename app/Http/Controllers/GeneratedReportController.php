@@ -7,6 +7,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -21,6 +22,8 @@ class GeneratedReportController extends Controller
 
     private const REPORTS_PER_PAGE = 10;
 
+    private const REPORT_PAGE_SIZES = [10, 25, 50, 100];
+
     public function panel(Request $request): array
     {
         $data = $request->validate([
@@ -32,6 +35,8 @@ class GeneratedReportController extends Controller
         $isBlankForm = $formType === self::FORM_TYPE_BLANK;
         $assetId = $isBlankForm ? null : ($data['asset_id'] ?? null);
         $complaintId = $isBlankForm ? null : ($data['complaint_id'] ?? null);
+        $listOptions = $this->reportListOptions($request);
+        $listParameters = $this->reportListParameters($listOptions);
 
         return [
             'assets' => DB::table('asset as a')
@@ -50,17 +55,21 @@ class GeneratedReportController extends Controller
             'assetId' => $assetId,
             'complaintId' => $complaintId,
             'details' => $assetId && $complaintId ? $this->details($assetId, (int) $complaintId) : null,
+            'reportSort' => $listOptions['sort'],
+            'reportPageSizes' => self::REPORT_PAGE_SIZES,
+            'reportListParameters' => $listParameters,
             'reports' => DB::table('generated_reports as gr')
                 ->leftJoin('staff as creator', 'creator.Staff_ID', '=', 'gr.created_by')
-                ->orderByDesc('gr.id')
-                ->paginate(self::REPORTS_PER_PAGE, [
+                ->orderBy('gr.id', $listOptions['sort'])
+                ->paginate($listOptions['per_page'], [
                     'gr.id',
                     'gr.name',
                     'gr.form_type',
                     'gr.created_at',
                     'creator.Staff_Name as creator_name',
                 ], 'reports_page')
-                ->withQueryString(),
+                ->appends(Arr::except($request->query(), ['sort', 'per_page']))
+                ->appends($listParameters),
         ];
     }
 
@@ -108,7 +117,10 @@ class GeneratedReportController extends Controller
             'created_at' => now(),
         ]);
 
-        return redirect()->route('report.index', ['section' => 'laporan'])
+        return redirect()->route('report.index', [
+            'section' => 'laporan',
+            ...$this->reportListParameters($this->reportListOptions($request)),
+        ])
             ->with('success', 'Laporan berjaya dijana.');
     }
 
@@ -123,12 +135,36 @@ class GeneratedReportController extends Controller
         $deleted = DB::table('generated_reports')->where('id', $report)->delete();
         abort_if($deleted === 0, 404);
 
-        // Kekalkan halaman semasa, tetapi undur jika halaman itu kosong selepas padam.
-        $lastPage = max(1, (int) ceil(DB::table('generated_reports')->count() / self::REPORTS_PER_PAGE));
+        // Kira halaman terakhir menggunakan saiz yang sedang dipaparkan selepas pemadaman.
+        $listOptions = $this->reportListOptions($request);
+        $lastPage = max(1, (int) ceil(DB::table('generated_reports')->count() / $listOptions['per_page']));
         $page = min((int) ($data['reports_page'] ?? 1), $lastPage);
 
-        return redirect()->route('report.index', ['section' => 'laporan', 'reports_page' => $page])
+        return redirect()->route('report.index', [
+            'section' => 'laporan',
+            'reports_page' => $page,
+            ...$this->reportListParameters($listOptions),
+        ])
             ->with('success', 'Laporan berjaya dipadam.');
+    }
+
+    /** @return array{sort: 'asc'|'desc', per_page: int} */
+    private function reportListOptions(Request $request): array
+    {
+        // Hadkan input kepada dua arah susunan dan empat pilihan saiz senarai.
+        $pageSize = filter_var($request->input('per_page'), FILTER_VALIDATE_INT);
+
+        return [
+            'sort' => $request->input('sort') === 'asc' ? 'asc' : 'desc',
+            'per_page' => in_array($pageSize, self::REPORT_PAGE_SIZES, true) ? $pageSize : self::REPORTS_PER_PAGE,
+        ];
+    }
+
+    /** @param array{sort: 'asc'|'desc', per_page: int} $options */
+    private function reportListParameters(array $options): array
+    {
+        // URL lalai kekal ringkas dan pautan membawa pilihan yang telah disahkan.
+        return array_diff_assoc($options, ['sort' => 'desc', 'per_page' => self::REPORTS_PER_PAGE]);
     }
 
     public function show(int $report): View

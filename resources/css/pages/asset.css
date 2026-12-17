@@ -11,6 +11,38 @@
     font-size: 12px;
 }
 
+/* Tunjukkan ikon sedang diproses apabila JavaScript menandakan butang aset sebagai sibuk. */
+.asset-page [data-asset-submit][aria-busy="true"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5em;
+    cursor: progress;
+}
+
+.asset-page [data-asset-submit][aria-busy="true"]::before {
+    content: "";
+    flex: none;
+    width: 1em;
+    height: 1em;
+    border: 0.15em solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+}
+
+/* Biarkan ikon statik jika pengguna memilih untuk mengurangkan animasi. */
+@media (prefers-reduced-motion: no-preference) {
+    .asset-page [data-asset-submit][aria-busy="true"]::before {
+        animation: asset-submit-spin 0.75s linear infinite;
+    }
+}
+
+@keyframes asset-submit-spin {
+    to {
+        transform: rotate(1turn);
+    }
+}
+
 .asset-search {
     display: flex;
     gap: 10px;

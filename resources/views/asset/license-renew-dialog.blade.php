@@ -50,7 +50,7 @@
                     >
                         Batal
                     </button>
-                    <button type="submit" class="urus-btn">Simpan Pembaharuan</button>
+                    @include('asset.submit-button', ['label' => 'Simpan Pembaharuan'])
                 </div>
             </form>
         </dialog>

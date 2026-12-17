@@ -41,7 +41,7 @@
 
         <div class="staff-dialog-actions asset-edit-actions">
             <button type="button" class="urus-btn" data-close-dialog="assetDisposalDialog">Batal</button>
-            <button class="urus-btn" type="submit">Simpan Pelupusan</button>
+            @include('asset.submit-button', ['label' => 'Simpan Pelupusan'])
         </div>
     </form>
 </dialog>

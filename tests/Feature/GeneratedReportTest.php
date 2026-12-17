@@ -316,10 +316,13 @@ class GeneratedReportTest extends TestCase
         $this->assertGreaterThan($pageWidth * 0.4, min($columnPositions['field-value']));
         $this->assertLessThan($pageWidth * 0.52, max($columnPositions['field-value']));
         $this->assertNotNull($noteBottom);
-        $this->assertGreaterThan($document->getCanvas()->get_height() * 0.965, $noteBottom);
         $this->assertSame(1, $document->getCanvas()->get_page_count());
+        $pageHeight = $document->getCanvas()->get_height();
+        $this->assertGreaterThan($pageHeight * 0.8, $noteBottom);
+        $this->assertLessThan($pageHeight * 0.95, $noteBottom);
 
         $pdfViewData['details']->c_description = str_repeat('Komputer tidak dapat dihidupkan selepas pemeriksaan. ', 4);
+        $pdfViewData['details']->staff_review = str_repeat('Ulasan pembaikan perlu direkodkan di unit ICT. ', 8);
         $pdf = Pdf::loadView('report.print', $pdfViewData)->setPaper('a4');
         $longReportHasNote = false;
         $longReportText = '';
@@ -338,6 +341,28 @@ class GeneratedReportTest extends TestCase
         $pdf->render();
         $this->assertTrue($longReportHasNote);
         $this->assertSame(4, substr_count($longReportText, 'Komputer'));
+        $this->assertSame(8, substr_count($longReportText, 'pembaikan'));
+        $this->assertSame(1, $pdf->getDomPDF()->getCanvas()->get_page_count());
+
+        $fullViewData = $pdfViewData;
+        $fullViewData['details'] = clone $pdfViewData['details'];
+        $fullViewData['details']->c_description = str_repeat('A', 80).str_repeat('Z', 70);
+        $fullViewData['details']->staff_review = substr(str_repeat('Ulasan pembaikan perlu direkodkan di unit ICT. ', 10), 0, 400);
+        $fullViewData['details']->nama = substr(str_repeat('Nama Pengadu ', 8), 0, 100);
+        $fullViewData['details']->c_reporter_position = substr(str_repeat('Jawatan Pengadu ', 7), 0, 100);
+        $fullViewData['details']->reviewer_name = substr(str_repeat('Pegawai Penyelenggaraan ', 5), 0, 100);
+        $fullViewData['details']->reviewer_position = substr(str_repeat('Teknologi Maklumat ', 3), 0, 50);
+        $fullViewData['details']->asset_owner = substr(str_repeat('Pemilik Aset ', 8), 0, 100);
+        $fullPdf = Pdf::loadView('report.print', $fullViewData)->setPaper('a4');
+        $fullPdf->render();
+        $this->assertSame(1, $fullPdf->getDomPDF()->getCanvas()->get_page_count());
+
+        $blankViewData = $pdfViewData;
+        $blankViewData['report'] = clone $pdfViewData['report'];
+        $blankViewData['report']->form_type = 'KEW.PA-10(Kosong)';
+        $blankPdf = Pdf::loadView('report.print', $blankViewData)->setPaper('a4');
+        $blankPdf->render();
+        $this->assertSame(1, $blankPdf->getDomPDF()->getCanvas()->get_page_count());
     }
 
     #[TestWith(['Laporan Kerosakan', 'Laporan Kerosakan.pdf'])]
@@ -422,12 +447,12 @@ class GeneratedReportTest extends TestCase
             ->assertSee('<td class="field-number">7.</td><td class="field-label">Tarikh</td><td class="field-colon">:</td><td class="field-value">Tidak direkodkan</td>', false);
     }
 
-    public function test_report_can_be_deleted_and_the_list_steps_back_when_the_page_becomes_empty(): void
+    public function test_report_list_sorts_and_limits_records_without_changing_the_generator_selection(): void
     {
         $this->createTables();
         $this->seedData();
 
-        foreach (range(1, 11) as $number) {
+        foreach (range(1, 26) as $number) {
             DB::table('generated_reports')->insert([
                 'name' => 'Laporan '.$number,
                 'form_type' => 'KEW.PA-10(Kosong)',
@@ -437,16 +462,68 @@ class GeneratedReportTest extends TestCase
             ]);
         }
 
+        $this->withSession(['Staff_ID' => 1, 'last_activity' => time()]);
+        $fragment = ['X-Report-Fragment' => 'reportGenerator'];
+        $options = ['section' => 'laporan', 'asset_id' => 'PC1', 'complaint_id' => 1, 'sort' => 'asc', 'per_page' => 25];
+        $response = $this->get(route('report.index', $options), $fragment)->assertOk();
+        $panel = $response->viewData('panel');
+        $response->assertSee('form="report-list-filters"', false);
+        $this->assertSame('PC1', $panel['assetId']);
+        $this->assertEquals(1, $panel['complaintId']);
+        $this->assertSame(range(1, 25), $panel['reports']->pluck('id')->all());
+        $this->assertSame(route('report.index', [...$options, 'reports_page' => 2]), $panel['reports']->nextPageUrl());
+
+        $next = $this->get($panel['reports']->nextPageUrl(), $fragment)->assertOk()->viewData('panel');
+        $this->assertSame([26], $next['reports']->pluck('id')->all());
+
+        foreach ([50, 100] as $pageSize) {
+            $reports = $this->get(route('report.index', ['per_page' => $pageSize]), $fragment)
+                ->assertOk()->viewData('panel')['reports'];
+            $this->assertSame($pageSize, $reports->perPage());
+            $this->assertSame(26, $reports->count());
+        }
+
+        $fallback = $this->get(route('report.index', ['sort' => ['asc'], 'per_page' => 101]), $fragment)
+            ->assertOk()->viewData('panel');
+        $this->assertSame(10, $fallback['reports']->perPage());
+        $this->assertSame(range(26, 17), $fallback['reports']->pluck('id')->all());
+        $this->assertSame(route('report.index', ['reports_page' => 2]), $fallback['reports']->nextPageUrl());
+
+        $this->post(route('report.generated.store'), [
+            'name' => 'Laporan baharu', 'form_type' => 'KEW.PA-10(Kosong)', 'sort' => 'asc', 'per_page' => 25,
+        ])->assertRedirect(route('report.index', ['section' => 'laporan', 'sort' => 'asc', 'per_page' => 25]));
+        $this->assertDatabaseHas('generated_reports', ['name' => 'Laporan baharu']);
+    }
+
+    #[TestWith([10, 'desc'])]
+    #[TestWith([25, 'asc'])]
+    public function test_report_can_be_deleted_and_the_list_steps_back_when_the_page_becomes_empty(int $pageSize, string $sort): void
+    {
+        $this->createTables();
+        $this->seedData();
+
+        foreach (range(1, $pageSize + 1) as $number) {
+            DB::table('generated_reports')->insert([
+                'name' => 'Laporan '.$number,
+                'form_type' => 'KEW.PA-10(Kosong)',
+                'snapshot' => '{}',
+                'created_by' => 1,
+                'created_at' => now(),
+            ]);
+        }
+
+        $lastReportId = $sort === 'asc' ? $pageSize + 1 : 1;
+        $listOptions = $pageSize === 10 ? [] : ['sort' => $sort, 'per_page' => $pageSize];
         $this->withSession(['Staff_ID' => 1, 'last_activity' => time()])
-            ->delete(route('report.generated.destroy', 11), ['reports_page' => 2])
-            ->assertRedirect(route('report.index', ['section' => 'laporan', 'reports_page' => 1]))
+            ->delete(route('report.generated.destroy', $lastReportId), ['reports_page' => 2, ...$listOptions])
+            ->assertRedirect(route('report.index', ['section' => 'laporan', 'reports_page' => 1, ...$listOptions]))
             ->assertSessionHas('success', 'Laporan berjaya dipadam.');
 
-        $this->assertDatabaseMissing('generated_reports', ['id' => 11]);
-        $this->assertDatabaseCount('generated_reports', 10);
+        $this->assertDatabaseMissing('generated_reports', ['id' => $lastReportId]);
+        $this->assertDatabaseCount('generated_reports', $pageSize);
 
         $this->withSession(['Staff_ID' => 1, 'last_activity' => time()])
-            ->delete(route('report.generated.destroy', 11))
+            ->delete(route('report.generated.destroy', $lastReportId))
             ->assertNotFound();
     }
 

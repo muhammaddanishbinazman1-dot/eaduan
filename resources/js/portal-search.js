@@ -49,6 +49,11 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
             return;
         }
 
+        const sortField = Array.from(filters).find((filter) => filter.name === 'sort');
+        const getPageSizeField = () => resultsContainer.querySelector?.('select[name="per_page"]');
+        let appliedSort = sortField?.value;
+        let appliedPageSize = getPageSizeField()?.value;
+
         const canRefreshLive = () => document.visibilityState === 'visible'
             && !form.contains(document.activeElement)
             && !resultsContainer.contains(document.activeElement)
@@ -137,7 +142,13 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                     prepareLiveResults?.(updatedResults);
                 }
                 if (!background || resultsContainer.innerHTML !== updatedResults.innerHTML) {
+                    const pageSize = getPageSizeField();
+                    const hadPageSizeFocus = !background && pageSize && document.activeElement === pageSize;
                     resultsContainer.innerHTML = serverMarkup;
+                    // Pulihkan fokus hanya jika kawalan yang diganti masih memegangnya.
+                    if (hadPageSizeFocus && document.activeElement === document.body) {
+                        getPageSizeField()?.focus({ preventScroll: true });
+                    }
                 }
                 if (resultsContainer.dataset?.livePage && updatedResults.dataset?.livePage) {
                     resultsContainer.dataset.livePage = updatedResults.dataset.livePage;
@@ -155,13 +166,20 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                     });
                     return;
                 }
+                // Simpan tapisan yang benar-benar dipaparkan sebelum menerima perubahan seterusnya.
+                if (sortField) {
+                    const renderedSort = responseDocument.getElementById(form.id)?.querySelector?.('select[name="sort"]');
+                    appliedSort = renderedSort?.value ?? targetUrl.searchParams.get('sort') ?? appliedSort;
+                    sortField.value = appliedSort;
+                }
+                appliedPageSize = getPageSizeField()?.value;
                 syncCategoryTabSearch(targetUrl.searchParams.get('q') || '');
                 window.history.replaceState(window.history.state, '', targetUrl);
                 if (searchStatus) {
                     searchStatus.textContent = '';
                 }
             } catch (error) {
-                if (request.signal.aborted || error.name === 'AbortError') {
+                if (activeSearch !== request || request.signal.aborted || error.name === 'AbortError') {
                     return;
                 }
 
@@ -169,6 +187,15 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                 if (background) {
                     console.error('Senarai portal gagal dikemas kini:', error);
                     return;
+                }
+
+                // Kekalkan pilihan sepadan dengan hasil terakhir apabila permintaan semasa gagal.
+                if (sortField) {
+                    sortField.value = appliedSort;
+                }
+                const pageSize = getPageSizeField();
+                if (pageSize && appliedPageSize !== undefined) {
+                    pageSize.value = appliedPageSize;
                 }
 
                 if (searchStatus) {

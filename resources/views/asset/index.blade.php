@@ -566,7 +566,7 @@
                                                     @foreach ($listOptions as $name => $value)
                                                         <input type="hidden" name="return_{{ $name }}" value="{{ $value }}">
                                                     @endforeach
-                                                    <button type="submit" class="urus-btn staff-delete">Padam</button>
+                                                    @include('asset.submit-button', ['label' => 'Padam', 'extraClass' => 'staff-delete'])
                                                 </form>
                                             </td>
                                         @endif

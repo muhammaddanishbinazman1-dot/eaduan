@@ -1,3 +1,5 @@
+import { scheduleSubmitRecovery } from './submit-recovery.js';
+
 export function initPublicSubmitLoading() {
     document.querySelectorAll('[data-public-submit-loading]').forEach((button) => {
         const form = button.form;
@@ -9,24 +11,50 @@ export function initPublicSubmitLoading() {
             throw new Error('Public submit button is missing loading-state markup.');
         }
 
+        const originalLabelNodes = Array.from(label.childNodes);
+        const originalBusy = button.getAttribute('aria-busy');
+        let submitting = false;
+        let clearRecovery;
+
         // Semak selepas pengesah pada borang berpeluang membatalkan penghantaran.
         document.addEventListener('submit', (event) => {
             if (event.target !== form || event.defaultPrevented) {
                 return;
             }
 
-            if (event.submitter && event.submitter !== button) {
+            if (submitting) {
+                event.preventDefault();
                 return;
             }
 
-            if (button.disabled) {
+            if (button.disabled || (event.submitter && event.submitter !== button)) {
                 return;
             }
 
+            submitting = true;
             button.disabled = true;
             button.setAttribute('aria-busy', 'true');
             label.textContent = loadingText;
             spinner.classList.remove('d-none');
+            clearRecovery = scheduleSubmitRecovery(form, window);
+        });
+
+        // Pelayar boleh memulihkan DOM bersama keadaan sibuk apabila pengguna menekan Back.
+        window.addEventListener('pageshow', (event) => {
+            if (!event.persisted || !submitting) {
+                return;
+            }
+
+            submitting = false;
+            clearRecovery();
+            button.disabled = false;
+            if (originalBusy === null) {
+                button.removeAttribute('aria-busy');
+            } else {
+                button.setAttribute('aria-busy', originalBusy);
+            }
+            label.replaceChildren(...originalLabelNodes);
+            spinner.classList.add('d-none');
         });
     });
 }

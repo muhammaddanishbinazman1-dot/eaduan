@@ -52,8 +52,8 @@
         }).observe(assetListResults, { childList: true });
     }
 
-    document.addEventListener('submit', function (event) {
-        if (event.target.matches('[data-preserve-asset-position]')) {
+    window.addEventListener('submit', function (event) {
+        if (!event.defaultPrevented && event.target.matches('[data-preserve-asset-position]')) {
             // Senarai aset menatal dalam panel. Simpan juga kedudukan tetingkap untuk paparan kecil.
             try {
                 sessionStorage.setItem(assetScrollStorageKey, JSON.stringify({
@@ -146,6 +146,29 @@
         assetDialogToRestore.showModal();
     }
 
+// Padankan lalai senarai aset dengan controller dan kekalkan parameter lain untuk perbandingan.
+function normalizeAssetListPositionUrl(value) {
+    const url = new URL(value, window.location.origin);
+    const category = url.searchParams.get('category') || 'main';
+    const defaults = {
+        category: 'main',
+        q: '',
+        status: 'all',
+        sort: category === 'network' ? 'asc' : 'desc',
+        per_page: '10',
+        page: '1',
+    };
+
+    for (const [name, defaultValue] of Object.entries(defaults)) {
+        const values = url.searchParams.getAll(name);
+        if (values.length === 1 && values[0] === defaultValue) {
+            url.searchParams.delete(name);
+        }
+    }
+    url.searchParams.sort();
+    return url.origin + url.pathname + url.search;
+}
+
 window.addEventListener('load', function () {
     try {
         const savedPosition = sessionStorage.getItem(assetScrollStorageKey);
@@ -156,10 +179,10 @@ window.addEventListener('load', function () {
         sessionStorage.removeItem(assetScrollStorageKey);
 
         const position = JSON.parse(savedPosition);
-        const currentUrl = window.location.pathname + window.location.search;
+        const currentUrl = normalizeAssetListPositionUrl(window.location.href);
         const isRecent = Date.now() - position.savedAt < 60000;
 
-        if (position.url === currentUrl && isRecent) {
+        if (isRecent && normalizeAssetListPositionUrl(position.url) === currentUrl) {
             if (assetScrollPanel && Number.isFinite(position.panelY)) {
                 assetScrollPanel.scrollTop = position.panelY;
             }

@@ -282,7 +282,7 @@
                     >
                         Batal
                     </button>
-                    <button type="submit" class="urus-btn">Simpan Kemaskini</button>
+                    @include('asset.submit-button', ['label' => 'Simpan Kemaskini'])
                 </div>
             </form>
         </dialog>

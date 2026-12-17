@@ -114,7 +114,13 @@
                     >
                         Batal
                     </button>
-                    <button type="submit" class="urus-btn">Hantar</button>
+                    <button
+                        type="submit"
+                        class="urus-btn"
+                        data-notice-submit
+                        data-submit-loading
+                        data-loading-text="Sedang diproses..."
+                    >Hantar</button>
                 </div>
             </form>
         </dialog>

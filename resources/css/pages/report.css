@@ -105,6 +105,48 @@
     color: #0c3268;
 }
 
+/* Sama saiz dan gaya seperti penapis senarai portal, dengan ruang untuk teks membalut. */
+.report-list-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.report-list-filter {
+    width: 9rem;
+    max-width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--portal-border);
+    border-radius: 8px;
+    background: var(--portal-surface);
+    font-size: 13px;
+}
+
+.report-list-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    width: max-content;
+    max-width: 100%;
+}
+
+.report-generator .report-list-summary .record-pagination-summary {
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+    .report-list-filter {
+        min-height: 48px;
+        font-size: 1rem;
+    }
+}
+
 .report-fields {
     display: flex;
     flex-wrap: wrap;

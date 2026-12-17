@@ -3,6 +3,9 @@
 
 import { closeReportSelects, enhanceReportSelects, focusReportFilter, reportFilterAtFocus, syncReportSelects } from './limited-selects.js';
 
+const reportListFilterNames = ['sort', 'per_page'];
+const reportDraftFields = ['form_type', 'asset_id', 'complaint_id'];
+
 // Bahagian carta panel: Bina carta yang berubah ikut penapis (bulanan + kos).
 function initReportFilterCharts(container, showChartError) {
     container.querySelectorAll('[data-report-filter-chart]').forEach((chartData) => {
@@ -145,7 +148,7 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
         }
     };
 
-    const loadReportPanel = async (panelId) => {
+    const loadReportPanel = async (panelId, listChanged = false) => {
         const previousRequest = activeRequests.get(panelId);
         previousRequest?.abort();
 
@@ -153,7 +156,7 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
         activeRequests.set(panelId, request);
         const pendingPanel = document.getElementById(panelId);
         pendingPanel?.setAttribute('aria-busy', 'true');
-        if (panelId === 'reportGenerator') {
+        if (panelId === 'reportGenerator' && !listChanged) {
             const submitButton = pendingPanel?.querySelector('.report-submit button[type="submit"]');
             if (submitButton) {
                 // Elakkan penjanaan berdasarkan pratonton penapis sebelumnya.
@@ -166,10 +169,11 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
         window.clearTimeout(statusTimer);
         updateBusyStatus();
 
+        // Kekalkan tab sepadan dengan fragmen semasa pengguna mencuba semula.
+        const requestUrl = new URL(reportUrl);
+        requestUrl.searchParams.set('section', panelId === 'reportGenerator' ? 'laporan' : 'analisis');
+
         try {
-            // Kekalkan tab yang sepadan dengan fragmen semasa pengguna mencuba semula.
-            const requestUrl = new URL(reportUrl);
-            requestUrl.searchParams.set('section', panelId === 'reportGenerator' ? 'laporan' : 'analisis');
             const response = await fetch(requestUrl, {
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
@@ -218,11 +222,29 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
                 // Tutup panel asal sebelum fragmen dibuang dan bina semula kawalan baharu.
                 enhanceReportSelects(updatedPanel);
             }
+            let focusedDraft = null;
+            if (listChanged) {
+                const currentDraft = currentPanel.querySelector('.report-submit')?.elements;
+                const updatedDraft = updatedPanel.querySelector('.report-submit')?.elements;
+
+                // Kekalkan nama yang sedang ditaip selagi laporan masih untuk borang, aset dan aduan yang sama.
+                if (currentDraft?.name && updatedDraft?.name
+                    && reportDraftFields.every((field) => currentDraft[field]?.value === updatedDraft[field]?.value)) {
+                    updatedDraft.name.value = currentDraft.name.value;
+                    if (document.activeElement === currentDraft.name) {
+                        focusedDraft = [updatedDraft.name, currentDraft.name.selectionStart, currentDraft.name.selectionEnd];
+                    }
+                }
+            }
             currentPanel.replaceWith(updatedPanel);
             if (chartsReady()) {
                 initReportFilterCharts(updatedPanel, showChartError);
             }
-            if (restoreFocus) {
+            if (focusedDraft) {
+                const [input, start, end] = focusedDraft;
+                input.focus({ preventScroll: true });
+                input.setSelectionRange(start, end);
+            } else if (restoreFocus) {
                 // Kekalkan fokus papan kekunci tanpa menatal ke penapis selepas kemas kini.
                 focusReportFilter(updatedPanel.querySelector(`select[name="${CSS.escape(focusedFilter.name)}"]`));
             }
@@ -253,7 +275,30 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
 
             console.error(error);
             closeReportSelects();
-            const retryRequest = () => loadReportPanel(panelId);
+            if (listChanged) {
+                const filters = pendingPanel?.querySelector('#report-list-filters')?.elements;
+                for (const name of reportListFilterNames) {
+                    const select = filters?.[name];
+                    const applied = select && Array.from(select.options).find((option) => option.defaultSelected);
+                    if (applied) {
+                        // Jadual lama masih dipaparkan. Pulihkan pilihan yang dirender bersamanya.
+                        select.value = applied.value;
+                        reportUrl.searchParams.set(name, applied.value);
+                    }
+                }
+                syncHiddenFilters();
+            }
+            const retryRequest = () => {
+                if (listChanged) {
+                    for (const name of reportListFilterNames) {
+                        const value = requestUrl.searchParams.get(name);
+                        if (value !== null) {
+                            reportUrl.searchParams.set(name, value);
+                        }
+                    }
+                }
+                return loadReportPanel(panelId, listChanged);
+            };
             retryLastRequest = retryRequest;
             retryButton.hidden = false;
             // Butang cuba lagi kekal tersedia selepas mesej ditutup.
@@ -291,7 +336,8 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
         }
 
         const isReportGenerator = panelId === 'reportGenerator';
-        if (isReportGenerator) {
+        const listChanged = form.hasAttribute?.('data-report-list-filters') ?? false;
+        if (isReportGenerator && !listChanged) {
             const { form_type: formType, asset_id: asset, complaint_id: complaint } = form.elements;
             const isBlankForm = formType.value === 'KEW.PA-10(Kosong)';
 
@@ -308,7 +354,11 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
         }
 
         reportUrl.searchParams.set('section', isReportGenerator ? 'laporan' : 'analisis');
-        form.querySelectorAll('select[name]').forEach((select) => {
+        // Medan per_page berada di sebelah ringkasan dan dikaitkan kepada borang melalui atribut form.
+        const selects = listChanged
+            ? reportListFilterNames.map((name) => form.elements.namedItem(name))
+            : form.querySelectorAll('select[name]');
+        selects.forEach((select) => {
             if (select.disabled) {
                 reportUrl.searchParams.delete(select.name);
             } else {
@@ -320,7 +370,7 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
             reportUrl.searchParams.delete(form.dataset.reportResetPage);
         }
         syncHiddenFilters();
-        loadReportPanel(panelId);
+        loadReportPanel(panelId, listChanged);
     });
 
     retryButton.addEventListener('click', () => {

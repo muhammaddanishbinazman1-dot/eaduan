@@ -1,3 +1,5 @@
+import { scheduleSubmitRecovery } from './submit-recovery.js';
+
 // Sembunyikan sandaran teks semasa alert dipaparkan, dan pulihkan jika alert gagal.
 export async function showAssetFeedback(showSystemAlert, document, validationErrors = []) {
     const feedback = [
@@ -193,6 +195,54 @@ function initAssetDetailComplaintFilter(Swal) {
             }
             request.abort();
         }
+    });
+}
+
+export function initAssetSubmitLoading(browser = window) {
+    const pendingForms = new Map();
+
+    // Sekat penghantaran berulang supaya dialog pengesahan tidak terbuka semula.
+    browser.addEventListener('submit', (event) => {
+        if (pendingForms.has(event.target)) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+    }, true);
+
+    // Paparkan tanda sedang diproses selepas semakan borang dan pengesahan SweetAlert.
+    browser.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (event.defaultPrevented || form.tagName !== 'FORM' || form.method !== 'post') {
+            return;
+        }
+
+        // Jika borang dihantar tanpa klik terus pada butang, cari butang yang ditandakan dalam borang itu.
+        const button = event.submitter ?? form.querySelector('button[data-asset-submit]');
+        if (!button?.matches('button[data-asset-submit]') || button.disabled) {
+            return;
+        }
+
+        const clearRecovery = scheduleSubmitRecovery(form, browser);
+        pendingForms.set(form, { button, originalText: button.textContent, clearRecovery });
+        // Tandakan butang sebagai sibuk sambil mengekalkan fokus papan kekunci.
+        button.setAttribute('aria-disabled', 'true');
+        button.setAttribute('aria-busy', 'true');
+        button.textContent = 'Sedang diproses…';
+    });
+
+    // Jika pelayar memaparkan semula halaman daripada cache selepas tekan Kembali, pulihkan teks asal butang.
+    browser.addEventListener('pageshow', (event) => {
+        if (!event.persisted) {
+            return;
+        }
+
+        for (const { button, originalText, clearRecovery } of pendingForms.values()) {
+            clearRecovery();
+            button.textContent = originalText;
+            button.removeAttribute('aria-disabled');
+            button.removeAttribute('aria-busy');
+        }
+        pendingForms.clear();
     });
 }
 
@@ -472,6 +522,7 @@ export function initAssetInteractions(Swal) {
     // Paparkan pautan kategori biasa jika JavaScript belum tersedia.
     if (document.body?.classList?.contains('asset-page')) {
         document.body.classList.add('asset-mobile-filters-ready');
+        initAssetSubmitLoading();
     }
 
     document.addEventListener('click', (event) => {

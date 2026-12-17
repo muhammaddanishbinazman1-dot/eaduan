@@ -2456,7 +2456,6 @@ class AssetManagementTest extends TestCase
             $assetsWithSingleComplaintSelected->firstWhere('asset_ID', 'ICT-1001')->complaint_filter
         );
         $singleAssetComplaintResponse->assertSee('name="detail_complaint_id[ICT-1001]"', false);
-        $defaultCategoryResponse->assertDontSee('Tarikh luput lesen:');
 
         $licenseAssetsResponse = $this->withSession($this->managerSession())
             ->get(route('asset.index', ['category' => 'license']));
@@ -2478,7 +2477,17 @@ class AssetManagementTest extends TestCase
         $mainAssetsResponse = $this->withSession($this->managerSession())
             ->get(route('asset.index', ['category' => 'main']));
 
-        $mainAssetsResponse->assertDontSee('Tarikh luput lesen:');
+        foreach ([$defaultCategoryResponse, $mainAssetsResponse] as $mainPage) {
+            $document = new \DOMDocument;
+            @$document->loadHTML($mainPage->getContent());
+            $xpath = new \DOMXPath($document);
+            $table = '//table[contains(concat(" ", normalize-space(@class), " "), " asset-table-main ")]';
+
+            $this->assertSame(1, $xpath->query($table)->length);
+            // Medan lesen kekal tersedia dalam dialog tambah aset dan berada di luar jadual Aset Utama.
+            $this->assertSame(0, $xpath->query($table.'//*[self::th or self::td][contains(normalize-space(), "Tarikh luput lesen")]')->length);
+            $this->assertSame(1, $xpath->query('//div[@id="assetLicenseFields"][@hidden]//input[@id="expiration_date"]')->length);
+        }
     }
 
     public function test_maintenance_overview_separates_complaints_by_actual_cost(): void
@@ -3518,7 +3527,7 @@ class AssetManagementTest extends TestCase
         $page->assertSeeInOrder([
             '>Kemaskini</button>',
             'data-sweet-alert-delete',
-            '<button type="submit" class="urus-btn staff-delete">Padam</button>',
+            '<button type="submit" class="urus-btn staff-delete" data-asset-submit>Padam</button>',
         ], false);
         $this->post(route('asset.destroy'), ['aksi' => 'padam_aset', 'asset_ID' => 'DISPOSAL-1'])
             ->assertSessionHasErrors(['asset' => 'Aset tidak boleh dipadam kerana mempunyai rekod pelupusan.'])

@@ -316,7 +316,13 @@
                     >
                         Batal
                     </button>
-                    <button type="submit" class="urus-btn">Simpan</button>
+                    <button
+                        type="submit"
+                        class="urus-btn"
+                        data-staff-submit
+                        data-submit-loading
+                        data-loading-text="Sedang diproses..."
+                    >Simpan</button>
                 </div>
             </form>
         </dialog>

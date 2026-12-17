@@ -8,6 +8,7 @@ import { initPortalHeader } from './portal-header.js';
 import { initPortalNotifications } from './portal-notifications.js';
 import { initNoticeAttachments } from './notice-attachments.js';
 import { initPortalSearch } from './portal-search.js';
+import { initPortalSubmitLoading } from './portal-submit-loading.js';
 import { initAssetComplaintOptionLabels, initAssetInteractions, readAssetEditValues, showAssetFeedback } from './asset-interactions.js';
 import { initReportAnalysis, initReportRows } from './report/index.js';
 import { createSystemAlertQueue } from './system-alerts.js';
@@ -105,6 +106,7 @@ if (noticeSuccessMessage && !document.body.classList.contains('staff-page')) {
 
 if (document.body.classList.contains('staff-page')) {
     initNoticeAttachments(showSystemAlert);
+    initPortalSubmitLoading(document, window);
     // Buka semula dialog notis sebelum SweetAlert supaya fokus kekal dalam dialog.
     const noticeDialog = document.querySelector('#noticeDialog[data-reopen]');
     noticeDialog?.showModal();

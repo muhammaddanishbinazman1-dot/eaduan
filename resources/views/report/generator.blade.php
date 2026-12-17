@@ -5,6 +5,9 @@
         <p><span class="dashboard-desktop-label">Borang KEW.PA-10 ialah untuk aduan aset alih. Butiran yang tiada perlu dilengkapkan secara manual.</span><span class="dashboard-mobile-only">Borang KEW.PA-10</span></p>
         <form method="get" action="{{ route('report.index') }}" data-report-fragment="reportGenerator" data-report-reset-page="reports_page">
             <input type="hidden" name="section" value="laporan">
+            @foreach ($panel['reportListParameters'] as $name => $value)
+                <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+            @endforeach
             <div class="report-fields">
                 <label>Jenis borang
                     <select name="form_type">
@@ -47,6 +50,9 @@
             <form method="post" action="{{ route('report.generated.store') }}" class="report-fields report-submit">
                 @csrf
                 <input type="hidden" name="form_type" value="{{ $panel['formType'] }}">
+                @foreach ($panel['reportListParameters'] as $name => $value)
+                    <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                @endforeach
                 @if ($panel['details'])
                     <input type="hidden" name="asset_id" value="{{ $details->asset_ID }}">
                     <input type="hidden" name="complaint_id" value="{{ $details->c_ID }}">
@@ -63,15 +69,45 @@
     @endcan
 
     <div class="report-card">
-        <h2>Senarai Laporan</h2>
+        <div class="report-list-heading">
+            <h2>Senarai Laporan</h2>
+            {{-- Borang GET ini mengekalkan pilihan penjana semasa menukar paparan senarai. --}}
+            <form id="report-list-filters" method="get" action="{{ route('report.index') }}"
+                data-report-fragment="reportGenerator" data-report-list-filters data-report-reset-page="reports_page">
+                <input type="hidden" name="section" value="laporan">
+                <input type="hidden" name="form_type" value="{{ $panel['formType'] }}">
+                @if ($panel['assetId'] !== null)
+                    <input type="hidden" name="asset_id" value="{{ $panel['assetId'] }}">
+                @endif
+                @if ($panel['complaintId'] !== null)
+                    <input type="hidden" name="complaint_id" value="{{ $panel['complaintId'] }}">
+                @endif
+                <select name="sort" class="report-list-filter" aria-label="Susun laporan mengikut turutan dijana">
+                    <option value="asc" @selected($panel['reportSort'] === 'asc')>Menaik</option>
+                    <option value="desc" @selected($panel['reportSort'] === 'desc')>Menurun</option>
+                </select>
+                <noscript><button type="submit" class="report-year-button">Papar</button></noscript>
+            </form>
+        </div>
+        @php($reports = $panel['reports'])
         <div class="report-table-wrap">
             <table role="table" class="report-table">
-                <thead role="rowgroup"><tr role="row"><th role="columnheader">Nama laporan</th><th role="columnheader">Dijana pada</th><th role="columnheader">Jenis borang</th><th role="columnheader">Tindakan</th></tr></thead>
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th role="columnheader" scope="col">Bil.</th>
+                        <th role="columnheader">Nama laporan</th>
+                        <th role="columnheader">Dijana pada</th>
+                        <th role="columnheader">Jenis borang</th>
+                        <th role="columnheader">Tindakan</th>
+                    </tr>
+                </thead>
                 <tbody role="rowgroup">
                     {{-- Pautan nama membuka borang semakan. Ikon pencetak menandakan permintaan cetak. --}}
-                    @forelse ($panel['reports'] as $record)
+                    @forelse ($reports as $record)
                         @php($reportUrl = route('report.generated.show', $record->id))
                         <tr role="row" data-report-open-row>
+                            {{-- Nombor baris bersambung apabila berpindah halaman. --}}
+                            <td role="cell" data-label="Bil.">{{ str_pad((string) ($reports->firstItem() + $loop->index), 2, '0', STR_PAD_LEFT) }}</td>
                             <td role="cell" data-label="Nama laporan" data-card-field="title">
                                 <a href="{{ $reportUrl }}" target="_blank" rel="noopener" data-report-open>{{ $record->name }}</a>
                             </td>
@@ -105,6 +141,9 @@
                                         @csrf
                                         @method('DELETE')
                                         <input type="hidden" name="reports_page" value="{{ $panel['reports']->currentPage() }}">
+                                        @foreach ($panel['reportListParameters'] as $name => $value)
+                                            <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                                        @endforeach
                                         <button class="urus-btn report-delete" type="submit" aria-label="Padam {{ $record->name }}" title="Padam">
                                             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                                 <path d="M3 6h18M8 6V4h8v2"/>
@@ -119,21 +158,33 @@
                             </td>
                         </tr>
                     @empty
-                        <tr role="row"><td role="cell" colspan="4">Belum ada laporan dijana.</td></tr>
+                        <tr role="row"><td role="cell" colspan="5">Belum ada laporan dijana.</td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
         {{-- Ringkasan rekod dan pagination seragam dengan halaman portal lain. --}}
-        @php($reports = $panel['reports'])
         @php($current = $reports->currentPage())
         @php($last = $reports->lastPage())
         <div class="record-pagination-bar">
+            <div class="report-list-summary">
+                @if ($reports->total() > 0)
+                    <p class="record-pagination-summary">
+                        Papar {{ $reports->firstItem() }} hingga {{ $reports->lastItem() }}
+                        daripada {{ $reports->total() }} jumlah keseluruhan rekod
+                    </p>
+                @else
+                    <p class="record-pagination-summary">Tiada rekod untuk dipaparkan.</p>
+                @endif
+                {{-- Kekal di sebelah ringkasan, tetapi dihantar bersama pilihan susunan. --}}
+                <select name="per_page" form="report-list-filters" class="report-list-filter" aria-label="Rekod setiap halaman">
+                    @foreach ($panel['reportPageSizes'] as $pageSize)
+                        <option value="{{ $pageSize }}" @selected($reports->perPage() === $pageSize)>{{ $pageSize }}</option>
+                    @endforeach
+                </select>
+            </div>
+
             @if ($reports->total() > 0)
-                <p class="record-pagination-summary">
-                    Papar {{ $reports->firstItem() }} hingga {{ $reports->lastItem() }}
-                    daripada {{ $reports->total() }} jumlah keseluruhan rekod
-                </p>
                 <nav class="record-pagination-nav" aria-label="Navigasi halaman laporan">
                     @if ($current > 1)
                         <a class="record-pagination-control" href="{{ $reports->url(1) }}" title="Halaman pertama" aria-label="Halaman pertama">«</a>
@@ -158,8 +209,6 @@
                         <span class="record-pagination-control is-disabled" title="Halaman terakhir" aria-label="Halaman terakhir" aria-disabled="true">»</span>
                     @endif
                 </nav>
-            @else
-                <p class="record-pagination-summary">Tiada rekod untuk dipaparkan.</p>
             @endif
         </div>
     </div>

@@ -280,7 +280,7 @@
                 >
                     Batal
                 </button>
-                <button type="submit" class="urus-btn">Simpan Aset</button>
+                @include('asset.submit-button', ['label' => 'Simpan Aset'])
             </div>
         </form>
     </dialog>

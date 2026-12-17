@@ -179,7 +179,7 @@
                                     type="text"
                                     name="c_description"
                                     maxlength="{{ $maxDescriptionLength }}"
-                                    placeholder="Sila terangkan masalah dengan terperinci"
+                                    placeholder="Terangkan Masalah"
                                     required
                                     value="{{ old('c_description') }}"
                                     aria-invalid="{{ $errors->has('c_description') ? 'true' : 'false' }}"

@@ -231,6 +231,92 @@ test('search failure shows an alert without an inline duplicate', async (t) => {
     assert.equal(status.textContent, '');
 });
 
+test('list filters roll back only the latest failed request and preserve page-size focus on success', async (t) => {
+    const globals = { document: globalThis.document, window: globalThis.window, fetch: globalThis.fetch, FormData: globalThis.FormData, DOMParser: globalThis.DOMParser };
+    t.after(() => Object.assign(globalThis, globals));
+    t.mock.method(console, 'error', () => {});
+
+    const listeners = {};
+    const body = {};
+    const sort = { name: 'sort', value: 'asc', addEventListener: (name, callback) => { listeners[name] = callback; } };
+    const form = {
+        id: 'filters',
+        action: 'http://localhost/aset',
+        dataset: { resultsTarget: 'results' },
+        querySelector: () => null,
+        querySelectorAll: () => [sort],
+        addEventListener: (name, callback) => { listeners[name] = callback; },
+    };
+    const makePageSize = (value) => ({
+        value,
+        focus(options) {
+            assert.deepEqual(options, { preventScroll: true });
+            document.activeElement = this;
+        },
+    });
+    let pageSize = makePageSize('10');
+    const results = {
+        id: 'results',
+        querySelector: () => pageSize,
+        set innerHTML(value) {
+            if (document.activeElement === pageSize) {
+                document.activeElement = body;
+            }
+            pageSize = makePageSize(value);
+        },
+    };
+    globalThis.document = {
+        body,
+        activeElement: body,
+        querySelectorAll: (selector) => selector === '[data-auto-submit-search]' ? [form] : [],
+        getElementById: () => results,
+        addEventListener() {},
+    };
+    globalThis.window = {
+        location: { origin: 'http://localhost' }, clearTimeout() {}, history: { replaceState() {} },
+    };
+    globalThis.FormData = class {
+        forEach(callback) { callback(sort.value, 'sort'); callback(pageSize.value, 'per_page'); }
+    };
+    globalThis.DOMParser = class {
+        parseFromString(value) { return { getElementById: (id) => id === results.id ? { innerHTML: value } : null }; }
+    };
+    const requests = [];
+    globalThis.fetch = (_, { signal }) => new Promise((resolve, reject) => requests.push({ signal, resolve, reject }));
+    const alerts = [];
+    initPortalSearch(async ({ title }) => { alerts.push(title); });
+    const submitSize = () => listeners.submit({ preventDefault() {} });
+    const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+    sort.value = 'desc';
+    listeners.change();
+    pageSize.value = '25';
+    submitSize();
+    assert.equal(requests[0].signal.aborted, true);
+    requests[0].reject(new Error('Old response'));
+    await flush();
+    assert.deepEqual([sort.value, pageSize.value], ['desc', '25']);
+
+    requests[1].resolve({ ok: false, status: 503 });
+    await flush();
+    assert.deepEqual([sort.value, pageSize.value], ['asc', '10']);
+    assert.deepEqual(alerts, ['Carian gagal']);
+
+    pageSize.value = '25';
+    document.activeElement = pageSize;
+    submitSize();
+    requests[2].resolve({ ok: true, text: async () => '25' });
+    await flush();
+    assert.equal(document.activeElement, pageSize);
+
+    pageSize.value = '50';
+    submitSize();
+    document.activeElement = sort;
+    requests[3].resolve({ ok: true, text: async () => '50' });
+    await flush();
+    assert.equal(document.activeElement, sort);
+});
+
 test('pagination arrows update results and history while preserving the search query', async (t) => {
     const originals = {
         document: globalThis.document,

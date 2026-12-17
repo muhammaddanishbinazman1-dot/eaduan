@@ -7,7 +7,26 @@
     @unless ($isPdf ?? false)
         @include('partials.portal-session-guard')
     @endunless
-    @php($isBlankForm = ($report->form_type ?? null) === 'KEW.PA-10(Kosong)')
+    @php
+        $isBlankForm = ($report->form_type ?? null) === 'KEW.PA-10(Kosong)';
+        $extraPrintRows = 0;
+        if (! $isBlankForm) {
+            // Anggarkan ruang balutan lajur nilai sebelum menambah jarak pada cetakan A4.
+            $printValues = [
+                $details->asset_type ?: $details->asset_name,
+                $details->asset_ID,
+                $details->asset_owner ?? '',
+                $details->c_description,
+                $details->nama.' - '.$details->c_reporter_position,
+                $details->staff_review,
+                $details->reviewer_name.' - '.$details->reviewer_position,
+            ];
+            foreach ($printValues as $printValue) {
+                $extraPrintRows += intdiv(max(0, mb_strwidth(trim((string) $printValue)) - 1), 42);
+            }
+        }
+        $extraPrintSpacing = max(0, 15 - $extraPrintRows);
+    @endphp
     <style>
         @page { size: A4; margin: 0.8cm 1cm; }
         body { font: 15px Arial, sans-serif; color: #111; margin: 24px auto; max-width: 800px; padding: 0 20px; }
@@ -37,7 +56,6 @@
             .fields td { padding-bottom: 30px; }
             .signature { margin-top: 54px; }
         @endif
-        @media print { body { margin: 0; padding: 0; } .controls { display: none; } }
         @unless ($isPdf ?? false)
             /* Ruang medan disesuaikan untuk mobile device sahaja, bukan cetakan. */
             @media screen and (max-width: 700px) {
@@ -48,19 +66,33 @@
                 .signature { max-width: 100%; }
             }
         @endunless
-        @if ($isPdf ?? false)
-            body { font-family: DejaVu Sans, sans-serif; font-size: 14px; margin: 0; padding: 0; }
-            /* Jarak baris mengimbangi label yang kini kurang terbalut pada kertas A4. */
-            .fields td { padding-bottom: 14px; text-align: left; }
-            /* Dompdf mengira lebar peratus untuk jadual tetap. Simpan ruang terbesar untuk nilai. */
-            .field-number { width: 4%; }
-            .field-label { width: 42%; }
-            .field-colon { width: 3%; }
-            .field-value { width: 51%; }
-            @if ($isBlankForm)
-                .fields td { padding-bottom: 16px; }
+    </style>
+    {{-- Kongsi ukuran A4 antara cetakan pelayar dan PDF. Paparan skrin menggunakan gaya di atas. --}}
+    <style @unless ($isPdf ?? false) media="print" @endunless>
+        body {
+            font-size: {{ $isBlankForm ? '10pt' : '9.5pt' }};
+            line-height: {{ $isBlankForm ? '12pt' : '11pt' }};
+            margin: 0;
+            padding: 0;
+            max-width: none;
+            @if ($isPdf ?? false)
+                font-family: DejaVu Sans, sans-serif;
             @endif
-        @endif
+        }
+        header { padding-bottom: 3pt; }
+        header img { width: 36pt; }
+        h1 { font-size: 14pt; line-height: 17pt; margin: 3pt 0; }
+        h2 { font-size: 11pt; line-height: 14pt; margin: 0 0 3pt; page-break-after: avoid; }
+        p, .decision { margin: 3pt 0; }
+        .form-section { margin-top: {{ $isBlankForm ? 6 : 6 + intdiv($extraPrintSpacing, 3) }}pt; }
+        .fields td { padding-bottom: {{ $isBlankForm ? 13 : 3 + $extraPrintSpacing }}pt; text-align: left; }
+        .field-number { width: 4%; }
+        .field-label { width: 39%; }
+        .field-colon { width: 3%; }
+        .field-value { width: 54%; }
+        .signature { margin-top: {{ $isBlankForm ? 24 : 11 + intdiv($extraPrintSpacing, 2) }}pt; page-break-inside: avoid; }
+        .signature-field { margin-top: 4pt; }
+        .controls { display: none; }
     </style>
 </head>
 <body>

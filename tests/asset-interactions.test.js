@@ -2,7 +2,130 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { initAssetComplaintOptionLabels, initAssetInteractions, showAssetFeedback } from '../resources/js/asset-interactions.js';
+import { initAssetComplaintOptionLabels, initAssetInteractions, initAssetSubmitLoading, showAssetFeedback } from '../resources/js/asset-interactions.js';
+
+function setupAssetSubmitLoading() {
+    const listeners = {};
+    initAssetSubmitLoading({
+        addEventListener(name, callback, capture = false) {
+            listeners[capture ? 'captureSubmit' : name] = callback;
+        },
+        setTimeout() {},
+        clearTimeout() {},
+    });
+
+    const attributes = new Map();
+    const button = {
+        textContent: 'Simpan Kemaskini',
+        matches: (selector) => selector === 'button[data-asset-submit]',
+        setAttribute: (name, value) => attributes.set(name, value),
+        removeAttribute: (name) => attributes.delete(name),
+    };
+    const form = {
+        tagName: 'FORM',
+        method: 'post',
+        querySelector: () => button,
+    };
+    const dispatch = ({ target = form, submitter = button, cancelBeforeWindow = false } = {}) => {
+        const event = {
+            target,
+            submitter,
+            defaultPrevented: false,
+            propagationStopped: false,
+            preventDefault() { this.defaultPrevented = true; },
+            stopPropagation() { this.propagationStopped = true; },
+        };
+
+        listeners.captureSubmit(event);
+        if (!event.propagationStopped) {
+            if (cancelBeforeWindow) {
+                event.preventDefault();
+            }
+            listeners.submit(event);
+        }
+
+        return event;
+    };
+
+    return { attributes, button, dispatch, form, restore: listeners.pageshow };
+}
+
+test('spinner aset bermula selepas pengesahan dan menyokong requestSubmit tanpa butang', () => {
+    const { attributes, button, dispatch } = setupAssetSubmitLoading();
+
+    dispatch({ cancelBeforeWindow: true });
+    assert.equal(button.textContent, 'Simpan Kemaskini');
+    assert.equal(attributes.has('aria-busy'), false);
+
+    const confirmed = dispatch({ submitter: null });
+    assert.equal(confirmed.defaultPrevented, false);
+    assert.equal(attributes.get('aria-busy'), 'true');
+    assert.equal(button.textContent, 'Sedang diproses…');
+});
+
+test('spinner aset menyekat penghantaran berulang dan memulihkan butang selepas kembali', () => {
+    const { attributes, button, dispatch, restore } = setupAssetSubmitLoading();
+    dispatch();
+
+    const duplicate = dispatch();
+    assert.equal(duplicate.defaultPrevented, true);
+    assert.equal(duplicate.propagationStopped, true);
+    assert.equal(attributes.get('aria-disabled'), 'true');
+
+    restore({ persisted: false });
+    assert.equal(attributes.get('aria-busy'), 'true');
+
+    restore({ persisted: true });
+    assert.equal(button.textContent, 'Simpan Kemaskini');
+    assert.equal(attributes.size, 0);
+    assert.equal(dispatch().defaultPrevented, false);
+});
+
+test('spinner aset mengecualikan borang GET dan butang tanpa tanda simpan', () => {
+    const { attributes, button, dispatch, form } = setupAssetSubmitLoading();
+
+    dispatch({ target: { ...form, method: 'get' } });
+    dispatch({ submitter: { matches: () => false } });
+
+    assert.equal(button.textContent, 'Simpan Kemaskini');
+    assert.equal(attributes.size, 0);
+});
+
+test('asset scroll compares equivalent list options without crossing pages or filters', () => {
+    const blade = readFileSync(new URL('../resources/views/asset/interactions.blade.php', import.meta.url), 'utf8');
+    const normalize = blade.match(/function normalizeAssetListPositionUrl\(value\) \{[\s\S]*?\n\}/)?.[0];
+    const load = blade.match(/window\.addEventListener\('load', function \(\) \{[\s\S]*?\n\}\);/)?.[0];
+    assert.ok(normalize);
+    assert.ok(load);
+
+    for (const [saved, current, expected] of [
+        ['?category=main&q=QA&status=all&sort=desc&per_page=10&page=1', '?q=QA', 480],
+        ['?category=network&sort=asc&per_page=25&q=QA', '?q=QA&per_page=25&category=network', 480],
+        ['?page=2&per_page=25', '?per_page=25', 0],
+        ['?status=Baik&sort=asc', '?sort=asc', 0],
+        ['?complaint_id[QA-01]=1', '?complaint_id[QA-01]=2', 0],
+        ['?category=network&sort=desc', '?category=network', 0],
+    ]) {
+        const panel = { scrollTop: 0 };
+        let restore;
+        runInNewContext(`${normalize}\n${load}`, {
+            URL,
+            window: {
+                location: new URL('/aset' + current, 'http://localhost'),
+                addEventListener: (_, callback) => { restore = callback; },
+                scrollTo() {},
+            },
+            assetScrollPanel: panel,
+            assetScrollStorageKey: 'qa',
+            sessionStorage: {
+                getItem: () => JSON.stringify({ url: '/aset' + saved, panelY: 480, savedAt: Date.now() }),
+                removeItem() {},
+            },
+        });
+        restore();
+        assert.equal(panel.scrollTop, expected, saved + ' → ' + current);
+    }
+});
 
 test('label aduan belum selesai hanya muncul pada mobile dan dipulihkan selepas pilihan diganti', (t) => {
     const originals = {
@@ -302,6 +425,7 @@ function setupForm({ category = 'main', status = 'Dilupuskan', originalStatus = 
     };
     const disposalDialog = { showModal: () => { form.disposalDialogOpened = true; } };
     globalThis.window = {
+        addEventListener() {},
         fetch: async (url, options) => {
             form.requested.push([url, options.headers['X-Asset-Dialog']]);
             return { ok: true, text: async () => '<dialog id="assetDisposalDialog"></dialog>' };
@@ -311,7 +435,7 @@ function setupForm({ category = 'main', status = 'Dilupuskan', originalStatus = 
     globalThis.document = {
         getElementById: (id) => elements[id],
         createElement: () => ({ content: { querySelector: () => disposalDialog } }),
-        body: { append() {} },
+        body: { classList: { contains: (name) => name === 'asset-page', add() {} }, append() {} },
         addEventListener() {},
     };
     globalThis.FormData = class {

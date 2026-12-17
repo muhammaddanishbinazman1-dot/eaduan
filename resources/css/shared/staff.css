@@ -275,6 +275,37 @@
     gap: 8px;
     margin-top: 20px;
 }
+
+.staff-dialog-actions [data-submit-loading][aria-busy="true"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5em;
+    cursor: progress;
+}
+
+.staff-dialog-actions [data-submit-loading][aria-busy="true"]::before {
+    content: "";
+    flex: none;
+    width: 1em;
+    height: 1em;
+    border: 0.15em solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .staff-dialog-actions [data-submit-loading][aria-busy="true"]::before {
+        animation: staff-submit-spin 0.75s linear infinite;
+    }
+}
+
+@keyframes staff-submit-spin {
+    to {
+        transform: rotate(1turn);
+    }
+}
+
 .staff-body {
     flex: 1 0 auto;
     display: flex;
