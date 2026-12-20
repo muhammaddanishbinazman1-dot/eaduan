@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -27,14 +29,43 @@ class DashboardControllerTest extends TestCase
             ->assertViewHasAll([
                 'jumlahAduan' => 2,
                 'aduanBaru' => 1,
-                'dalamSelenggara' => 0,
-                'dalamGantian' => 0,
+                'sedangDiproses' => 0,
                 'selesai' => 1,
                 'asetDilupuskan' => 1,
             ]);
         $recent = $response->viewData('aduanTerkini');
         $this->assertSame([2, 1], $recent->pluck('c_ID')->all());
         $this->assertSame(['Baru', 'Selesai'], $recent->pluck('status_semasa')->all());
+    }
+
+    public function test_summary_cards_link_to_the_corresponding_list_filters(): void
+    {
+        $this->createDashboardTables();
+        $this->createDashboardRecords();
+
+        $response = $this->withSession(['Staff_ID' => 1, 'last_activity' => time()])
+            ->get(route('staff.dashboard'))
+            ->assertOk();
+
+        $document = new DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new DOMXPath($document);
+        $links = $xpath->query('//div[@class="chiprow"]/a[@class="chip"]');
+        $destinations = [
+            'Jumlah keseluruhan aduan' => route('complaint.index', ['status' => 'all', 'sort' => 'asc']),
+            'Aduan Baru' => route('complaint.index', ['status' => 'new']),
+            'Aduan Sedang Diproses (Diselenggara)' => route('complaint.index', ['status' => 'processing']),
+            'Aduan Selesai (Siap)' => route('complaint.index', ['status' => 'completed']),
+            'Aset Utama Dilupuskan' => route('asset.index', ['status' => 'Dilupuskan']),
+        ];
+
+        $this->assertCount(count($destinations), $links);
+        foreach ($links as $link) {
+            $label = $xpath->evaluate('normalize-space(div[@class="l"])', $link);
+            $this->assertArrayHasKey($label, $destinations);
+            $this->assertSame($destinations[$label], $link->getAttribute('href'));
+            unset($destinations[$label]);
+        }
     }
 
     public function test_recent_list_shows_four_distinct_complaints_with_the_latest_maintenance_status(): void
@@ -49,8 +80,8 @@ class DashboardControllerTest extends TestCase
             ]);
         }
         DB::table('complaint')->insert([
-            'c_ID' => 6, 'asset_ID' => 'QA-ICT', 'c_title' => 'Aduan dalam gantian',
-            'department' => 'Unit QA', 'c_date' => '2026-10-31 09:00:00',
+            ['c_ID' => 6, 'asset_ID' => 'QA-ICT', 'c_title' => 'Aduan dalam gantian', 'department' => 'Unit QA', 'c_date' => '2026-10-31 09:00:00'],
+            ['c_ID' => 7, 'asset_ID' => 'QA-ICT', 'c_title' => 'Aduan akan dijadualkan', 'department' => 'Unit QA', 'c_date' => '2026-10-31 09:00:00'],
         ]);
         DB::table('maintenance')->insert([
             ['c_ID' => 3, 'asset_ID' => 'QA-ICT', 'm_status' => 'Dalam Proses Penyelenggaraan'],
@@ -61,16 +92,17 @@ class DashboardControllerTest extends TestCase
             ['c_ID' => 5, 'asset_ID' => 'QA-ICT', 'm_status' => 'Selesai'],
             ['c_ID' => 5, 'asset_ID' => 'QA-OTHER', 'm_status' => 'Dalam Proses Penyelenggaraan'],
             ['c_ID' => 6, 'asset_ID' => 'QA-ICT', 'm_status' => 'Dalam Proses Gantian'],
+            ['c_ID' => 7, 'asset_ID' => 'QA-ICT', 'm_status' => 'Baru'],
+            ['c_ID' => 7, 'asset_ID' => 'QA-ICT', 'm_status' => 'Akan dijadualkan'],
         ]);
 
         $response = $this->withSession(['Staff_ID' => 1, 'last_activity' => time()])
             ->get(route('staff.dashboard'));
 
         $response->assertOk()->assertViewHasAll([
-            'jumlahAduan' => 6,
+            'jumlahAduan' => 7,
             'aduanBaru' => 2,
-            'dalamSelenggara' => 1,
-            'dalamGantian' => 1,
+            'sedangDiproses' => 3,
             'selesai' => 2,
         ]);
         $recent = $response->viewData('aduanTerkini');
@@ -106,6 +138,7 @@ class DashboardControllerTest extends TestCase
         Schema::create('asset', static function (Blueprint $table): void {
             $table->string('asset_ID', 40)->primary();
             $table->string('asset_type');
+            $table->string('asset_category')->default('main');
             $table->string('asset_status');
         });
         Schema::create('complaint', static function (Blueprint $table): void {

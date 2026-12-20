@@ -87,6 +87,11 @@
     font-size: 14px;
     font-weight: 700;
     vertical-align: middle;
+    text-align: center;
+}
+
+.staff-table td:nth-child(2) {
+    text-align: left;
 }
 
 /* Gunakan padanan warna status lesen untuk lencana staf. */

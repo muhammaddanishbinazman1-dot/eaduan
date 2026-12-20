@@ -264,40 +264,13 @@
                                                         <div class="urus-desc">PERIHAL: {{ $complaint->c_description }} </div>
                                                     @endif
 
-                                                    {{-- Sejarah perubahan status --}}
-                                                    @php
-                                                        $complaintAuditHistory = $auditHistory->get($complaint->maintenance_id, collect());
-                                                    @endphp
-                                                    @if ($complaintAuditHistory->isNotEmpty())
-                                                        <section class="urus-audit-history">
-                                                            <h3>Rekod perkembangan status: ({{ $complaintAuditHistory->count() }})</h3>
-                                                            <ol>
-                                                                @foreach ($complaintAuditHistory as $auditEvent)
-                                                                    <li>
-                                                                        <strong>
-                                                                            {{ $auditEvent->status_from ?? 'Aduan diterima' }}
-                                                                            &rarr;
-                                                                            {{ $auditEvent->status_to }}
-                                                                        </strong>
-                                                                        <div>
-                                                                           Diubah pada {{ \Carbon\Carbon::parse($auditEvent->changed_at)->format('d/m/Y H:i') }}
-                                                                            oleh
-                                                                            {{ $auditEvent->Staff_Name ?? ($auditEvent->status_from === null ? 'Rekod awal' : 'Staf #'.$auditEvent->Staff_ID) }}
-                                                                        </div>
-
-                                                                        @if ($auditEvent->scheduled_date_from !== $auditEvent->scheduled_date_to)
-                                                                            <div>
-                                                                                Tarikh dijadualkan:
-                                                                                {{ $auditEvent->scheduled_date_from ? \Carbon\Carbon::parse($auditEvent->scheduled_date_from)->format('d/m/Y') : '—' }}
-                                                                                {{ $auditEvent->scheduled_date_to ? \Carbon\Carbon::parse($auditEvent->scheduled_date_to)->format('d/m/Y') : '—' }}
-                                                                            </div>
-                                                                        @endif
-
-                                                                    </li>
-                                                                @endforeach
-                                                            </ol>
-                                                        </section>
-                                                    @endif
+                                                    {{-- Muatkan sejarah apabila staf membuka butiran. --}}
+                                                    <div data-complaint-history-url="{{ route('complaint.history', ['complaint' => $complaint->c_ID]) }}">
+                                                        <p data-complaint-history-status role="status"></p>
+                                                        <button type="button" class="urus-btn" data-complaint-history-retry hidden>Cuba lagi</button>
+                                                        <a href="{{ route('login.form') }}" data-complaint-history-login hidden>Log masuk semula</a>
+                                                        <div data-complaint-history-result></div>
+                                                    </div>
                                                 </div>
                                             </dialog>
                                         </td>
@@ -381,15 +354,6 @@
 
         document.addEventListener('click', function (event) {
             if (!(event.target instanceof Element)) {
-                return;
-            }
-
-            const detailsToggle = event.target.closest('.complaint-details-toggle');
-            if (detailsToggle) {
-                const dialog = document.getElementById(detailsToggle.getAttribute('aria-controls'));
-                if (dialog instanceof HTMLDialogElement && !dialog.open) {
-                    dialog.showModal();
-                }
                 return;
             }
 

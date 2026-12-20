@@ -615,6 +615,8 @@ class AssetManagementTest extends TestCase
         $this->assertSame(10, $firstPageAssets->perPage());
         $this->assertSame(10, $firstPageAssets->count());
         $this->assertSame(11, $firstPageAssets->total());
+        $this->assertSame('PAGE-01', $firstPageAssets->first()->asset_ID);
+        $this->assertSame('PAGE-10', $firstPageAssets->last()->asset_ID);
         $firstPageResponse->assertSeeText('Papar 1 hingga 10 daripada 11 jumlah keseluruhan rekod');
         $firstPageResponse->assertSeeText('1 daripada 2 halaman');
         $firstPageResponse->assertSee('<th scope="col">Bil.</th>', false);
@@ -633,6 +635,7 @@ class AssetManagementTest extends TestCase
         $secondPageAssets = $secondPageResponse->viewData('assets');
 
         $this->assertSame(1, $secondPageAssets->count());
+        $this->assertSame('PAGE-11', $secondPageAssets->sole()->asset_ID);
         $secondPageResponse->assertSeeText('Papar 11 hingga 11 daripada 11 jumlah keseluruhan rekod');
         $secondPageResponse->assertSeeText('2 daripada 2 halaman');
         $secondPageResponse->assertSee('class="asset-row-number">11</td>', false);
@@ -656,7 +659,7 @@ class AssetManagementTest extends TestCase
         $this->assertSame(25, $firstPage->perPage());
         $this->assertSame('MAIN-01', $firstPage->first()->asset_ID);
         $this->assertSame('MAIN-25', $firstPage->last()->asset_ID);
-        $this->assertSame(route('asset.index', [...$parameters, 'page' => 2]), $firstPage->nextPageUrl());
+        $this->assertSame(route('asset.index', ['category' => 'main', 'q' => 'MAIN-', 'status' => 'Baik', 'per_page' => 25, 'page' => 2]), $firstPage->nextPageUrl());
 
         $target = $this->get(route('asset.index', [...$parameters, 'open_asset' => 'MAIN-26']))
             ->assertOk()
@@ -668,7 +671,7 @@ class AssetManagementTest extends TestCase
             ->assertOk()
             ->viewData('assets');
         $this->assertSame(10, $fallback->perPage());
-        $this->assertSame('OTHER', $fallback->first()->asset_ID);
+        $this->assertSame('MAIN-01', $fallback->first()->asset_ID);
     }
 
     public function test_descending_network_target_with_missing_hardware_uses_the_sorted_page(): void
@@ -712,8 +715,8 @@ class AssetManagementTest extends TestCase
             );
         }
 
-        $complaintId = $this->createComplaint('MAIN-01', 'Aduan untuk aset halaman kedua');
-        $this->createMaintenance($complaintId, 'MAIN-01');
+        $complaintId = $this->createComplaint('MAIN-11', 'Aduan untuk aset halaman kedua');
+        $this->createMaintenance($complaintId, 'MAIN-11');
 
         $firstPage = $this->withSession($this->managerSession())
             ->get(route('asset.index', ['category' => 'main']))
@@ -726,18 +729,18 @@ class AssetManagementTest extends TestCase
         $response = $this->withSession($this->managerSession())
             ->get(route('asset.index', [
                 'category' => 'main',
-                'open_asset' => 'MAIN-01',
-                'detail_complaint_id' => ['MAIN-01' => (string) $complaintId],
+                'open_asset' => 'MAIN-11',
+                'detail_complaint_id' => ['MAIN-11' => (string) $complaintId],
             ]));
 
         $response->assertOk();
         $this->assertSame(2, $response->viewData('assets')->currentPage());
         $this->assertSame(
-            ['MAIN-01'],
+            ['MAIN-11'],
             $response->viewData('assets')->getCollection()->pluck('asset_ID')->all()
         );
         $this->assertMatchesRegularExpression(
-            '/data-asset-id="MAIN-01"\s+data-open-on-load/',
+            '/data-asset-id="MAIN-11"\s+data-open-on-load/',
             $response->getContent()
         );
         $response->assertSee('data-selected-page="complaint"', false);
@@ -821,17 +824,17 @@ class AssetManagementTest extends TestCase
         $response = $this->withSession($this->managerSession())
             ->get(route('asset.index', [
                 'category' => 'server',
-                'open_asset' => 'SERVER-01',
+                'open_asset' => 'SERVER-11',
             ]));
 
         $response->assertOk();
         $this->assertSame(2, $response->viewData('assets')->currentPage());
         $this->assertSame(
-            ['SERVER-01'],
+            ['SERVER-11'],
             $response->viewData('assets')->getCollection()->pluck('asset_ID')->all()
         );
         $this->assertMatchesRegularExpression(
-            '/data-asset-id="SERVER-01"\s+data-open-on-load/',
+            '/data-asset-id="SERVER-11"\s+data-open-on-load/',
             $response->getContent()
         );
     }
@@ -848,13 +851,13 @@ class AssetManagementTest extends TestCase
         $response = $this->withSession($this->managerSession())
             ->get(route('asset.index', [
                 'category' => 'license',
-                'goto_license' => 'LICENSE-01',
-                'open_asset' => 'LICENSE-01',
+                'goto_license' => 'LICENSE-11',
+                'open_asset' => 'LICENSE-11',
             ]));
 
         $response->assertOk();
         $this->assertSame(2, $response->viewData('assets')->currentPage());
-        $this->assertMatchesRegularExpression('/data-asset-id="LICENSE-01"\s+data-open-on-load/', $response->getContent());
+        $this->assertMatchesRegularExpression('/data-asset-id="LICENSE-11"\s+data-open-on-load/', $response->getContent());
         $response->assertSee('Maklumat lesen perisian');
     }
 
@@ -1671,21 +1674,21 @@ class AssetManagementTest extends TestCase
             $this->createAsset('ICT-'.(1000 + $assetNumber));
         }
 
-        $complaintId = $this->createComplaint('ICT-1001', 'Aduan pada halaman kedua');
-        $this->createMaintenance($complaintId, 'ICT-1001');
+        $complaintId = $this->createComplaint('ICT-1011', 'Aduan pada halaman kedua');
+        $this->createMaintenance($complaintId, 'ICT-1011');
 
         $response = $this->withSession($this->managerSession())
             ->get(route('asset.index', [
                 'category' => 'main',
                 'page' => 1,
-                'complaint_id' => ['ICT-1001' => (string) $complaintId],
+                'complaint_id' => ['ICT-1011' => (string) $complaintId],
             ]));
 
-        $response->assertSee('name="complaint_id[ICT-1001]"', false);
+        $response->assertSee('name="complaint_id[ICT-1011]"', false);
         $response->assertSee('value="'.$complaintId.'"', false);
         $response->assertDontSee('<dt>Tarikh dijadualkan</dt>', false);
         $response->assertDontSee('<dt>Tarikh penyelenggaraan</dt>', false);
-        $this->assertNull($response->viewData('assets')->firstWhere('asset_ID', 'ICT-1001'));
+        $this->assertNull($response->viewData('assets')->firstWhere('asset_ID', 'ICT-1011'));
     }
 
     public function test_two_open_complaints_display_the_asset_as_problematic(): void
@@ -2427,8 +2430,8 @@ class AssetManagementTest extends TestCase
         $defaultCategoryResponse->assertDontSee('ICT-1002');
         $defaultCategoryResponse->assertDontSee('ICT-1003');
         $defaultCategoryResponse->assertDontSee('ICT-1004');
-        $defaultCategoryResponse->assertSeeText('Jumlah keseluruhan aset ICT ialah 4');
-        $defaultCategoryResponse->assertSeeText('Jumlah langganan lesen perisian ialah 1');
+        $defaultCategoryResponse->assertSeeText('Jumlah keseluruhan aset ICT 4');
+        $defaultCategoryResponse->assertSeeText('Jumlah langganan lesen perisian 1');
 
         $defaultCategoryResponse->assertSee('Jumlah kos penyelenggaraan:');
         $defaultCategoryResponse->assertSee('RM 350.00');
@@ -2602,8 +2605,8 @@ class AssetManagementTest extends TestCase
 
         $groups = $response->viewData('maintenanceGroups');
 
-        $this->assertSame(['ICT-1005', 'ICT-1004', 'ICT-1001'], $groups['berat']['assets']->pluck('asset_ID')->all());
-        $this->assertSame(['ICT-1003', 'ICT-1001'], $groups['ringan']['assets']->pluck('asset_ID')->all());
+        $this->assertSame(['ICT-1001', 'ICT-1004', 'ICT-1005'], $groups['berat']['assets']->pluck('asset_ID')->all());
+        $this->assertSame(['ICT-1001', 'ICT-1003'], $groups['ringan']['assets']->pluck('asset_ID')->all());
         $this->assertSame([$anotherHeavyComplaintId, $firstMainComplaintId], $groups['berat']['records']->get('ICT-1001')->pluck('c_ID')->all());
         $this->assertSame([$secondMainComplaintId], $groups['ringan']['records']->get('ICT-1001')->pluck('c_ID')->all());
         $response->assertSee('data-detail-dialog="maintenance-berat-'.bin2hex('ICT-1001').'"', false);
@@ -2651,18 +2654,18 @@ class AssetManagementTest extends TestCase
         $response->assertSee('id="maintenance-ringan-page-jump-input"', false);
         $response->assertSee('aria-label="Halaman pertama Penyelenggaraan Berat"', false);
         $response->assertSee('aria-label="Halaman terakhir Penyelenggaraan Ringan"', false);
-        $this->assertMatchesRegularExpression('/<td role="cell" data-label="Bil\\.">11<\\/td>\\s*<td role="cell" data-label="Kod aset">ICT-0002<\\/td>/', $response->getContent());
-        $this->assertMatchesRegularExpression('/<td role="cell" data-label="Bil\\.">1<\\/td>\\s*<td role="cell" data-label="Kod aset">ICT-0012<\\/td>/', $response->getContent());
+        $this->assertMatchesRegularExpression('/<td role="cell" data-label="Bil\\.">11<\\/td>\\s*<td role="cell" data-label="Kod aset">ICT-0011<\\/td>/', $response->getContent());
+        $this->assertMatchesRegularExpression('/<td role="cell" data-label="Bil\\.">1<\\/td>\\s*<td role="cell" data-label="Kod aset">ICT-0001<\\/td>/', $response->getContent());
 
         $customGroups = $this->get(route('asset.index', [
-            'category' => 'maintenance', 'sort' => 'asc', 'per_page' => 25, 'page_ringan' => 1,
+            'category' => 'maintenance', 'sort' => 'desc', 'per_page' => 25, 'page_ringan' => 1,
         ]))->assertOk()->viewData('maintenanceGroups');
         foreach (['berat', 'ringan'] as $type) {
             $paginator = $customGroups[$type]['assets'];
             $this->assertSame(25, $paginator->perPage());
             $this->assertSame(12, $paginator->count());
-            $this->assertSame('ICT-0001', $paginator->first()->asset_ID);
-            $this->assertStringContainsString('sort=asc&per_page=25', $paginator->url(2));
+            $this->assertSame('ICT-0012', $paginator->first()->asset_ID);
+            $this->assertStringContainsString('sort=desc&per_page=25', $paginator->url(2));
         }
     }
 

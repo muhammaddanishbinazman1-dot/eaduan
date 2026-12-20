@@ -781,7 +781,7 @@ document.addEventListener('DOMContentLoaded', async function () {
                     '__ASSET_ID__',
                     encodeURIComponent(button.dataset.assetId)
                 );
-                document.getElementById('renewLicenseAssetId').value = button.dataset.assetId;
+                document.getElementById('renewLicenseAssetId').textContent = button.dataset.assetId;
                 document.getElementById('renewLicenseAssetIdValue').value =
                     button.dataset.assetId;
                 document.getElementById('renewLicenseVersion').value = button.dataset.renewalVersion || '';

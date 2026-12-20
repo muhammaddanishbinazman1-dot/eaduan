@@ -8,6 +8,7 @@ import { initPortalHeader } from './portal-header.js';
 import { initPortalNotifications } from './portal-notifications.js';
 import { initNoticeAttachments } from './notice-attachments.js';
 import { initPortalSearch } from './portal-search.js';
+import { initComplaintDetails } from './complaint-details.js';
 import { initPortalSubmitLoading } from './portal-submit-loading.js';
 import { initAssetComplaintOptionLabels, initAssetInteractions, readAssetEditValues, showAssetFeedback } from './asset-interactions.js';
 import { initReportAnalysis, initReportRows } from './report/index.js';
@@ -147,6 +148,9 @@ initPortalHeader();
 initPortalDeleteConfirmations(Swal);
 
 const refreshLiveSearch = initPortalSearch(showSystemAlert, syncAssetComplaintLabels);
+if (document.body.classList.contains('complaint-page')) {
+    initComplaintDetails();
+}
 initPortalNotifications(
     refreshLiveSearch,
     document.body.classList.contains('asset-page') ? refreshLiveSearch : undefined,

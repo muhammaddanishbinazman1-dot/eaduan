@@ -62,36 +62,32 @@
             {{-- Paparkan ringkasan jumlah aduan dan aset. --}}
             <div class="dash-content">
                 <h2 class="dashboard-mobile-only dashboard-summary-title">Ringkasan Maklumat</h2>
+                {{-- Pautan kad menggunakan penapis sedia ada pada halaman Aduan dan Aset. --}}
                 <div class="chiprow">
-                    <div class="chip">
-                        <div class="n">{{ $jumlahAduan }}</div>
-                        <div class="l">jumlah keseluruhan aduan</div>
-                    </div>
+                    <a class="chip" href="{{ route('complaint.index', ['status' => 'all', 'sort' => 'asc']) }}">
+                       <div class="l">Jumlah keseluruhan aduan</div> 
+                       <div class="n">{{ $jumlahAduan }}</div>
+                    </a>
 
-                    <div class="chip">
-                        <div class="n">{{ $aduanBaru }}</div>
+                    <a class="chip" href="{{ route('complaint.index', ['status' => 'new']) }}">
                         <div class="l">Aduan Baru</div>
-                    </div>
+                        <div class="n">{{ $aduanBaru }}</div>
+                    </a>
 
-                    <div class="chip">
-                        <div class="n">{{ $dalamSelenggara }}</div>
-                        <div class="l">Aduan Dalam Penyelenggaraan</div>
-                    </div>
+                    <a class="chip" href="{{ route('complaint.index', ['status' => 'processing']) }}">
+                        <div class="l">Aduan Sedang Diproses (Diselenggara)</div>
+                        <div class="n">{{ $sedangDiproses }}</div>
+                    </a>
 
-                    <div class="chip">
-                        <div class="n">{{ $dalamGantian }}</div>
-                        <div class="l">Dalam Gantian</div>
-                    </div>
-
-                    <div class="chip">
+                    <a class="chip" href="{{ route('complaint.index', ['status' => 'completed']) }}">
+                        <div class="l">Aduan Selesai (Siap)</div>
                         <div class="n">{{ $selesai }}</div>
-                        <div class="l">Aduan Selesai</div>
-                    </div>
+                    </a>
 
-                    <div class="chip">
+                    <a class="chip" href="{{ route('asset.index', ['status' => 'Dilupuskan']) }}">
+                        <div class="l">Aset Utama Dilupuskan</div>
                         <div class="n">{{ $asetDilupuskan }}</div>
-                        <div class="l">Aset Dilupuskan</div>
-                    </div>
+                    </a>
                 </div>
 
                 {{-- Pautan ke bahagian utama sistem. --}}

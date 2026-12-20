@@ -10,8 +10,10 @@
                 <input type="hidden" name="return_per_page" value="{{ $listOptions['per_page'] ?? '' }}">
 
                 <h2 id="assetLicenseRenewDialogTitle">Pembaharuan Lesen</h2>
-                <label for="renewLicenseAssetId">Kod aset</label>
-                <input id="renewLicenseAssetId" type="text" readonly>
+                <dl class="asset-reference-field">
+                    <dt>Kod aset</dt>
+                    <dd id="renewLicenseAssetId"></dd>
+                </dl>
                 <input id="renewLicenseAssetIdValue" name="asset_ID" type="hidden">
                 <input id="renewLicenseVersion" name="license_renewal_version" type="hidden">
 

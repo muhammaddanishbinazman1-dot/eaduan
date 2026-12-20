@@ -136,6 +136,30 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                     return;
                 }
 
+                let detailsControls;
+                if (!background && resultsContainer.id === 'complaintResults') {
+                    // Simpan respons yang sudah diterima sehingga staf selesai membaca butiran aduan.
+                    let dialog = resultsContainer.querySelector('.complaint-details-dialog[open]');
+                    const waitedForDialog = Boolean(dialog);
+                    while (dialog && !request.signal.aborted) {
+                        await new Promise((resolve) => {
+                            const finish = () => {
+                                dialog.removeEventListener('close', finish);
+                                request.signal.removeEventListener('abort', finish);
+                                resolve();
+                            };
+                            dialog.addEventListener('close', finish, { once: true });
+                            request.signal.addEventListener('abort', finish, { once: true });
+                        });
+                        dialog = resultsContainer.querySelector('.complaint-details-dialog[open]');
+                    }
+                    if (request.signal.aborted) return;
+
+                    if (waitedForDialog && resultsContainer.contains(document.activeElement)) {
+                        detailsControls = document.activeElement.closest('.complaint-details-toggle')?.getAttribute('aria-controls');
+                    }
+                }
+
                 const serverMarkup = updatedResults.innerHTML;
                 if (background) {
                     // Bandingkan label dalam paparan yang sama supaya Reverb tidak menggantikan senarai yang serupa.
@@ -148,6 +172,13 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                     // Pulihkan fokus hanya jika kawalan yang diganti masih memegangnya.
                     if (hadPageSizeFocus && document.activeElement === document.body) {
                         getPageSizeField()?.focus({ preventScroll: true });
+                    }
+                    // Pulihkan fokus selepas jadual lama diganti. Guna carian jika aduan tiada lagi.
+                    if (detailsControls && document.activeElement === document.body) {
+                        const detailsButton = resultsContainer.querySelector(
+                            `.complaint-details-toggle[aria-controls="${CSS.escape(detailsControls)}"]`
+                        );
+                        (detailsButton ?? searchInput)?.focus({ preventScroll: true });
                     }
                 }
                 if (resultsContainer.dataset?.livePage && updatedResults.dataset?.livePage) {

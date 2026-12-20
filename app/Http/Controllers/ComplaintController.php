@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Events\StaffNotificationUpdated;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -84,7 +86,13 @@ class ComplaintController extends Controller
         // Cari dan tapis aduan bersama maklumat aset dan penyelenggaraan.
         $complaintQuery = DB::table('complaint as c')
             ->leftJoin('asset as a', 'c.asset_ID', '=', 'a.asset_ID')
-            ->leftJoin('maintenance as m', 'm.c_ID', '=', 'c.c_ID')
+            ->leftJoin('maintenance as m', function (JoinClause $join): void {
+                // Pilih rekod terkini bagi aduan dan aset yang sama sebelum menapis senarai.
+                $join->where('m.m_ID', '=', DB::table('maintenance as latest_m')
+                    ->selectRaw('MAX(latest_m.m_ID)')
+                    ->whereColumn('latest_m.c_ID', 'c.c_ID')
+                    ->whereColumn('latest_m.asset_ID', 'c.asset_ID'));
+            })
             ->leftJoin('staff as s', 's.Staff_ID', '=', 'm.Staff_ID')
             ->select(
                 'c.*',
@@ -145,38 +153,9 @@ class ComplaintController extends Controller
             ->appends($sortDirection === 'desc' ? ['sort' => 'desc'] : [])
             ->appends($rekodSetiapMuka !== 10 ? ['per_page' => $rekodSetiapMuka] : []);
 
-        // Ambil sejarah hanya untuk aduan yang dipaparkan pada halaman ini.
-        $maintenanceIds = $complaints->getCollection()
-            ->pluck('maintenance_id')
-            ->filter()
-            ->all();
-
-        $auditHistory = DB::table('maintenance_status_history as h')
-            ->leftJoin('staff as s', 's.Staff_ID', '=', 'h.Staff_ID')
-            ->whereIn('h.maintenance_id', $maintenanceIds)
-            ->where(function ($query): void {
-                $query->whereNull('h.change_type')
-                    ->orWhereIn('h.change_type', ['status', 'status_and_details']);
-            })
-            ->select(
-                'h.maintenance_id',
-                'h.status_from',
-                'h.status_to',
-                'h.scheduled_date_from',
-                'h.scheduled_date_to',
-                'h.Staff_ID',
-                'h.changed_at',
-                's.Staff_Name'
-            )
-            ->orderByDesc('h.changed_at')
-            ->orderByDesc('h.id')
-            ->get()
-            ->groupBy('maintenance_id');
-
         $view = view('complaint.index', array_merge(
             compact(
                 'complaints',
-                'auditHistory',
                 'staffRole',
                 'carian',
                 'goto',
@@ -189,6 +168,39 @@ class ComplaintController extends Controller
         ));
 
         return $liveListRefresh ? $view->fragments() : $view;
+    }
+
+    public function history(string $complaint): View
+    {
+        abort_unless(DB::table('complaint')->where('c_ID', $complaint)->exists(), 404);
+
+        // Ambil sejarah bagi satu aduan dan aset yang sepadan apabila butiran dibuka.
+        $auditHistory = DB::table('maintenance_status_history as h')
+            ->join('maintenance as m', 'm.m_ID', '=', 'h.maintenance_id')
+            ->join('complaint as c', function (JoinClause $join): void {
+                $join->on('c.c_ID', '=', 'm.c_ID')
+                    ->on('c.asset_ID', '=', 'm.asset_ID');
+            })
+            ->leftJoin('staff as s', 's.Staff_ID', '=', 'h.Staff_ID')
+            ->where('m.c_ID', $complaint)
+            ->where(function ($query): void {
+                $query->whereNull('h.change_type')
+                    ->orWhereIn('h.change_type', ['status', 'status_and_details']);
+            })
+            ->select(
+                'h.status_from',
+                'h.status_to',
+                'h.scheduled_date_from',
+                'h.scheduled_date_to',
+                'h.Staff_ID',
+                'h.changed_at',
+                's.Staff_Name'
+            )
+            ->orderBy('h.changed_at')
+            ->orderBy('h.id')
+            ->get();
+
+        return view('complaint.history', compact('auditHistory'));
     }
 
     /* Simpan aduan jika dan hanya jika aset layak dan aduan yang tidak selesai tidak melebihi dua. */

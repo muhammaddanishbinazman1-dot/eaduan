@@ -40,6 +40,9 @@ Route::middleware('staff.session')->group(function () {
     /* bahagian urus aduan di dashboard */
     Route::get('/urus-aduan', [ComplaintController::class, 'index'])
         ->name('complaint.index');
+    Route::get('/urus-aduan/{complaint}/sejarah', [ComplaintController::class, 'history'])
+        ->whereNumber('complaint')
+        ->name('complaint.history');
 
     /* Endpoint API dalaman untuk mendapatkan notifikasi dan notis staf yang sedang log masuk. */
     Route::get('/notifikasi/semasa', [NotificationController::class, 'feed'])

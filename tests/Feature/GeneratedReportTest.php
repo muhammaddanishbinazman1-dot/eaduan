@@ -471,7 +471,7 @@ class GeneratedReportTest extends TestCase
         $this->assertSame('PC1', $panel['assetId']);
         $this->assertEquals(1, $panel['complaintId']);
         $this->assertSame(range(1, 25), $panel['reports']->pluck('id')->all());
-        $this->assertSame(route('report.index', [...$options, 'reports_page' => 2]), $panel['reports']->nextPageUrl());
+        $this->assertSame(route('report.index', ['section' => 'laporan', 'asset_id' => 'PC1', 'complaint_id' => 1, 'per_page' => 25, 'reports_page' => 2]), $panel['reports']->nextPageUrl());
 
         $next = $this->get($panel['reports']->nextPageUrl(), $fragment)->assertOk()->viewData('panel');
         $this->assertSame([26], $next['reports']->pluck('id')->all());
@@ -486,18 +486,23 @@ class GeneratedReportTest extends TestCase
         $fallback = $this->get(route('report.index', ['sort' => ['asc'], 'per_page' => 101]), $fragment)
             ->assertOk()->viewData('panel');
         $this->assertSame(10, $fallback['reports']->perPage());
-        $this->assertSame(range(26, 17), $fallback['reports']->pluck('id')->all());
+        $this->assertSame(range(1, 10), $fallback['reports']->pluck('id')->all());
         $this->assertSame(route('report.index', ['reports_page' => 2]), $fallback['reports']->nextPageUrl());
+
+        $descending = $this->get(route('report.index', ['sort' => 'desc']), $fragment)
+            ->assertOk()->viewData('panel');
+        $this->assertSame(range(26, 17), $descending['reports']->pluck('id')->all());
+        $this->assertSame(route('report.index', ['sort' => 'desc', 'reports_page' => 2]), $descending['reports']->nextPageUrl());
 
         $this->post(route('report.generated.store'), [
             'name' => 'Laporan baharu', 'form_type' => 'KEW.PA-10(Kosong)', 'sort' => 'asc', 'per_page' => 25,
-        ])->assertRedirect(route('report.index', ['section' => 'laporan', 'sort' => 'asc', 'per_page' => 25]));
+        ])->assertRedirect(route('report.index', ['section' => 'laporan', 'per_page' => 25]));
         $this->assertDatabaseHas('generated_reports', ['name' => 'Laporan baharu']);
     }
 
-    #[TestWith([10, 'desc'])]
-    #[TestWith([25, 'asc'])]
-    public function test_report_can_be_deleted_and_the_list_steps_back_when_the_page_becomes_empty(int $pageSize, string $sort): void
+    #[TestWith([10, 'desc', ['sort' => 'desc']])]
+    #[TestWith([25, 'asc', ['per_page' => 25]])]
+    public function test_report_can_be_deleted_and_the_list_steps_back_when_the_page_becomes_empty(int $pageSize, string $sort, array $redirectOptions): void
     {
         $this->createTables();
         $this->seedData();
@@ -513,10 +518,10 @@ class GeneratedReportTest extends TestCase
         }
 
         $lastReportId = $sort === 'asc' ? $pageSize + 1 : 1;
-        $listOptions = $pageSize === 10 ? [] : ['sort' => $sort, 'per_page' => $pageSize];
+        $listOptions = ['sort' => $sort, 'per_page' => $pageSize];
         $this->withSession(['Staff_ID' => 1, 'last_activity' => time()])
             ->delete(route('report.generated.destroy', $lastReportId), ['reports_page' => 2, ...$listOptions])
-            ->assertRedirect(route('report.index', ['section' => 'laporan', 'reports_page' => 1, ...$listOptions]))
+            ->assertRedirect(route('report.index', ['section' => 'laporan', 'reports_page' => 1, ...$redirectOptions]))
             ->assertSessionHas('success', 'Laporan berjaya dipadam.');
 
         $this->assertDatabaseMissing('generated_reports', ['id' => $lastReportId]);

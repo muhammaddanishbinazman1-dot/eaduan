@@ -22,6 +22,8 @@ class GeneratedReportController extends Controller
 
     private const REPORTS_PER_PAGE = 10;
 
+    private const DEFAULT_REPORT_SORT = 'asc';
+
     private const REPORT_PAGE_SIZES = [10, 25, 50, 100];
 
     public function panel(Request $request): array
@@ -155,7 +157,7 @@ class GeneratedReportController extends Controller
         $pageSize = filter_var($request->input('per_page'), FILTER_VALIDATE_INT);
 
         return [
-            'sort' => $request->input('sort') === 'asc' ? 'asc' : 'desc',
+            'sort' => $request->input('sort') === 'desc' ? 'desc' : self::DEFAULT_REPORT_SORT,
             'per_page' => in_array($pageSize, self::REPORT_PAGE_SIZES, true) ? $pageSize : self::REPORTS_PER_PAGE,
         ];
     }
@@ -164,7 +166,7 @@ class GeneratedReportController extends Controller
     private function reportListParameters(array $options): array
     {
         // URL lalai kekal ringkas dan pautan membawa pilihan yang telah disahkan.
-        return array_diff_assoc($options, ['sort' => 'desc', 'per_page' => self::REPORTS_PER_PAGE]);
+        return array_diff_assoc($options, ['sort' => self::DEFAULT_REPORT_SORT, 'per_page' => self::REPORTS_PER_PAGE]);
     }
 
     public function show(int $report): View

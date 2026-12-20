@@ -31,7 +31,9 @@
 
 @media (max-width: 700px) {
     .staff-page .staff-search-controls {
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 7.5rem);
+        gap: 8px;
     }
 
     .staff-page :is(.staff-list-sort, .staff-page-size) {
@@ -41,6 +43,9 @@
 
     .staff-page .staff-list-sort {
         width: 100%;
+        min-width: 0;
+        min-height: 44px;
+        padding-block: 6px;
     }
 
     .staff-page .staff-table-wrap {
@@ -87,7 +92,8 @@
     }
 
     .staff-page .staff-search input {
-        min-height: 48px;
+        width: 100%;
+        min-height: 44px;
         padding-inline: 12px;
         border-radius: 8px;
         font-size: 1rem;
@@ -128,7 +134,7 @@
         color: var(--portal-navy);
         font-size: 1rem;
         line-height: 1.4;
-        text-align: left;
+        text-align: center;
     }
 
     .staff-page .staff-mobile-meta,

@@ -57,6 +57,30 @@
         font-size: 1rem;
     }
 
+    /* Padankan baris carian dan susunan dengan halaman Maklumat Staf. */
+    .portal-records-mobile:is(.complaint-page, .asset-page) .urus-search[data-auto-submit-search] {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 7.5rem);
+        gap: 8px;
+        reading-flow: grid-rows;
+    }
+
+    .portal-records-mobile:is(.complaint-page, .asset-page) .urus-search[data-auto-submit-search]
+    > :is(input[type="search"], select[name="sort"]) {
+        grid-row: 1;
+    }
+
+    .portal-records-mobile:is(.complaint-page, .asset-page) .urus-search[data-auto-submit-search]
+    > :is(select[name="status"], .auto-search-status, .asset-search-status) {
+        grid-column: 1 / -1;
+    }
+
+    .portal-records-mobile:is(.complaint-page, .asset-page) .urus-search[data-auto-submit-search]
+    > :is(input[type="search"], select),
+    .asset-page .asset-maintenance-controls select {
+        min-height: 44px;
+        padding-block: 6px;
+    }
+
     .portal-records-mobile :is(.urus-btn, .asset-detail-close, .report-year-button, .report-filter-feedback button) {
         min-width: 44px;
         min-height: 44px;
@@ -127,6 +151,28 @@
         text-align: start;
         white-space: normal;
         overflow-wrap: anywhere;
+    }
+
+    .asset-page.portal-records-mobile table[role="table"] tbody tr > :is(td, th) {
+        text-align: center;
+    }
+
+    .asset-page.portal-records-mobile table[role="table"] tbody tr
+        > :is([data-label="Kod aset"], [data-card-field="status"]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 9rem;
+        align-items: center;
+        gap: 12px;
+        justify-self: center;
+        width: 100%;
+        max-width: 17.75rem;
+        text-align: center;
+    }
+
+    .asset-page.portal-records-mobile table[role="table"] tbody tr
+        > :is([data-label="Kod aset"], [data-card-field="status"])::before {
+        grid-column: 1;
+        text-align: left;
     }
 
     .portal-records-mobile table[role="table"] [data-label]::before {
@@ -242,11 +288,13 @@
 
     /* Telefon memaparkan satu penapis bagi setiap kumpulan, dengan pautan asal sebagai sandaran. */
     .asset-page .asset-summary-grid,
-    .asset-page.asset-mobile-filters-ready :is(.asset-tabs, .asset-detail-tabs) {
+    .asset-category-filter-ready .asset-page .asset-tabs,
+    .asset-page.asset-mobile-filters-ready .asset-detail-tabs {
         display: none;
     }
 
-    .asset-page.asset-mobile-filters-ready .asset-mobile-filter {
+    .asset-category-filter-ready .asset-page .asset-mobile-category-filter,
+    .asset-page.asset-mobile-filters-ready .asset-detail-dialog .asset-mobile-filter {
         display: grid;
         gap: 4px;
         color: var(--portal-navy);
@@ -257,7 +305,7 @@
     .asset-page .asset-mobile-filter select {
         width: 100%;
         min-width: 0;
-        min-height: 48px;
+        min-height: 44px;
         padding: 8px 12px;
         border: 1px solid var(--portal-border);
         border-radius: 8px;

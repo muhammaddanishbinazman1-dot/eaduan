@@ -74,6 +74,11 @@
     min-height: 30px;
 }
 
+/* Hilangkan ruang kosong di bawah tab apabila semua mesej penapis tersembunyi. */
+.report-filter-feedback:not(:has(> :not([hidden]))) {
+    min-height: 0;
+}
+
 /* Mesej sementara berkongsi ruang sedia ada tanpa mengalihkan panel. */
 .report-filter-feedback [role="status"] {
     position: absolute;
@@ -82,15 +87,32 @@
 }
 
 .report-page .dash-content {
+    --report-card-gap: 18px;
     scrollbar-gutter: stable;
+}
+
+/* Guna satu jarak antara panel, termasuk apabila panel berada pada baris berbeza. */
+.report-page #analysisSection > .lower {
+    gap: var(--report-card-gap);
+    padding-block-start: var(--report-card-gap);
+}
+
+.report-page #analysisSection > .lower:not(:last-child) {
+    padding-block-end: 0;
 }
 
 .report-generator {
     display: grid;
     /* Benarkan kad mengecil supaya hanya jadual ditatal pada mobile device. */
     grid-template-columns: minmax(0, 1fr);
-    gap: 18px;
-    margin: 20px 34px;
+    gap: var(--report-card-gap);
+    margin: var(--report-card-gap) 34px 20px;
+}
+
+@media (max-width: 700px) {
+    .report-page .dash-content {
+        --report-card-gap: 16px;
+    }
 }
 
 .report-card {

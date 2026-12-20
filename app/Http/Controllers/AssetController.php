@@ -101,8 +101,8 @@ class AssetController extends Controller
             $search = '';
         }
 
-        // Kekalkan susunan asal setiap kategori apabila pilihan URL kosong atau tidak sah.
-        $defaultSort = $category === 'network' ? 'asc' : 'desc';
+        // Gunakan susunan menaik apabila pilihan URL kosong atau tidak sah.
+        $defaultSort = 'asc';
         $requestedSort = $request->query('sort');
         $sortDirection = in_array($requestedSort, ['asc', 'desc'], true) ? $requestedSort : $defaultSort;
         $pageSizes = self::ASSET_LIST_PAGE_SIZES;

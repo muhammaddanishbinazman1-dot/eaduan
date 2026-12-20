@@ -503,13 +503,7 @@ export function initAssetInteractions(Swal) {
             return;
         }
 
-        if (select.matches('[data-asset-mobile-category]')) {
-            // Guna pautan kategori yang sama supaya carian semasa ikut penapis desktop.
-            const category = document.querySelector(`[data-asset-category-tab="${CSS.escape(select.value)}"]`);
-            if (category) {
-                window.location.assign(category.href);
-            }
-        } else if (select.matches('[data-asset-mobile-detail]')) {
+        if (select.matches('[data-asset-mobile-detail]')) {
             const tab = select.closest('dialog')?.querySelector(
                 `[data-asset-detail-tab="${CSS.escape(select.value)}"]:not(:disabled)`
             );
@@ -519,7 +513,7 @@ export function initAssetInteractions(Swal) {
         }
     });
 
-    // Paparkan pautan kategori biasa jika JavaScript belum tersedia.
+    // Aktifkan dropdown butiran hanya selepas pengendalinya tersedia.
     if (document.body?.classList?.contains('asset-page')) {
         document.body.classList.add('asset-mobile-filters-ready');
         initAssetSubmitLoading();

@@ -59,6 +59,130 @@ class ComplaintSearchTest extends TestCase
             ->assertSeeInOrder(['id="aduan-43"', 'id="aduan-42"'], false);
     }
 
+    public function test_complaint_list_uses_only_the_latest_maintenance_for_the_same_asset(): void
+    {
+        $this->createSearchTables();
+        $this->createSearchData();
+        DB::table('maintenance')->where('c_ID', 42)->update(['m_status' => 'Akan dijadualkan']);
+        $latestId = DB::table('maintenance')->insertGetId([
+            'c_ID' => 42,
+            'asset_ID' => 'ASET-CARI-UNIK',
+            'm_status' => 'Dalam Proses Gantian',
+            'Staff_ID' => 1,
+        ]);
+        DB::table('maintenance')->insert([
+            ['c_ID' => 42, 'asset_ID' => 'ASET-STATUS-DEFAULT', 'm_status' => 'Selesai'],
+            ['c_ID' => 43, 'asset_ID' => 'ASET-CARI-UNIK', 'm_status' => 'Selesai'],
+        ]);
+        $this->withSession(['Staff_ID' => 1, 'last_activity' => time()]);
+
+        $processingUrl = route('complaint.index', ['status' => 'processing']);
+        $processing = $this->get($processingUrl)->assertOk()->viewData('complaints');
+        $this->assertSame(1, $processing->total());
+        $this->assertSame((int) $latestId, (int) $processing->sole()->maintenance_id);
+
+        $new = $this->get(route('complaint.index', ['status' => 'new']))->assertOk()->viewData('complaints')->sole();
+        $this->assertSame(43, (int) $new->c_ID);
+        $this->assertNull($new->maintenance_id);
+
+        foreach (['Akan dijadualkan', 'JuruteknikCariUnik'] as $oldSearch) {
+            $results = $this->get(route('complaint.index', ['q' => $oldSearch]))->assertOk()->viewData('complaints');
+            $this->assertSame(0, $results->total());
+        }
+        $search = $this->get(route('complaint.index', ['q' => 'Pengguna Ujian']))->assertOk()->viewData('complaints');
+        $this->assertSame(42, (int) $search->sole()->c_ID);
+
+        DB::table('maintenance')->where('m_ID', $latestId)->update(['m_status' => 'Selesai']);
+        $completed = $this->get(route('complaint.index', ['status' => 'completed']))->assertOk()->viewData('complaints');
+        $this->assertSame((int) $latestId, (int) $completed->sole()->maintenance_id);
+        $this->get($processingUrl, [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'X-Portal-Live-Refresh' => '1',
+        ])->assertOk()
+            ->assertSee('id="complaintResults"', false)
+            ->assertDontSee('id="aduan-42"', false);
+    }
+
+    public function test_complaint_details_include_status_history_from_all_matching_maintenance_records(): void
+    {
+        $this->createSearchTables();
+        $this->createSearchData();
+
+        $latest = DB::table('maintenance')->insertGetId([
+            'c_ID' => 42, 'asset_ID' => 'ASET-CARI-UNIK', 'm_status' => 'Selesai',
+        ]);
+        $otherAsset = DB::table('maintenance')->insertGetId([
+            'c_ID' => 42, 'asset_ID' => 'ASET-STATUS-DEFAULT', 'm_status' => 'Selesai',
+        ]);
+        $otherComplaint = DB::table('maintenance')->insertGetId([
+            'c_ID' => 43, 'asset_ID' => 'ASET-STATUS-DEFAULT', 'm_status' => 'Selesai',
+        ]);
+        $changedAt = '2026-10-20 09:00:00';
+        DB::table('maintenance_status_history')->insert([
+            ['maintenance_id' => 1, 'status_to' => 'Dalam Proses Penyelenggaraan', 'changed_at' => $changedAt, 'change_type' => 'status'],
+            ['maintenance_id' => $latest, 'status_to' => 'Selesai', 'changed_at' => $changedAt, 'change_type' => 'status_and_details'],
+            ['maintenance_id' => $latest, 'status_to' => 'Butiran sahaja', 'changed_at' => $changedAt, 'change_type' => 'details'],
+            ['maintenance_id' => $otherAsset, 'status_to' => 'Sejarah aset lain', 'changed_at' => $changedAt, 'change_type' => 'status'],
+            ['maintenance_id' => $otherComplaint, 'status_to' => 'Sejarah aduan lain', 'changed_at' => $changedAt, 'change_type' => 'status'],
+        ]);
+
+        $response = $this->withSession(['Staff_ID' => 1, 'last_activity' => time()])
+            ->get(route('complaint.index', ['status' => 'completed', 'q' => 'AD-0042']))
+            ->assertOk()
+            ->assertSee('data-complaint-history-url="'.e(route('complaint.history', 42)).'"', false)
+            ->assertDontSeeText('Rekod perkembangan status: (3)')
+            ->assertDontSeeText('StatusCariUnik');
+
+        $complaints = $response->viewData('complaints');
+        $this->assertSame(1, $complaints->total());
+        $this->assertSame('Selesai', $complaints->sole()->m_status);
+
+        $history = $this->get(route('complaint.history', 42))->assertOk()
+            ->assertSeeText('Rekod perkembangan status: (3)')
+            ->assertSeeText('StatusCariUnik')
+            ->assertDontSeeText('Butiran sahaja')
+            ->assertDontSeeText('Sejarah aset lain')
+            ->assertDontSeeText('Sejarah aduan lain');
+        $this->assertSame(['StatusCariUnik', 'Dalam Proses Penyelenggaraan', 'Selesai'], $history->viewData('auditHistory')->pluck('status_to')->all());
+    }
+
+    public function test_complaint_history_requires_an_active_session_and_does_not_extend_it(): void
+    {
+        $this->createSearchTables();
+        $this->createSearchData();
+        config(['session.staff_idle_timeout_minutes' => 15]);
+        $url = route('complaint.history', 42);
+        $this->get($url)->assertUnauthorized();
+        $this->withSession(['Staff_ID' => 1, 'last_activity' => time() - 900])->get($url)->assertUnauthorized();
+
+        $activity = time() - 60;
+        $this->withSession(['Staff_ID' => 1, 'last_activity' => $activity]);
+        $history = $this->get($url)->assertOk()->assertSee('data-complaint-history-content', false);
+        $this->assertStringContainsString('no-store', $history->headers->get('Cache-Control'));
+        $history->assertCookieMissing(config('session.cookie'))->assertSessionHas('last_activity', $activity);
+        $this->get(route('complaint.history', 43))->assertOk()->assertSeeText('Tiada rekod perkembangan status.');
+        $this->get(route('complaint.history', 999))->assertNotFound();
+    }
+
+    public function test_live_complaint_list_payload_does_not_grow_with_history(): void
+    {
+        $this->createSearchTables();
+        $this->createSearchData();
+        $this->withSession(['Staff_ID' => 1, 'last_activity' => time()]);
+        $headers = ['X-Requested-With' => 'XMLHttpRequest', 'X-Portal-Live-Refresh' => '1'];
+        $url = route('complaint.index');
+        $before = $this->get($url, $headers)->assertOk()->getContent();
+
+        DB::table('maintenance_status_history')->insert(array_fill(0, 100, [
+            'maintenance_id' => 1, 'status_from' => 'Baru', 'status_to' => 'Akan dijadualkan',
+            'changed_at' => '2026-10-20 09:00:00', 'change_type' => 'status',
+        ]));
+
+        $after = $this->get($url, $headers)->assertOk()->getContent();
+        $this->assertSame($before, $after);
+        $this->get(route('complaint.history', 42))->assertOk()->assertSeeText('Rekod perkembangan status: (101)');
+    }
+
     public function test_complaint_table_row_and_asset_link_open_its_asset_details_and_selected_complaint(): void
     {
         $this->createSearchTables();
@@ -166,7 +290,7 @@ class ComplaintSearchTest extends TestCase
 
         $scheduledComplaintResponse->assertDontSee('name="m_status"', false);
         $scheduledComplaintResponse->assertSee('Tarikh dijadualkan: 15/10/2026', false);
-        $scheduledComplaintResponse->assertSee('Rekod perkembangan status: (1)');
+        $this->get(route('complaint.history', 42))->assertOk()->assertSee('Rekod perkembangan status: (1)');
     }
 
     public function test_non_scheduled_complaints_are_read_only_in_the_complaint_list(): void
@@ -286,7 +410,7 @@ class ComplaintSearchTest extends TestCase
 
             $this->assertSame(1, $complaints->total(), $keyword);
             $this->assertSame(42, (int) $complaints->first()->c_ID, $keyword);
-            $response->assertSee('Rekod perkembangan status: (1)');
+            $response->assertSee('data-complaint-history-url="'.e(route('complaint.history', 42)).'"', false);
             $response->assertDontSee('Catatan:');
         }
 
@@ -462,6 +586,11 @@ class ComplaintSearchTest extends TestCase
             ]);
         }
 
+        DB::table('maintenance')->insert([
+            ['c_ID' => $complaintIdToOpen, 'asset_ID' => 'ASET-CARI-UNIK', 'm_status' => 'Akan dijadualkan'],
+            ['c_ID' => $complaintIdToOpen, 'asset_ID' => 'ASET-CARI-UNIK', 'm_status' => 'Selesai'],
+        ]);
+
         $parameters = ['goto' => $complaintIdToOpen];
         if ($sort !== null) {
             $parameters['sort'] = $sort;
@@ -475,6 +604,7 @@ class ComplaintSearchTest extends TestCase
 
         $complaints = $response->viewData('complaints');
 
+        $this->assertSame(13, $complaints->total());
         $this->assertSame(2, $complaints->currentPage());
         $this->assertContains(
             $complaintIdToOpen,
@@ -533,6 +663,7 @@ class ComplaintSearchTest extends TestCase
         Schema::create('maintenance', function (Blueprint $table): void {
             $table->increments('m_ID');
             $table->unsignedInteger('c_ID')->nullable();
+            $table->string('asset_ID');
             $table->string('m_status')->nullable();
             $table->decimal('m_cost', 10, 2)->nullable();
             $table->string('m_type')->default('ringan');
@@ -621,6 +752,7 @@ class ComplaintSearchTest extends TestCase
 
         DB::table('maintenance')->insert([
             'c_ID' => 42,
+            'asset_ID' => 'ASET-CARI-UNIK',
             'm_status' => 'StatusCariUnik',
             'Staff_ID' => 2,
         ]);

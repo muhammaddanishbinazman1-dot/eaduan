@@ -26,6 +26,22 @@
             document.documentElement.classList.remove('asset-feedback-pending');
         }
     </script>
+    <script>
+        // Sediakan dropdown kategori sebelum paparan pertama tanpa menunggu skrip portal lain.
+        document.addEventListener('change', function (event) {
+            const select = event.target;
+            if (!(select instanceof HTMLSelectElement) || !select.matches('[data-asset-mobile-category]')) {
+                return;
+            }
+
+            // Guna pautan semasa supaya carian dan pilihan senarai dibawa ke kategori seterusnya.
+            const category = document.querySelector(`[data-asset-category-tab="${CSS.escape(select.value)}"]`);
+            if (category) {
+                window.location.assign(category.href);
+            }
+        });
+        document.documentElement.classList.add('asset-category-filter-ready');
+    </script>
     @vite(['resources/css/entries/asset.css', 'resources/js/app.js'])
 </head>
 <body class="portal-ui portal-mobile-layout portal-records-mobile asset-page" data-notification-feed-url="{{ route('notification.feed') }}" data-staff-id="{{ session('Staff_ID') }}">
@@ -121,29 +137,29 @@
                     @fragment('assetSummary')
                     <div class="asset-summary-grid" aria-label="Ringkasan aset ICT">
                         <div class="asset-summary-card">
-                            <span>Jumlah keseluruhan aset ICT ialah </span>
+                            <span>Jumlah keseluruhan aset ICT </span>
                                 <strong id="assetInventoryCount" data-live-search-value>{{ $jumlahAsetIct }}</strong>
                         </div>
                         <div class="asset-summary-card">
-                            <span>Jumlah langganan lesen perisian ialah </span>
+                            <span>Jumlah langganan lesen perisian </span>
                                 <strong id="assetSubscriptionCount" data-live-search-value>{{ $jumlahLanggananLesen }}</strong>
                         </div>
                         <div class="asset-summary-card">
-                            <span>Jumlah kos asas untuk aset-aset ICT kecuali lesen perisian setakat ini ialah </span>
+                            <span>Jumlah kos asas aset ICT (kecuali lesen)</span>
                                 <strong id="assetBaseCost" data-live-search-value>RM{{ number_format((float) $kosAsetAsas, 2) }}</strong>
                         </div>
                         <div class="asset-summary-card">
-                            <span>Jumlah kos penyelenggaraan aset ICT untuk semua kategori kecuali lesen perisian ialah </span>
+                            <span>Jumlah kos penyelenggaraan ICT (kecuali lesen)</span>
                                 <strong id="assetMaintenanceCost" data-live-search-value>RM{{ number_format((float) $jumlahKosPenyelenggaraan, 2) }}</strong>
                         </div>
                         <div class="asset-summary-card">
-                            <span>Jumlah keseluruhan kos untuk lesen perisian ialah </span>
+                            <span>Jumlah kos lesen perisian</span>
                                 <strong id="assetLicenseCost" data-live-search-value>RM{{ number_format((float) $jumlahKosLesenPerisian, 2) }}</strong>
                         </div>
                     </div>
 
                     @endfragment
-                    <label class="asset-mobile-filter">
+                    <label class="asset-mobile-filter asset-mobile-category-filter">
                         Kategori aset
                         <select id="asset-mobile-category" data-asset-mobile-category>
                             @foreach ($categories as $categoryKey => $categoryLabel)

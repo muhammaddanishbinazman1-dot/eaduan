@@ -20,7 +20,7 @@ class StartPortalSession extends StartSession
         $isLiveListRefresh = $request->isMethod('GET')
             && $request->routeIs('complaint.index', 'asset.index')
             && $request->header('X-Portal-Live-Refresh') === '1';
-        $isReadOnlyFeed = $request->routeIs('notification.feed', 'staff.session.check');
+        $isReadOnlyFeed = $request->routeIs('notification.feed', 'staff.session.check', 'complaint.history');
         $isBroadcastAuthorization = $request->is('broadcasting/auth')
             && ltrim((string) $request->route()?->getActionName(), '\\') === BroadcastController::class.'@authenticate';
 

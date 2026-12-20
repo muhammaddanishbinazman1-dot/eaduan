@@ -5,31 +5,31 @@
         <h2 id="assetDisposalTitle">Maklumat Pelupusan</h2>
 
         <div class="asset-edit-grid">
-            {{-- Maklumat audit dibaca daripada sistem dan tarikh ditetapkan semasa menyimpan. --}}
-            <div class="asset-edit-field">
-                <label for="disposalAssetId">Kod aset</label>
-                <input id="disposalAssetId" type="text" value="{{ $asset->asset_ID }}" readonly>
-            </div>
-            <div class="asset-edit-field">
-                <label for="disposalAssetName">Nama aset</label>
-                <input id="disposalAssetName" type="text" value="{{ $asset->asset_name }}" readonly>
-            </div>
-            <div class="asset-edit-field">
-                <label for="disposalAssetCategory">Kategori aset</label>
-                <input id="disposalAssetCategory" type="text" value="{{ $categoryName }}" readonly>
-            </div>
-            <div class="asset-edit-field">
-                <label for="disposalAssetStatus">Status semasa</label>
-                <input id="disposalAssetStatus" type="text" value="{{ $asset->asset_status ?? 'Belum direkodkan' }}" readonly>
-            </div>
-            <div class="asset-edit-field">
-                <label for="disposalStaffName">Direkodkan oleh</label>
-                <input id="disposalStaffName" type="text" value="{{ $staffName }}" readonly>
-            </div>
-            <div class="asset-edit-field">
-                <label for="disposalRecordedAt">Tarikh direkodkan</label>
-                <input id="disposalRecordedAt" type="text" value="Diisi semasa pelupusan disimpan" readonly>
-            </div>
+            {{-- Paparkan maklumat rujukan sebagai teks yang boleh disalin. --}}
+            <dl class="asset-edit-field asset-reference-field">
+                <dt>Kod aset</dt>
+                <dd>{{ $asset->asset_ID }}</dd>
+            </dl>
+            <dl class="asset-edit-field asset-reference-field">
+                <dt>Nama aset</dt>
+                <dd>{{ $asset->asset_name }}</dd>
+            </dl>
+            <dl class="asset-edit-field asset-reference-field">
+                <dt>Kategori aset</dt>
+                <dd>{{ $categoryName }}</dd>
+            </dl>
+            <dl class="asset-edit-field asset-reference-field">
+                <dt>Status semasa</dt>
+                <dd>{{ $asset->asset_status ?? 'Belum direkodkan' }}</dd>
+            </dl>
+            <dl class="asset-edit-field asset-reference-field">
+                <dt>Direkodkan oleh</dt>
+                <dd>{{ $staffName }}</dd>
+            </dl>
+            <dl class="asset-edit-field asset-reference-field">
+                <dt>Tarikh direkodkan</dt>
+                <dd>Diisi semasa pelupusan disimpan</dd>
+            </dl>
             <div class="asset-edit-field asset-edit-field-wide">
                 <label for="disposalReason">Sebab pelupusan</label>
                 <textarea id="disposalReason" name="disposal_reason" rows="5" maxlength="1000" @error('disposal_reason') aria-describedby="disposalReasonError" aria-invalid="true" @enderror required>{{ old('disposal_reason') }}</textarea>

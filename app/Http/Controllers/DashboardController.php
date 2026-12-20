@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AssetOperations;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 
@@ -38,8 +39,10 @@ class DashboardController extends Controller
             ->leftJoin('maintenance as m', 'm.m_ID', '=', 'latest_m.latest_m_ID')
             ->selectRaw('COUNT(*) as jumlah_aduan')
             ->selectRaw('COUNT(CASE WHEN COALESCE(m.m_status, ?) = ? THEN 1 END) as baru', ['Baru', 'Baru'])
-            ->selectRaw('COUNT(CASE WHEN m.m_status = ? THEN 1 END) as dalam_selenggara', ['Dalam Proses Penyelenggaraan'])
-            ->selectRaw('COUNT(CASE WHEN m.m_status = ? THEN 1 END) as dalam_gantian', ['Dalam Proses Gantian'])
+            // Gunakan tiga status yang sama seperti penapis Sedang diproses pada halaman Aduan.
+            ->selectRaw('COUNT(CASE WHEN m.m_status IN (?, ?, ?) THEN 1 END) as sedang_diproses', [
+                'Akan dijadualkan', 'Dalam Proses Penyelenggaraan', 'Dalam Proses Gantian',
+            ])
             ->selectRaw('COUNT(CASE WHEN m.m_status = ? THEN 1 END) as selesai', ['Selesai'])
             ->first();
 
@@ -60,10 +63,10 @@ class DashboardController extends Controller
             'staffRole' => $staff->Staff_Role ?? '—',
             'jumlahAduan' => (int) $statusCounts->jumlah_aduan,
             'aduanBaru' => (int) $statusCounts->baru,
-            'dalamSelenggara' => (int) $statusCounts->dalam_selenggara,
-            'dalamGantian' => (int) $statusCounts->dalam_gantian,
+            'sedangDiproses' => (int) $statusCounts->sedang_diproses,
             'selesai' => (int) $statusCounts->selesai,
             'asetDilupuskan' => DB::table('asset')
+                ->whereIn('asset_category', AssetOperations::ASSET_CATEGORY_DATABASE_VALUES['main'])
                 ->where('asset_status', 'Dilupuskan')
                 ->count(),
             'aduanTerkini' => $complaintsWithLatestMaintenance

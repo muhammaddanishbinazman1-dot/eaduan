@@ -607,38 +607,6 @@
     line-height: 1.5;
 }
 
-.asset-page .asset-summary-grid {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 12px;
-}
-
-.asset-page .asset-summary-card {
-    display: flex;
-    min-width: 0;
-    min-height: 100px;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 14px;
-    border: 1px solid var(--asset-border);
-    border-radius: 13px;
-    background: var(--asset-surface);
-}
-
-.asset-page .asset-summary-card span {
-    color: var(--asset-muted);
-    font-size: 13px;
-    line-height: 1.4;
-}
-
-.asset-page .asset-summary-card strong {
-    color: var(--asset-ink);
-    font-size: clamp(17px, 1.7vw, 21px);
-    line-height: 1.2;
-    overflow-wrap: anywhere;
-}
-
 .asset-page .staff-content .urus-btn {
     border-color: var(--asset-accent);
     border-radius: 9px;
@@ -958,6 +926,29 @@
     margin: 0 0 6px;
 }
 
+/* Maklumat rujukan dalam dialog aset boleh dipilih seperti teks biasa. */
+.asset-page .asset-reference-field {
+    margin: 0;
+}
+
+.asset-page .asset-reference-field dt {
+    margin-bottom: 6px;
+    color: #374151;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.asset-page .asset-reference-field dd {
+    min-height: 36px;
+    margin: 0;
+    padding: 7px 9px;
+    border: 1px solid var(--asset-border);
+    border-radius: 5px;
+    background: #f5f8fc;
+    color: #1a2233;
+    overflow-wrap: anywhere;
+}
+
 .asset-page .asset-edit-grid input,
 .asset-page .asset-edit-grid select,
 .asset-page .asset-edit-grid textarea {
@@ -977,12 +968,6 @@
 .asset-page .staff-dialog select {
     min-height: 36px;
     padding: 7px 9px;
-}
-
-@media (max-width: 1000px) {
-    .asset-page .asset-summary-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
 }
 
 @media (max-width: 700px) {
