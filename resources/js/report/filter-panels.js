@@ -122,8 +122,8 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
     }
 
     const activeRequests = new Map();
+    const failedRequests = new Map();
     let reportUrl = new URL(window.location.href);
-    let retryLastRequest = null;
     let statusTimer;
 
     enhanceReportSelects(document.getElementById('reportGenerator'));
@@ -141,9 +141,14 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
         });
     };
 
-    // Tunjukkan status memuatkan selagi masih ada permintaan yang berjalan.
+    const sectionForPanel = (panelId) => panelId === 'reportGenerator' ? 'laporan' : 'analisis';
+    const currentSection = () => new URL(window.location.href).searchParams.get('section') || 'laporan';
+    const hasVisibleRequest = () => Array.from(activeRequests.keys())
+        .some((panelId) => sectionForPanel(panelId) === currentSection());
+
+    // Paparkan status hanya untuk permintaan penapis tab semasa.
     const updateBusyStatus = () => {
-        if (activeRequests.size > 0) {
+        if (hasVisibleRequest()) {
             status.hidden = false;
             status.textContent = 'Mengemas kini laporan...';
         } else if (status.textContent === 'Mengemas kini laporan...') {
@@ -152,11 +157,28 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
         }
     };
 
+    // Paparkan ralat dan butang cuba lagi untuk tab semasa sahaja.
+    const updateErrorFeedback = () => {
+        const failure = failedRequests.get(currentSection());
+        errorMessage.hidden = !failure?.showInline;
+        retryButton.hidden = !failure;
+    };
+
+    // Kosongkan mesej tab sebelumnya dan tampilkan status tab yang baru dipilih.
+    const refreshStatus = () => {
+        window.clearTimeout(statusTimer);
+        status.hidden = true;
+        status.textContent = '';
+        updateBusyStatus();
+        updateErrorFeedback();
+    };
+
     // Muatkan panel dan kembalikan paparan ke posisi asal. Simpan fokus dan draf jika masih berkaitan.
     const loadReportPanel = async (panelId, listChanged = false, pagination = null) => {
         // Minta panel yang betul walaupun staf sudah bertukar tab.
         const requestUrl = new URL(reportUrl);
-        requestUrl.searchParams.set('section', panelId === 'reportGenerator' ? 'laporan' : 'analisis');
+        const section = sectionForPanel(panelId);
+        requestUrl.searchParams.set('section', section);
         if (pagination) {
             requestUrl.searchParams.set('reports_page', pagination.page);
         }
@@ -180,9 +202,8 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
                 submitButton.disabled = true;
             }
         }
-        errorMessage.hidden = true;
-        retryButton.hidden = true;
-        retryLastRequest = null;
+        failedRequests.delete(section);
+        updateErrorFeedback();
         window.clearTimeout(statusTimer);
         updateBusyStatus();
 
@@ -274,21 +295,19 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
             }
             // Kekalkan tab semasa jika pengguna menukarnya semasa penapis dimuatkan.
             const historyUrl = new URL(reportUrl);
-            const currentUrl = new URL(window.location.href);
-            historyUrl.searchParams.set('section', currentUrl.searchParams.get('section') || 'laporan');
+            historyUrl.searchParams.set('section', currentSection());
             window.history.replaceState(
                 window.history.state,
                 '',
                 `${historyUrl.pathname}${historyUrl.search}${historyUrl.hash}`
             );
-            errorMessage.hidden = true;
-            status.hidden = false;
-            status.textContent = 'Selesai.';
-            statusTimer = window.setTimeout(() => {
-                if (activeRequests.size === 0) {
+            if (section === currentSection()) {
+                status.hidden = false;
+                status.textContent = 'Selesai.';
+                statusTimer = window.setTimeout(() => {
                     status.hidden = true;
-                }
-            }, 1800);
+                }, 1800);
+            }
         } catch (error) {
             // Abaikan ralat daripada permintaan yang sudah dibatalkan.
             if (request.signal.aborted || error.name === 'AbortError') {
@@ -322,8 +341,14 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
                 }
                 return loadReportPanel(panelId, listChanged, pagination);
             };
-            retryLastRequest = retryRequest;
-            retryButton.hidden = false;
+            const failure = { retry: retryRequest, showInline: section !== currentSection() };
+            failedRequests.set(section, failure);
+            updateErrorFeedback();
+            // Jika staf sudah bertukar tab, tunjukkan mesej apabila tab asal dibuka semula.
+            if (failure.showInline) {
+                return;
+            }
+
             // Butang cuba lagi kekal tersedia selepas mesej ditutup.
             showSystemAlert({
                 icon: 'error',
@@ -331,8 +356,9 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
                 text: errorMessage.textContent.trim(),
                 confirmButtonText: 'OK',
             }).catch((alertError) => {
-                if (retryLastRequest === retryRequest) {
-                    errorMessage.hidden = false;
+                if (failedRequests.get(section) === failure) {
+                    failure.showInline = true;
+                    updateErrorFeedback();
                 }
                 console.error('Alert penapis gagal dipaparkan:', alertError);
             });
@@ -423,7 +449,7 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
     });
 
     retryButton.addEventListener('click', () => {
-        retryLastRequest?.();
+        failedRequests.get(currentSection())?.retry();
     });
 
     // Lukis carta penapis dalam kandungan Laporan yang sedang dipaparkan.
@@ -432,5 +458,5 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
         renderCharts();
     }
 
-    return renderCharts;
+    return { renderCharts, refreshStatus };
 }

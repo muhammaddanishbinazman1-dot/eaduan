@@ -1031,17 +1031,21 @@ test('report tab selection updates the URL and preserves existing filters', (t) 
         },
     };
 
-    initReportSectionSwitch(() => {});
+    let sectionChanges = 0;
+    initReportSectionSwitch(() => {}, () => { sectionChanges++; });
     analysisButton.click();
     assert.equal(report.hidden, true);
     assert.equal(analysis.hidden, false);
     assert.equal(analysisButton.attributes['aria-pressed'], 'true');
     assert.equal(globalThis.window.location.href, 'http://localhost/report?year=2025&section=analisis');
+    analysisButton.click();
+    assert.equal(sectionChanges, 1);
 
     reportButton.click();
     assert.equal(report.hidden, false);
     assert.equal(analysis.hidden, true);
     assert.equal(globalThis.window.location.href, 'http://localhost/report?year=2025&section=laporan');
+    assert.equal(sectionChanges, 2);
 });
 
 test('report loads the chart library once, after the page and only for analysis', async (t) => {
@@ -1253,7 +1257,7 @@ test('report filter changes replace the generator and retain scroll', async (t) 
     const [formType, asset, complaint] = selects;
     selects.forEach((select) => { select.form = form; });
 
-    initReportFilters(() => Promise.resolve(), () => {});
+    const { refreshStatus } = initReportFilters(() => Promise.resolve(), () => {});
     events.change({ target: asset });
 
     assert.equal(pending[0].options.headers['X-Report-Fragment'], 'reportGenerator');
@@ -1275,6 +1279,24 @@ test('report filter changes replace the generator and retain scroll', async (t) 
 
     assert.equal(replacedPanel, replacement);
     assert.equal(content.scrollTop, 240);
+    assert.equal(elements.reportFilterStatus.textContent, 'Selesai.');
+
+    globalThis.window.location.href = 'http://localhost/report?section=analisis';
+    refreshStatus();
+    assert.equal(elements.reportFilterStatus.hidden, true);
+
+    globalThis.window.location.href = 'http://localhost/report?section=laporan';
+    refreshStatus();
+    events.change({ target: formType });
+    assert.equal(elements.reportFilterStatus.hidden, false);
+
+    globalThis.window.location.href = 'http://localhost/report?section=analisis';
+    refreshStatus();
+    assert.equal(elements.reportFilterStatus.hidden, true);
+    pending[2].resolve({ ok: true, text: async () => 'updated after section switch' });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(elements.reportFilterStatus.hidden, true);
+    assert.equal(elements.reportFilterStatus.textContent, '');
 });
 
 test('report pagination preserves scroll, filters and draft when navigating or retrying', async (t) => {
@@ -1601,7 +1623,7 @@ test('report filter offers retry for connection failures and login for an expire
         getElementById: (id) => elements[id],
     };
     globalThis.window = {
-        location: { href: 'http://localhost/report' },
+        location: { href: 'http://localhost/report?section=analisis' },
         clearTimeout() {},
     };
     globalThis.HTMLSelectElement = class {};
@@ -1609,7 +1631,7 @@ test('report filter offers retry for connection failures and login for an expire
     globalThis.fetch = async () => { requests++; throw new Error('network error'); };
     let closeAlert;
     const alerts = [];
-    initReportFilters((options) => {
+    const { refreshStatus } = initReportFilters((options) => {
         alerts.push(options);
         return new Promise((resolve) => { closeAlert = resolve; });
     }, () => {});
@@ -1634,6 +1656,8 @@ test('report filter offers retry for connection failures and login for an expire
         elements: { form_type: { value: 'KEW.PA-10' }, asset_id: {}, complaint_id: {} },
         querySelectorAll: () => [],
     };
+    window.location.href = 'http://localhost/report?section=laporan';
+    refreshStatus();
     globalThis.fetch = async () => ({ ok: false, status: 401 });
     events.change({ target: filter });
     await new Promise((resolve) => setImmediate(resolve));
@@ -1647,10 +1671,22 @@ test('report filter offers retry for connection failures and login for an expire
     analysisFilter.form = { dataset: { reportFragment: 'panel' }, querySelectorAll: () => [] };
 
     events.change({ target: filter });
+    window.location.href = 'http://localhost/report?section=analisis';
+    refreshStatus();
     events.change({ target: analysisFilter });
     pending[0].resolve({ ok: false, status: 503 });
     await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(alerts.length, 2);
+    assert.equal(error.hidden, true);
+    assert.equal(retry.hidden, true);
+
+    window.location.href = 'http://localhost/report?section=laporan';
+    refreshStatus();
+    assert.equal(error.hidden, false);
+    assert.equal(retry.hidden, false);
     events.retry();
+    assert.equal(error.hidden, true);
+    assert.equal(retry.hidden, true);
 
     assert.equal(pending[1].url.searchParams.get('section'), 'analisis');
     assert.equal(pending[2].url.searchParams.get('section'), 'laporan');

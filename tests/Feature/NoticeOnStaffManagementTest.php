@@ -776,11 +776,9 @@ class NoticeOnStaffManagementTest extends TestCase
         $this->createNoticeTables();
         $this->createStaff(1, 'Ketua Unit Teknologi Maklumat', 'Pentadbir Utama');
         $this->createStaff(2);
-        foreach (['maintenance', 'asset'] as $tableName) {
-            Schema::create($tableName, function (Blueprint $table): void {
-                $table->unsignedInteger('Staff_ID');
-            });
-        }
+        Schema::create('maintenance', function (Blueprint $table): void {
+            $table->unsignedInteger('Staff_ID');
+        });
 
         $response = $this->followingRedirects()->withSession($this->staffSession(1))
             ->delete(route('staff.destroy', 2));
@@ -815,12 +813,11 @@ class NoticeOnStaffManagementTest extends TestCase
         $this->createNoticeTables();
         $this->createStaff(1, 'Ketua Unit Teknologi Maklumat', 'Pentadbir Utama');
         $this->createStaff(2);
-        foreach (['maintenance', 'asset'] as $tableName) {
-            Schema::create($tableName, function (Blueprint $table): void {
-                $table->unsignedInteger('Staff_ID');
-            });
-        }
-        DB::table($relatedTable)->insert(['Staff_ID' => 2]);
+        Schema::create('maintenance', function (Blueprint $table): void {
+            $table->unsignedInteger('Staff_ID');
+        });
+        $relatedRecord = $relatedTable === 'asset' ? ['asset_ID' => 'ICT-STAFF', 'Staff_ID' => 2] : ['Staff_ID' => 2];
+        DB::table($relatedTable)->insert($relatedRecord);
 
         $response = $this->followingRedirects()->withSession($this->staffSession(1))
             ->from(route('staff.index'))
@@ -1646,6 +1643,12 @@ class NoticeOnStaffManagementTest extends TestCase
             $table->unsignedInteger('Staff_ID');
             $table->unsignedInteger('Notification_ID');
             $table->timestamp('read_at')->nullable();
+        });
+
+        Schema::create('asset', function (Blueprint $table): void {
+            $table->string('asset_ID')->primary();
+            $table->string('asset_status')->nullable();
+            $table->unsignedInteger('Staff_ID')->nullable();
         });
 
         Schema::create('notification', function (Blueprint $table): void {

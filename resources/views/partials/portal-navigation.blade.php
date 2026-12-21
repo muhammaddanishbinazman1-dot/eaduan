@@ -30,6 +30,8 @@
 
     <form method="POST" action="{{ route('logout') }}" @if ($withMobileMenu ?? false) id="dashboard-logout" @endif>
         @csrf
-        <button type="submit" class="logout" title="Log Keluar"><span aria-hidden="true">⇥</span><span>Log Keluar</span></button>
+        <button type="submit" class="logout" title="Log Keluar" data-portal-logout data-loading-text="Sedang log keluar...">
+            <span aria-hidden="true">⇥</span><span data-logout-label>Log Keluar</span>
+        </button>
     </form>
 </nav>

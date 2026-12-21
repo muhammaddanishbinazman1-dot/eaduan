@@ -43,6 +43,15 @@ class NotificationControllerTest extends TestCase
             'Staff_ID' => 1,
             'Notification_ID' => 15,
         ]);
+        DB::table('asset')->insert(['asset_ID' => 'ICT-HIDDEN', 'asset_status' => 'Dipadam']);
+        DB::table('notification')->insert([
+            'Notification_ID' => 16,
+            'Notification_title' => 'Peringatan aset dipadam',
+            'Notification_desc' => 'Lesen untuk ICT-HIDDEN akan tamat tempoh.',
+            'notification_date' => now(),
+            'asset_ID' => 'ICT-HIDDEN',
+        ]);
+        DB::table('staff_notification')->insert(['Staff_ID' => 1, 'Notification_ID' => 16]);
         DB::table('notice')->insert([
             'Notice_ID' => 20,
             'Notice_name' => 'Notis panjang',
@@ -68,6 +77,10 @@ class NotificationControllerTest extends TestCase
         $response->assertOk()
             ->assertCookieMissing(config('session.cookie'))
             ->assertCookieMissing('XSRF-TOKEN');
+        $response->assertJsonPath('jumlahNotification', 1);
+        $this->assertStringNotContainsString('ICT-HIDDEN', $notificationHtml);
+        $this->post(route('notification.read', 16))->assertNotFound();
+        $this->assertDatabaseHas('staff_notification', ['Notification_ID' => 16, 'read_at' => null]);
         $this->assertStringContainsString($expectedDescription, $notificationHtml);
         $this->assertStringNotContainsString('word21', $notificationHtml);
         $this->assertStringContainsString($expectedDescription, $noticeHtml);
@@ -159,6 +172,11 @@ class NotificationControllerTest extends TestCase
         Schema::create('staff', function (Blueprint $table): void {
             $table->unsignedInteger('Staff_ID')->primary();
             $table->string('Staff_Status');
+        });
+
+        Schema::create('asset', function (Blueprint $table): void {
+            $table->string('asset_ID')->primary();
+            $table->string('asset_status')->nullable();
         });
 
         Schema::create('notification', function (Blueprint $table): void {

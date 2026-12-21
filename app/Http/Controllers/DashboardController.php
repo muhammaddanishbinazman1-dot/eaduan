@@ -4,6 +4,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Queries\AssetVisibility;
 use App\Services\AssetOperations;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
@@ -78,7 +79,7 @@ class DashboardController extends Controller
                 ->orderByDesc('c.c_ID')
                 ->limit(4)
                 ->get(),
-            'ringkasanAset' => DB::table('asset')
+            'ringkasanAset' => AssetVisibility::withoutDeleted(DB::table('asset'))
                 ->select('asset_type', DB::raw('COUNT(*) as jumlah'))
                 ->groupBy('asset_type')
                 ->limit(7)

@@ -5,6 +5,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\StartPortalSession;
+use App\Queries\AssetVisibility;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -136,7 +137,13 @@ class ReportController extends Controller
         $paparPilihanTahun = count($tahunPilihan) > 0;
 
         /* Sediakan tahun penyelenggaraan yang boleh dipilih. */
-        $tarikhPenyelenggaraanTerlama = DB::table('maintenance')
+        $penyelenggaraanDalamSkop = DB::table('maintenance')
+            ->whereNotExists(static function ($query): void {
+                $query->selectRaw('1')->from('asset')
+                    ->whereColumn('asset.asset_ID', 'maintenance.asset_ID')
+                    ->where('asset.asset_status', AssetVisibility::DELETED_STATUS);
+            });
+        $tarikhPenyelenggaraanTerlama = (clone $penyelenggaraanDalamSkop)
             ->whereNotNull('m_date')
             ->min('m_date');
 
@@ -272,7 +279,7 @@ class ReportController extends Controller
             ->all();
 
         // Kira status ketiga-tiga kategori fizikal dalam satu pertanyaan untuk carta polar.
-        $asetFizikal = DB::table('asset')->whereIn('asset_category', $nilaiKategoriAset);
+        $asetFizikal = AssetVisibility::withoutDeleted(DB::table('asset'))->whereIn('asset_category', $nilaiKategoriAset);
         $bilanganMengikutStatusAset = (clone $asetFizikal)
             ->select('asset_category', 'asset_status')
             ->selectRaw('COUNT(*) as jumlah')
@@ -490,7 +497,7 @@ class ReportController extends Controller
             ? "CAST(strftime('%m', m_date) AS INTEGER)"
             : 'MONTH(m_date)';
 
-        $kosPenyelenggaraanMengikutBulan = DB::table('maintenance')
+        $kosPenyelenggaraanMengikutBulan = (clone $penyelenggaraanDalamSkop)
             ->whereNotNull('m_date')
             ->where('m_date', '>=', $tarikhMulaKos)
             ->where('m_date', '<', $tarikhMulaTahunBerikutnyaKos)
@@ -622,7 +629,7 @@ class ReportController extends Controller
             ->select('asset_ID')
             ->selectRaw('MAX(License_ID) as license_id')
             ->groupBy('asset_ID');
-        $asetLesen = DB::table('asset as a')
+        $asetLesen = AssetVisibility::withoutDeleted(DB::table('asset as a'), 'a.asset_status')
             ->leftJoinSub($lesenSemasa, 'lesen_semasa', 'lesen_semasa.asset_ID', '=', 'a.asset_ID')
             ->leftJoin('license as l', 'l.License_ID', '=', 'lesen_semasa.license_id')
             ->whereIn('a.asset_category', ['license', 'Lesen', 'Lesen Perisian'])

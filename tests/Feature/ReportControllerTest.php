@@ -627,6 +627,12 @@ class ReportControllerTest extends TestCase
             ['m_status' => 'Selesai', 'm_date' => '2026-01-10', 'm_cost' => 75.00],
             ['m_status' => 'Selesai', 'm_date' => null, 'm_cost' => 900.00],
         ]);
+        DB::table('asset')->insert([
+            'asset_ID' => 'DEL-COST', 'asset_name' => 'Aset dipadam', 'asset_category' => 'main', 'asset_status' => 'Dipadam',
+        ]);
+        DB::table('maintenance')->insert([
+            'asset_ID' => 'DEL-COST', 'm_status' => 'Selesai', 'm_date' => '2025-01-15', 'm_cost' => 9000,
+        ]);
 
         $response = $this->withSession([
             'Staff_ID' => 2,
@@ -1051,6 +1057,7 @@ class ReportControllerTest extends TestCase
             ['A6', 'main', 'Selesai', null],
             ['A7', 'main', 'Dalam Gantian', null],
             ['L1', 'license', 'Bermasalah', 'Unit Lesen'],
+            ['DEL-POLAR', 'main', 'Dipadam', 'Unit Teknikal'],
         ] as [$assetId, $category, $status, $unit]) {
             DB::table('asset')->insert([
                 'asset_ID' => $assetId, 'asset_name' => $assetId, 'asset_category' => $category,

@@ -20,12 +20,14 @@ class DashboardControllerTest extends TestCase
     {
         $this->createDashboardTables();
         $this->createDashboardRecords();
+        DB::table('asset')->insert(['asset_ID' => 'QA-DELETED', 'asset_type' => 'Jenis Dipadam', 'asset_status' => 'Dipadam']);
 
         $response = $this->withSession(['Staff_ID' => 1, 'last_activity' => time()])
             ->get(route('staff.dashboard'));
 
         $response->assertOk()
             ->assertViewIs('dashboard')
+            ->assertDontSee('Jenis Dipadam')
             ->assertViewHasAll([
                 'jumlahAduan' => 2,
                 'aduanBaru' => 1,
@@ -165,6 +167,7 @@ class DashboardControllerTest extends TestCase
             $table->string('Notification_desc');
             $table->dateTime('notification_date');
             $table->unsignedInteger('c_ID')->nullable();
+            $table->string('asset_ID')->nullable();
         });
         Schema::create('staff_notice', static function (Blueprint $table): void {
             $table->unsignedInteger('Staff_ID');

@@ -6562,7 +6562,14 @@ class AssetManagementTest extends TestCase
 
         $response->assertRedirect(route('asset.index'));
         $response->assertSessionHas('success', 'Aset telah berjaya dipadam.');
-        $this->assertDatabaseMissing('asset', ['asset_ID' => 'ICT-1001']);
+        $this->assertDatabaseHas('asset', ['asset_ID' => 'ICT-1001', 'asset_status' => 'Dipadam']);
+        $this->assertDatabaseHas('asset_deletions', ['asset_id' => 'ICT-1001', 'delete_by' => 1]);
+        $this->get(route('asset.index'))->assertOk()->assertDontSee('ICT-1001');
+        $this->put(route('asset.update', 'ICT-1001'))->assertNotFound();
+        $this->post(route('asset.destroy'), [
+            'aksi' => 'padam_aset', 'asset_ID' => 'ICT-1001',
+        ])->assertNotFound();
+        $this->assertDatabaseCount('asset_deletions', 1);
     }
 
     public function test_manager_stays_on_current_page_when_deleting_from_a_nonempty_page(): void
@@ -6588,7 +6595,7 @@ class AssetManagementTest extends TestCase
             'q' => 'ICT-',
             'page' => 2,
         ]));
-        $this->assertDatabaseMissing('asset', ['asset_ID' => 'ICT-0001']);
+        $this->assertDatabaseHas('asset', ['asset_ID' => 'ICT-0001', 'asset_status' => 'Dipadam']);
     }
 
     public function test_asset_delete_accepts_more_than_ten_visible_rows_and_preserves_list_options(): void
@@ -6613,7 +6620,7 @@ class AssetManagementTest extends TestCase
             ])
             ->assertRedirect(route('asset.index', ['q' => 'ICT-', 'page' => 2, 'sort' => 'asc', 'per_page' => 25]));
 
-        $this->assertDatabaseMissing('asset', ['asset_ID' => 'ICT-0026']);
+        $this->assertDatabaseHas('asset', ['asset_ID' => 'ICT-0026', 'asset_status' => 'Dipadam']);
     }
 
     public function test_manager_returns_to_previous_page_when_deleting_only_asset_on_last_page(): void
@@ -6638,7 +6645,7 @@ class AssetManagementTest extends TestCase
         $response->assertRedirect(route('asset.index', [
             'q' => 'ICT-',
         ]));
-        $this->assertDatabaseMissing('asset', ['asset_ID' => 'ICT-0001']);
+        $this->assertDatabaseHas('asset', ['asset_ID' => 'ICT-0001', 'asset_status' => 'Dipadam']);
     }
 
     public function test_manager_can_delete_asset_from_a_stale_delete_form(): void
@@ -6657,7 +6664,7 @@ class AssetManagementTest extends TestCase
 
         $response->assertRedirect(route('asset.index'));
         $response->assertSessionHas('success', 'Aset telah berjaya dipadam.');
-        $this->assertDatabaseMissing('asset', ['asset_ID' => 'ICT-1001']);
+        $this->assertDatabaseHas('asset', ['asset_ID' => 'ICT-1001', 'asset_status' => 'Dipadam']);
     }
 
     public function test_asset_save_remains_successful_when_live_update_fails(): void
@@ -6667,7 +6674,7 @@ class AssetManagementTest extends TestCase
         $this->createAsset();
         $assetDeletedBeforeBroadcast = false;
         Event::listen(AssetInventoryUpdated::class, static function () use (&$assetDeletedBeforeBroadcast): void {
-            $assetDeletedBeforeBroadcast = ! DB::table('asset')->where('asset_ID', 'ICT-1001')->exists();
+            $assetDeletedBeforeBroadcast = DB::table('asset_deletions')->where('asset_id', 'ICT-1001')->exists();
 
             throw new RuntimeException('Reverb tidak tersedia.');
         });
@@ -6679,7 +6686,7 @@ class AssetManagementTest extends TestCase
 
         $response->assertSessionHas('success', 'Aset telah berjaya dipadam.');
         $this->assertTrue($assetDeletedBeforeBroadcast);
-        $this->assertDatabaseMissing('asset', ['asset_ID' => 'ICT-1001']);
+        $this->assertDatabaseHas('asset', ['asset_ID' => 'ICT-1001', 'asset_status' => 'Dipadam']);
     }
 
     public function test_manager_can_delete_asset_with_maintenance_without_complaint(): void
@@ -6698,8 +6705,8 @@ class AssetManagementTest extends TestCase
 
         $response->assertRedirect(route('asset.index'));
         $response->assertSessionHas('success', 'Aset telah berjaya dipadam.');
-        $this->assertDatabaseMissing('asset', ['asset_ID' => 'ICT-1001']);
-        $this->assertDatabaseMissing('maintenance', ['asset_ID' => 'ICT-1001']);
+        $this->assertDatabaseHas('asset', ['asset_ID' => 'ICT-1001', 'asset_status' => 'Dipadam']);
+        $this->assertDatabaseHas('maintenance', ['asset_ID' => 'ICT-1001']);
         Event::assertDispatchedTimes(AssetInventoryUpdated::class, 1);
     }
 
@@ -6738,13 +6745,31 @@ class AssetManagementTest extends TestCase
                 ]);
 
             $response->assertSessionHas('success', 'Aset telah berjaya dipadam.');
-            $this->assertDatabaseMissing('asset', ['asset_ID' => $assetId]);
+            $this->assertDatabaseHas('asset', ['asset_ID' => $assetId, 'asset_status' => 'Dipadam']);
         }
 
-        $this->assertDatabaseMissing('network', ['asset_ID' => 'ICT-NETWORK']);
-        $this->assertDatabaseMissing('servers', ['asset_ID' => 'ICT-SERVER']);
-        $this->assertDatabaseMissing('asset_license', ['asset_ID' => 'ICT-LICENSE']);
-        $this->assertDatabaseMissing('license', ['License_ID' => $licenseId]);
+        $this->assertDatabaseHas('network', ['asset_ID' => 'ICT-NETWORK']);
+        $this->assertDatabaseHas('servers', ['asset_ID' => 'ICT-SERVER']);
+        $this->assertDatabaseHas('asset_license', ['asset_ID' => 'ICT-LICENSE']);
+        $this->assertDatabaseHas('license', ['License_ID' => $licenseId]);
+    }
+
+    public function test_asset_status_is_rolled_back_if_the_deletion_audit_cannot_be_saved(): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+        $this->createAsset();
+        DB::table('asset_deletions')->insert([
+            'asset_id' => 'ICT-1001', 'delete_by' => 1, 'delete_at' => now(),
+        ]);
+        $status = DB::table('asset')->where('asset_ID', 'ICT-1001')->value('asset_status');
+
+        $this->withSession($this->managerSession())->post(route('asset.destroy'), [
+            'aksi' => 'padam_aset', 'asset_ID' => 'ICT-1001',
+        ])->assertSessionHasErrors('asset');
+
+        $this->assertDatabaseHas('asset', ['asset_ID' => 'ICT-1001', 'asset_status' => $status]);
+        $this->assertDatabaseCount('asset_deletions', 1);
     }
 
     public function test_manager_cannot_delete_asset_with_a_complaint(): void
@@ -6835,6 +6860,7 @@ class AssetManagementTest extends TestCase
         });
 
         (require database_path('migrations/2026_11_18_084238_create_asset_disposals_table.php'))->up();
+        (require database_path('migrations/2026_12_21_112032_create_asset_deletions_table.php'))->up();
 
         Schema::create('complaint', function (Blueprint $table): void {
             $table->increments('c_ID');

@@ -17,6 +17,7 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
         const searchStatus = form.dataset.searchStatusTarget
             ? document.getElementById(form.dataset.searchStatusTarget)
             : null;
+        const showSearchLoadingSpinner = form.hasAttribute?.('data-search-loading') ?? false;
         const resultsContainer = resultsOnly
             ? form
             : document.getElementById(form.dataset.resultsTarget || 'assetResults');
@@ -98,6 +99,9 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
             searchInFlight = true;
             if (!background && searchStatus) {
                 searchStatus.textContent = 'Memuatkan hasil carian...';
+                if (showSearchLoadingSpinner) {
+                    searchStatus.setAttribute('aria-busy', 'true');
+                }
             }
 
             try {
@@ -253,6 +257,9 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                 console.error(error);
             } finally {
                 if (activeSearch === request) {
+                    if (showSearchLoadingSpinner && searchStatus) {
+                        searchStatus.removeAttribute('aria-busy');
+                    }
                     searchInFlight = false;
                     scheduleLiveRefresh();
                 }

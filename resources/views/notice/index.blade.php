@@ -49,6 +49,7 @@
                 data-results-target="noticeResults"
                 data-summary-target="noticeListHeading"
                 data-search-status-target="noticeSearchStatus"
+                data-search-loading
             >
                 <label class="notice-search-label" for="noticeSearch">Cari notis</label>
 

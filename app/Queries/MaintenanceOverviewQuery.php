@@ -26,7 +26,7 @@ class MaintenanceOverviewQuery
 
         $groups = [];
         foreach (['berat' => '>', 'ringan' => '='] as $type => $operator) {
-            $paginator = DB::table('asset as a')
+            $paginator = AssetVisibility::withoutDeleted(DB::table('asset as a'), 'a.asset_status')
                 ->whereNotIn('a.asset_category', $licenseCategories)
                 ->whereExists(function (Builder $query) use ($complaintCosts, $operator): void {
                     $query->selectRaw('1')

@@ -101,7 +101,7 @@ export function initReportAnalysis(showSystemAlert, showChartError) {
     let analysisRequest;
     let chartLibrary;
     let chartsInitialized = false;
-    const renderFilterCharts = initReportFilters(showSystemAlert, showChartError, () => chartsInitialized);
+    const filters = initReportFilters(showSystemAlert, showChartError, () => chartsInitialized);
 
     // Muatkan data Analisis apabila diperlukan dan elakkan carta dimulakan dua kali.
     const showAnalysis = async (analysis) => {
@@ -134,12 +134,12 @@ export function initReportAnalysis(showSystemAlert, showChartError) {
         chartsInitialized = true;
         initReportStaticCharts(showChartError);
         // Baca panel semasa kerana penapis boleh bertukar sebelum skrip carta sedia.
-        renderFilterCharts?.();
+        filters?.renderCharts();
     };
 
     const analysis = document.getElementById('analysisSection');
     analysis?.querySelector('[data-report-analysis-retry]')?.addEventListener('click', () => showAnalysis(analysis));
-    initReportSectionSwitch(showAnalysis);
+    initReportSectionSwitch(showAnalysis, filters?.refreshStatus);
 }
 
 // Buka pratonton apabila baris laporan diklik sambil mengekalkan tindakan butang yang berasingan.

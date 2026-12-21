@@ -152,6 +152,33 @@ body.portal-ui {
     outline-offset: 2px;
 }
 
+.portal-ui .rail .logout[data-portal-logout][aria-busy="true"],
+:is(.portal-ui, .notice-page) .dashboard-drawer-logout[data-portal-logout][aria-busy="true"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: progress;
+}
+
+.portal-ui .rail .logout[data-portal-logout][aria-busy="true"]::after,
+:is(.portal-ui, .notice-page) .dashboard-drawer-logout[data-portal-logout][aria-busy="true"]::after {
+    width: 1em;
+    height: 1em;
+    flex: 0 0 1em;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+    content: "";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .portal-ui .rail .logout[data-portal-logout][aria-busy="true"]::after,
+    :is(.portal-ui, .notice-page) .dashboard-drawer-logout[data-portal-logout][aria-busy="true"]::after {
+        animation: portal-inline-spinner-spin 0.75s linear infinite;
+    }
+}
+
 .portal-ui .main,
 .portal-ui .urus-main {
     height: auto;
@@ -328,6 +355,43 @@ body.portal-ui {
 
 .portal-ui .auto-search-status:empty {
     display: none;
+}
+
+.asset-page .asset-search-status[aria-busy="true"],
+.complaint-page .auto-search-status[aria-busy="true"],
+.notice-page .auto-search-status[aria-busy="true"],
+.staff-page .staff-search .auto-search-status[aria-busy="true"] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.asset-page .asset-search-status[aria-busy="true"]::before,
+.complaint-page .auto-search-status[aria-busy="true"]::before,
+.notice-page .auto-search-status[aria-busy="true"]::before,
+.staff-page .staff-search .auto-search-status[aria-busy="true"]::before {
+    width: 0.9rem;
+    height: 0.9rem;
+    flex: 0 0 0.9rem;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+    content: "";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .asset-page .asset-search-status[aria-busy="true"]::before,
+    .complaint-page .auto-search-status[aria-busy="true"]::before,
+    .notice-page .auto-search-status[aria-busy="true"]::before,
+    .staff-page .staff-search .auto-search-status[aria-busy="true"]::before {
+        animation: portal-inline-spinner-spin 0.75s linear infinite;
+    }
+}
+
+@keyframes portal-inline-spinner-spin {
+    to {
+        transform: rotate(1turn);
+    }
 }
 
 .portal-ui .staff-content .urus-btn,

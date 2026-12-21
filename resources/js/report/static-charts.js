@@ -17,7 +17,7 @@ function parseChartJsonData(container, attribute, value) {
 }
 
 // Tukar tab Laporan dan Analisis dalam halaman yang sama dan selaraskan URL.
-export function initReportSectionSwitch(onAnalysisShown) {
+export function initReportSectionSwitch(onAnalysisShown, onSectionChanged = () => {}) {
     const container = document.querySelector('.report-switch-container');
 
     if (!container) {
@@ -36,6 +36,7 @@ export function initReportSectionSwitch(onAnalysisShown) {
                 window.location.assign(url.toString());
                 return;
             }
+            const sectionChanged = report.hidden !== showAnalysis;
             report.hidden = showAnalysis;
             analysis.hidden = !showAnalysis;
             buttons.forEach((item) => {
@@ -46,6 +47,10 @@ export function initReportSectionSwitch(onAnalysisShown) {
             const url = new URL(window.location.href);
             url.searchParams.set('section', showAnalysis ? 'analisis' : 'laporan');
             window.history.replaceState(window.history.state, '', url.toString());
+
+            if (sectionChanged) {
+                onSectionChanged();
+            }
 
             if (showAnalysis) {
                 onAnalysisShown(analysis);

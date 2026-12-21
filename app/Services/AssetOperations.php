@@ -4,6 +4,7 @@
 
 namespace App\Services;
 
+use App\Queries\AssetVisibility;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -116,8 +117,8 @@ class AssetOperations
     {
         DB::transaction(function () use ($assetId, $data): void {
             // Selaras pembaharuan dengan kunci yang digunakan semasa kemaskini aset.
-            $lockedAsset = DB::table('asset')->where('asset_ID', $assetId)->lockForUpdate()->first(['asset_ID']);
-            abort_unless($lockedAsset !== null, 404);
+            $lockedAsset = DB::table('asset')->where('asset_ID', $assetId)->lockForUpdate()->first(['asset_ID', 'asset_status']);
+            abort_unless($lockedAsset !== null && $lockedAsset->asset_status !== AssetVisibility::DELETED_STATUS, 404);
 
             $assignment = DB::table('asset_license')
                 ->where('asset_ID', $assetId)
@@ -191,12 +192,12 @@ class AssetOperations
     }
 
     /** Semak rekod berkaitan semasa aset dikunci sebelum memadam aset yang layak. */
-    public function delete(string $assetId): ?array
+    public function delete(string $assetId, int $staffId): ?array
     {
-        return DB::transaction(function () use ($assetId): ?array {
+        return DB::transaction(function () use ($assetId, $staffId): ?array {
             // Guna kunci aset yang sama seperti penghantaran aduan sebelum menyemak rekod.
             $asset = DB::table('asset')->where('asset_ID', $assetId)->lockForUpdate()->first(['asset_ID', 'asset_status']);
-            abort_unless($asset !== null, 404);
+            abort_unless($asset !== null && $asset->asset_status !== AssetVisibility::DELETED_STATUS, 404);
 
             // Lindungi aset lama yang hanya mempunyai status pelupusan serta rekod audit baharu.
             if ($asset->asset_status === 'Dilupuskan' || DB::table('asset_disposals')->where('asset_ID', $assetId)->exists()) {
@@ -210,56 +211,15 @@ class AssetOperations
                 return ['message' => 'Aset tidak boleh dipadam kerana sudah mempunyai rekod aduan dan penyelenggaraan.'];
             }
 
-            $maintenanceIds = DB::table('maintenance')
-                ->where('asset_ID', $assetId)
-                ->pluck('m_ID');
+            // Simpan status dan siapa yang memadam dalam transaksi yang sama.
+            DB::table('asset')->where('asset_ID', $asset->asset_ID)
+                ->update(['asset_status' => AssetVisibility::DELETED_STATUS]);
 
-            DB::table('maintenance_status_history')
-                ->whereIn('maintenance_id', $maintenanceIds)
-                ->delete();
-
-            $notificationIds = DB::table('notification')
-                ->where('asset_ID', $assetId)
-                ->pluck('Notification_ID');
-
-            DB::table('staff_notification')
-                ->whereIn('Notification_ID', $notificationIds)
-                ->delete();
-
-            DB::table('notification')
-                ->where('asset_ID', $assetId)
-                ->delete();
-
-            $licenseIds = DB::table('asset_license')
-                ->where('asset_ID', $assetId)
-                ->whereNotNull('License_ID')
-                ->pluck('License_ID')
-                ->unique();
-
-            DB::table('asset_license')
-                ->where('asset_ID', $assetId)
-                ->delete();
-
-            foreach ($licenseIds as $licenseId) {
-                if (! DB::table('asset_license')->where('License_ID', $licenseId)->exists()) {
-                    DB::table('license')
-                        ->where('License_ID', $licenseId)
-                        ->delete();
-                }
-            }
-
-            DB::table('maintenance')
-                ->where('asset_ID', $assetId)
-                ->delete();
-            DB::table('network')
-                ->where('asset_ID', $assetId)
-                ->delete();
-            DB::table('servers')
-                ->where('asset_ID', $assetId)
-                ->delete();
-            DB::table('asset')
-                ->where('asset_ID', $assetId)
-                ->delete();
+            DB::table('asset_deletions')->insert([
+                'asset_id' => $asset->asset_ID,
+                'delete_by' => $staffId,
+                'delete_at' => now(),
+            ]);
 
             return null;
         });
@@ -288,6 +248,7 @@ class AssetOperations
 
             abort_unless(
                 $asset !== null
+                && $asset->asset_status !== AssetVisibility::DELETED_STATUS
                 && (
                     $asset->asset_category === null
                     || $this->assetCategoryKey($asset->asset_category) !== 'license'
@@ -436,7 +397,7 @@ class AssetOperations
                 ->lockForUpdate()
                 ->first();
 
-            abort_unless($lockedAsset !== null, 404);
+            abort_unless($lockedAsset !== null && $lockedAsset->asset_status !== AssetVisibility::DELETED_STATUS, 404);
 
             // Semak semula borang di bawah kunci aset sebelum menyimpan apa-apa perubahan.
             if (isset($data['asset_version'])) {
@@ -1016,7 +977,7 @@ class AssetOperations
     /** Sahkan aset wujud, dalam kategori fizikal dan belum dilupuskan. */
     public function disposalCategory(?object $asset): string
     {
-        abort_if($asset === null, 404);
+        abort_if($asset === null || $asset->asset_status === AssetVisibility::DELETED_STATUS, 404);
         $category = $this->assetCategoryKey($asset->asset_category ?? '');
         abort_unless(in_array($category, ['main', 'network', 'server'], true), 404);
         abort_if($asset->asset_status === 'Dilupuskan', 409, 'Aset ini telah dilupuskan.');

@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Events\AssetInventoryUpdated;
 use App\Queries\AssetDetailsQuery;
 use App\Queries\AssetIndexQuery;
+use App\Queries\AssetVisibility;
 use App\Queries\MaintenanceOverviewQuery;
 use App\Services\AssetOperations;
 use Illuminate\Database\Query\Builder;
@@ -616,7 +617,7 @@ class AssetController extends Controller
         // Semak hak staf dan dapatkan aset serta keadaan aduannya.
         $this->authorizeAssetManagement();
 
-        $asset = DB::table('asset')
+        $asset = AssetVisibility::withoutDeleted(DB::table('asset'))
             ->where('asset_ID', $assetId)
             ->first();
 
@@ -1021,7 +1022,7 @@ class AssetController extends Controller
     {
         $this->authorizeAssetManagement();
 
-        $asset = DB::table('asset')
+        $asset = AssetVisibility::withoutDeleted(DB::table('asset'))
             ->where('asset_ID', $assetId)
             ->first(['asset_category']);
 
@@ -1079,7 +1080,7 @@ class AssetController extends Controller
         $assetId = $data['asset_ID'];
 
         try {
-            $deleteError = $this->assetOperations->delete($assetId);
+            $deleteError = $this->assetOperations->delete($assetId, (int) session('Staff_ID'));
         } catch (QueryException $exception) {
             report($exception);
 
@@ -1129,7 +1130,7 @@ class AssetController extends Controller
     {
         $assetType = preg_replace('/\s+/u', ' ', trim($assetType)) ?? trim($assetType);
 
-        $existingType = DB::table('asset')->whereIn('asset_category', AssetOperations::ASSET_CATEGORY_DATABASE_VALUES['main'])
+        $existingType = AssetVisibility::withoutDeleted(DB::table('asset'))->whereIn('asset_category', AssetOperations::ASSET_CATEGORY_DATABASE_VALUES['main'])
             ->whereRaw('LOWER(TRIM(asset_type)) = ?', [mb_strtolower($assetType, 'UTF-8')])
             ->value('asset_type');
 

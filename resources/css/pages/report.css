@@ -85,6 +85,34 @@
     inset: 4px 0 auto;
     margin: 0;
 }
+/* Spinner muat naik (loading) di halaman laporan dan analisis. */
+.report-page:has(#reportGenerator[aria-busy="true"]) #reportFilterStatus:not([hidden]),
+.report-page:has(#analysisSection[aria-busy="true"]) #reportFilterStatus:not([hidden]),
+.report-page #analysisSection[aria-busy="true"] [data-report-analysis-status] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.report-page:has(#reportGenerator[aria-busy="true"]) #reportFilterStatus:not([hidden])::before,
+.report-page:has(#analysisSection[aria-busy="true"]) #reportFilterStatus:not([hidden])::before,
+.report-page #analysisSection[aria-busy="true"] [data-report-analysis-status]::before {
+    width: 0.9rem;
+    height: 0.9rem;
+    flex: 0 0 0.9rem;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+    content: "";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .report-page:has(#reportGenerator[aria-busy="true"]) #reportFilterStatus:not([hidden])::before,
+    .report-page:has(#analysisSection[aria-busy="true"]) #reportFilterStatus:not([hidden])::before,
+    .report-page #analysisSection[aria-busy="true"] [data-report-analysis-status]::before {
+        animation: portal-inline-spinner-spin 0.75s linear infinite;
+    }
+}
 
 .report-page .dash-content {
     --report-card-gap: 18px;

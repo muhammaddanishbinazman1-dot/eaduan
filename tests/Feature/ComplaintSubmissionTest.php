@@ -673,6 +673,46 @@ class ComplaintSubmissionTest extends TestCase
         ]);
     }
 
+    public function test_complaint_cannot_be_submitted_for_deleted_asset(): void
+    {
+        $this->createComplaintTables();
+
+        DB::table('asset')->insert([
+            [
+                'asset_ID' => 'ICT-1002',
+                'asset_name' => 'Komputer dipadam',
+                'asset_status' => 'Dipadam',
+            ],
+        ]);
+
+        $response = $this->from(route('complaint.form'))
+            ->post(route('complaint.store'), [
+                'Nama' => 'Ali',
+                'department' => 'Jabatan Perbendaharaan',
+                'c_reporter_position' => 'Pegawai Ujian',
+                'c_damage_date' => '2026-11-01',
+                'c_title' => 'Komputer bermasalah',
+                'c_description' => 'Mohon semakan.',
+                'asset_ID' => 'ICT-1002',
+            ]);
+
+        $response->assertRedirect(route('complaint.form'));
+        $response->assertSessionHasErrors([
+            'asset_ID',
+        ]);
+        $this->get(route('complaint.form'))
+            ->assertDontSee('Komputer dipadam');
+        $this->assertDatabaseCount('complaint', 0);
+        $this->assertDatabaseCount('maintenance', 0);
+        $this->assertDatabaseCount('maintenance_status_history', 0);
+        $this->assertDatabaseCount('notification', 0);
+        $this->assertDatabaseCount('staff_notification', 0);
+        $this->assertDatabaseHas('asset', [
+            'asset_ID' => 'ICT-1002',
+            'asset_status' => 'Dipadam',
+        ]);
+    }
+
     public function test_new_complaint_is_allowed_for_active_asset_when_all_existing_complaints_are_completed(): void
     {
         $this->createComplaintTables();

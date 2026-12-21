@@ -3,9 +3,11 @@
 namespace App\Console\Commands;
 
 use App\Events\StaffNotificationUpdated;
+use App\Queries\AssetVisibility;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -31,9 +33,9 @@ class NotifyExpiringLicenses extends Command
         }
 
         // Sertakan lesen yang terlepas peringatan selagi belum melepasi tarikh luput.
-        $expiringLicenses = DB::table('asset_license as al')
+        $expiringLicenses = AssetVisibility::withoutDeleted(DB::table('asset as a'), 'a.asset_status')
+            ->join('asset_license as al', 'al.asset_ID', '=', 'a.asset_ID')
             ->join('license as l', 'l.License_ID', '=', 'al.License_ID')
-            ->join('asset as a', 'a.asset_ID', '=', 'al.asset_ID')
             ->whereIn('a.asset_category', ['license', 'Lesen', 'Lesen Perisian'])
             ->whereRaw('al.asset_license_ID = (SELECT MAX(al_latest.asset_license_ID) FROM asset_license as al_latest WHERE al_latest.asset_ID = al.asset_ID AND al_latest.License_ID = al.License_ID)')
             ->whereBetween('l.expiration_date', [$today, $lastExpiryDate])
@@ -54,6 +56,13 @@ class NotifyExpiringLicenses extends Command
             $suffix = "pada {$expiryDate}. Sila perbaharui langganan sebelum tarikh tersebut. Rujukan lesen {$reference}.";
 
             $created = DB::transaction(function () use ($activeStaffIds, $license, $suffix): bool {
+                // Semak semula aset jika ia dipadam selepas pertanyaan awal.
+                $asset = DB::table('asset')->where('asset_ID', $license->asset_ID)->lockForUpdate()
+                    ->first(['asset_status']);
+                if ($asset === null || $asset->asset_status === AssetVisibility::DELETED_STATUS) {
+                    return false;
+                }
+
                 // Kunci lesen untuk mengelakkan peringatan berganda dan pembaharuan serentak.
                 $currentLicense = DB::table('license')
                     ->where('License_ID', $license->License_ID)
@@ -69,6 +78,12 @@ class NotifyExpiringLicenses extends Command
                 $alreadyNotified = DB::table('notification')
                     ->where('Notification_title', self::NOTIFICATION_TITLE)
                     ->where('Notification_desc', 'like', '%'.$suffix)
+                    // Peringatan yang disembunyikan selepas aset dipadam tidak menyekat aset lain.
+                    ->whereNotExists(static function (Builder $asset): void {
+                        $asset->selectRaw('1')->from('asset')
+                            ->whereColumn('asset.asset_ID', 'notification.asset_ID')
+                            ->where('asset.asset_status', AssetVisibility::DELETED_STATUS);
+                    })
                     ->exists();
 
                 if ($alreadyNotified) {

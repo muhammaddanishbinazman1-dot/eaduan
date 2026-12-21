@@ -29,6 +29,8 @@ class NotifyExpiringLicensesTest extends TestCase
             ['asset_ID' => 'ICT-2004', 'asset_category' => 'license'],
         ]);
 
+        DB::table('asset')->insert(['asset_ID' => 'ICT-2000', 'asset_category' => 'license', 'asset_status' => 'Dipadam']);
+
         $expiringLicenseId = DB::table('license')->insertGetId([
             'license_name' => 'Lesen antivirus',
             'expiration_date' => '2026-11-07',
@@ -47,6 +49,7 @@ class NotifyExpiringLicensesTest extends TestCase
         ]);
 
         DB::table('asset_license')->insert([
+            ['asset_ID' => 'ICT-2000', 'License_ID' => $expiringLicenseId, 'renew_at' => null],
             ['asset_ID' => 'ICT-2001', 'License_ID' => $expiringLicenseId, 'renew_at' => null],
             ['asset_ID' => 'ICT-2002', 'License_ID' => $expiringLicenseId, 'renew_at' => null],
             ['asset_ID' => 'ICT-2001', 'License_ID' => $licenseExpiringEarlierId, 'renew_at' => null],
@@ -143,6 +146,41 @@ class NotifyExpiringLicensesTest extends TestCase
         ]);
     }
 
+    public function test_shared_license_gets_one_replacement_reminder_when_the_original_asset_is_deleted(): void
+    {
+        $this->createLicenseNotificationTables();
+        $this->travelTo('2026-11-16 08:00:00');
+        Event::fake([StaffNotificationUpdated::class]);
+
+        DB::table('staff')->insert(['Staff_ID' => 1, 'Staff_Status' => 'Aktif']);
+        $licenseId = DB::table('license')->insertGetId([
+            'license_name' => 'Lesen dikongsi',
+            'expiration_date' => '2026-11-27',
+        ]);
+        foreach (['ICT-A', 'ICT-B'] as $assetId) {
+            DB::table('asset')->insert(['asset_ID' => $assetId, 'asset_category' => 'license', 'asset_status' => 'Baik']);
+            DB::table('asset_license')->insert(['asset_ID' => $assetId, 'License_ID' => $licenseId]);
+        }
+
+        $this->artisan('licenses:notify-expiring')->expectsOutput('Notifikasi lesen dicipta: 1.')->assertSuccessful();
+        $this->assertDatabaseHas('notification', ['asset_ID' => 'ICT-A']);
+        $this->assertDatabaseMissing('notification', ['asset_ID' => 'ICT-B']);
+        DB::table('asset')->where('asset_ID', 'ICT-A')->update(['asset_status' => 'Dipadam']);
+
+        $this->artisan('licenses:notify-expiring')->expectsOutput('Notifikasi lesen dicipta: 1.')->assertSuccessful();
+        $this->assertDatabaseHas('notification', ['asset_ID' => 'ICT-A']);
+        $this->assertDatabaseHas('notification', ['asset_ID' => 'ICT-B']);
+        $this->assertDatabaseCount('staff_notification', 2);
+
+        DB::table('staff_notification')->update(['read_at' => now()]);
+        $this->artisan('licenses:notify-expiring')->expectsOutput('Notifikasi lesen dicipta: 0.')->assertSuccessful();
+
+        DB::table('asset')->where('asset_ID', 'ICT-B')->update(['asset_status' => 'Dipadam']);
+        $this->artisan('licenses:notify-expiring')->expectsOutput('Notifikasi lesen dicipta: 0.')->assertSuccessful();
+        $this->assertDatabaseCount('notification', 2);
+        Event::assertDispatchedTimes(StaffNotificationUpdated::class, 2);
+    }
+
     private function createLicenseNotificationTables(): void
     {
         Schema::create('staff', function (Blueprint $table): void {
@@ -153,6 +191,7 @@ class NotifyExpiringLicensesTest extends TestCase
         Schema::create('asset', function (Blueprint $table): void {
             $table->string('asset_ID')->primary();
             $table->string('asset_category');
+            $table->string('asset_status')->nullable();
         });
 
         Schema::create('license', function (Blueprint $table): void {

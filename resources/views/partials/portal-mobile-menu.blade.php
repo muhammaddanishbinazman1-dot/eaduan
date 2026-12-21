@@ -27,9 +27,10 @@
             <a href="{{ route('staff.index') }}" @if ($activePage === 'staff') aria-current="page" @endif>Maklumat Staf</a>
             <a href="{{ route('notice.index') }}" @if ($activePage === 'notice') aria-current="page" @endif>Maklumat Notis</a>
         </nav>
-        <button class="dashboard-drawer-logout" type="submit" form="dashboard-logout">
+        <button class="dashboard-drawer-logout" type="submit" form="dashboard-logout"
+            data-portal-logout data-loading-text="Sedang log keluar...">
             <span aria-hidden="true">⇥</span>
-            <span>Log Keluar</span>
+            <span data-logout-label>Log Keluar</span>
         </button>
     </dialog>
 

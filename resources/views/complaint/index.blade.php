@@ -80,6 +80,7 @@
                         data-summary-target="complaintSummary"
                         data-live-search
                         data-search-status-target="complaintSearchStatus"
+                        data-search-loading
                     >
                         <input
                             type="search"

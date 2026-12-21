@@ -637,6 +637,7 @@ class ComplaintSearchTest extends TestCase
             $table->text('Notification_desc');
             $table->timestamp('notification_date')->nullable();
             $table->unsignedInteger('c_ID')->nullable();
+            $table->string('asset_ID')->nullable();
         });
 
         Schema::create('staff_notice', function (Blueprint $table): void {
@@ -658,6 +659,7 @@ class ComplaintSearchTest extends TestCase
             $table->string('asset_ID')->primary();
             $table->string('asset_name');
             $table->string('asset_category')->nullable();
+            $table->string('asset_status')->nullable();
         });
 
         Schema::create('maintenance', function (Blueprint $table): void {

@@ -103,6 +103,7 @@
                         data-results-target="staffResults"
                         data-summary-target="staffSummary"
                         data-search-status-target="staffSearchStatus"
+                        data-search-loading
                     >
                         <label for="staffSearch">Carian staf</label>
 

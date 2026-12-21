@@ -175,6 +175,7 @@
                         action="{{ route('asset.index') }}"
                         class="{{ $category === 'maintenance' ? 'asset-maintenance-controls' : 'urus-search asset-search' }}"
                         @if ($category !== 'maintenance') data-auto-submit-search data-live-search @endif
+                        @if ($category !== 'maintenance') data-search-status-target="assetSearchStatus" data-search-loading @endif
                     >
                         <input type="hidden" name="category" value="{{ $category }}">
                         @if ($category !== 'maintenance')

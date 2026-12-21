@@ -5,6 +5,7 @@
 namespace App\Http\Controllers;
 
 use App\Events\StaffNotificationUpdated;
+use App\Queries\AssetVisibility;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Http\Request;
@@ -33,7 +34,7 @@ class ComplaintController extends Controller
             'departments' => config('departments.list'),
             'maxDescriptionLength' => self::MAX_DESCRIPTION_LENGTH,
             // Susun kod siri dan nama aset untuk carian di borang.
-            'assets' => DB::table('asset')
+            'assets' => AssetVisibility::withoutDeleted(DB::table('asset'))
                 ->where(function ($query): void {
                     $query->whereNull('asset_status')
                         ->orWhere('asset_status', '!=', 'Dilupuskan');
@@ -246,7 +247,7 @@ class ComplaintController extends Controller
                     ->lockForUpdate()
                     ->first(['asset_ID', 'asset_status', 'asset_category', 'asset_m_grandtotal']);
 
-                if ($asset === null) {
+                if ($asset === null || $asset->asset_status === AssetVisibility::DELETED_STATUS) {
                     return 'not_found';
                 }
 

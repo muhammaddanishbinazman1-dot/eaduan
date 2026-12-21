@@ -14,7 +14,7 @@ class AssetIndexQuery
     /** Kira bilangan aset dan jumlah kos yang digunakan dalam kad box ringkasan. */
     public function summary(array $categoryValues): array
     {
-        $jumlahAsetMengikutNilaiKategori = DB::table('asset')
+        $jumlahAsetMengikutNilaiKategori = AssetVisibility::withoutDeleted(DB::table('asset'))
             ->select('asset_category')
             ->selectRaw('COUNT(*) as total')
             ->whereIn('asset_category', array_merge(...array_values($categoryValues)))
@@ -25,22 +25,24 @@ class AssetIndexQuery
             $jumlahAsetMengikutKategori[$assetCategory] = collect($databaseValues)
                 ->sum(fn (string $databaseValue): int => (int) $jumlahAsetMengikutNilaiKategori->get($databaseValue, 0));
         }
-        $physicalAssetTotals = DB::table('asset')
+        $physicalAssetTotals = AssetVisibility::withoutDeleted(DB::table('asset'))
             ->whereNotIn('asset_category', $categoryValues['license'])
             ->selectRaw('COUNT(*) as asset_count, SUM(asset_cost) as base_cost')
             ->first();
         $jumlahAsetIct = (int) $physicalAssetTotals->asset_count;
-        $jumlahKosPenyelenggaraan = DB::table('maintenance as m')->join('asset as a', 'a.asset_ID', '=', 'm.asset_ID')
+        $jumlahKosPenyelenggaraan = AssetVisibility::withoutDeleted(DB::table('asset as a'), 'a.asset_status')
+            ->join('maintenance as m', 'm.asset_ID', '=', 'a.asset_ID')
             ->whereIn('a.asset_category', array_merge($categoryValues['main'], $categoryValues['server'], $categoryValues['network']))
             ->sum('m.m_cost');
         $kosAsetAsas = $physicalAssetTotals->base_cost ?: 0;
-        $jumlahLanggananLesen = DB::table('asset_license as al')
-            ->join('asset as a', 'a.asset_ID', '=', 'al.asset_ID')
+        $jumlahLanggananLesen = AssetVisibility::withoutDeleted(DB::table('asset as a'), 'a.asset_status')
+            ->join('asset_license as al', 'al.asset_ID', '=', 'a.asset_ID')
             ->whereIn('a.asset_category', $categoryValues['license'])
             ->whereNotNull('al.License_ID')
             ->distinct()
             ->count('al.License_ID');
-        $jumlahKosLesenPerisian = DB::table('asset_license as al')->join('asset as a', 'a.asset_ID', '=', 'al.asset_ID')
+        $jumlahKosLesenPerisian = AssetVisibility::withoutDeleted(DB::table('asset as a'), 'a.asset_status')
+            ->join('asset_license as al', 'al.asset_ID', '=', 'a.asset_ID')
             ->whereIn('a.asset_category', $categoryValues['license'])
             ->sum('al.amount_paid') ?? 0;
 
@@ -81,7 +83,7 @@ class AssetIndexQuery
             return [];
         }
 
-        $eligibleAsset = DB::table('asset as a')
+        $eligibleAsset = AssetVisibility::withoutDeleted(DB::table('asset as a'), 'a.asset_status')
             ->when(in_array($category, ['main', 'network', 'server'], true),
                 fn (Builder $query) => $query->whereIn('a.asset_category', $categoryValues[$category]))
             ->when($category === 'maintenance', function (Builder $query) use ($categoryValues, $filterHeavyMaintenance): void {
@@ -186,7 +188,7 @@ class AssetIndexQuery
             ELSE {$fallbackAssetStatusSql}
         END";
 
-        $assetQuery = DB::table('asset as a')
+        $assetQuery = AssetVisibility::withoutDeleted(DB::table('asset as a'), 'a.asset_status')
             ->leftJoin('staff as s', 's.Staff_ID', '=', 'a.Staff_ID')
             ->select(
                 'a.asset_ID',
