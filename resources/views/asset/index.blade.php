@@ -176,12 +176,11 @@
                         id="asset-list-search"
                         method="GET"
                         action="{{ route('asset.index') }}"
-                        class="{{ $isMaintenanceOverview ? 'asset-maintenance-controls' : 'urus-search asset-search' }}"
-                        @if (! $isMaintenanceOverview) data-auto-submit-search data-live-search @endif
-                        @if (! $isMaintenanceOverview) data-search-status-target="assetSearchStatus" data-search-loading @endif
+                        class="{{ $hasAssetSearch ? 'urus-search asset-search' : 'asset-maintenance-controls' }}"
+                        @if ($hasAssetSearch) data-auto-submit-search data-live-search data-search-status-target="assetSearchStatus" data-search-loading @endif
                     >
                         <input type="hidden" name="category" value="{{ $category }}">
-                        @if (! $isMaintenanceOverview)
+                        @if ($hasAssetSearch)
                             <input
                                 aria-label="Carian aset"
                                 name="q"
@@ -190,7 +189,9 @@
                                 value="{{ $search }}"
                                 data-auto-submit-query
                             >
+                        @endif
 
+                        @if (! $isMaintenanceOverview)
                             <select
                                 name="status"
                                 aria-label="Tapis mengikut status aset"
@@ -206,7 +207,7 @@
                         @endif
 
                         <select name="sort" aria-label="Susun senarai aset"
-                            @if ($isMaintenanceOverview) data-asset-list-submit @else data-auto-submit-filter @endif>
+                            @if ($hasAssetSearch) data-auto-submit-filter @else data-asset-list-submit @endif>
                             <option value="asc" @selected($sortDirection === 'asc')>Menaik</option>
                             <option value="desc" @selected($sortDirection === 'desc')>Menurun</option>
                         </select>
@@ -215,6 +216,8 @@
                             @foreach ($complaintSelections as $selectedAssetId => $selectedComplaintId)
                                 <input type="hidden" name="complaint_id[{{ $selectedAssetId }}]" value="{{ $selectedComplaintId }}">
                             @endforeach
+                        @endif
+                        @if ($hasAssetSearch)
                             <p id="assetSearchStatus" class="asset-search-status" role="status" aria-live="polite"></p>
                         @endif
                     </form>
@@ -224,11 +227,11 @@
                     <nav class="asset-tabs" aria-label="Kategori aset">
                         @foreach ($categories as $categoryKey => $categoryLabel)
                             @php
-                                $tabParameters = array_filter([
+                                $tabParameters = [
                                     'category' => $categoryKey,
-                                    'q' => $search !== '' ? $search : null,
+                                    ...($search !== '' ? ['q' => $search] : []),
                                     ...$listOptions,
-                                ]);
+                                ];
                             @endphp
                             <a
                                 class="asset-tab{{ $category === $categoryKey ? ' active' : '' }}"
@@ -245,10 +248,10 @@
                     </nav>
                     @endfragment
 
-                    {{-- Ringkasan penyelenggaraan tiada carian teks dan menerima kemas kini senarai sahaja. --}}
+                    {{-- Guna satu sumber kemas kini bagi setiap senarai untuk mengelakkan permintaan berganda. --}}
                     @fragment('assetResults')
                     <div id="assetResults" data-async-results data-live-category="{{ $category }}"
-                        @if ($isMaintenanceOverview) data-live-results @else data-live-page="{{ $assets->currentPage() }}" @endif>
+                        @if (! $hasAssetSearch) data-live-results @elseif (! $isMaintenanceOverview) data-live-page="{{ $assets->currentPage() }}" @endif>
                     @if ($isMaintenanceOverview)
                         @include('asset.maintenance-overview')
                     @else

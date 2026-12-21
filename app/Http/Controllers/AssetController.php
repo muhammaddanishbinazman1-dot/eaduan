@@ -110,7 +110,8 @@ class AssetController extends Controller
         }
         $maintenanceType = self::MAINTENANCE_TYPES[$category] ?? null;
         $isMaintenanceOverview = $category === 'maintenance' || $maintenanceType !== null;
-        if ($isMaintenanceOverview) {
+        $hasAssetSearch = $category !== 'maintenance';
+        if (! $hasAssetSearch) {
             $search = '';
         }
 
@@ -426,7 +427,8 @@ class AssetController extends Controller
                 $pageSize,
                 $listOptions,
                 $category,
-                $maintenanceType
+                $maintenanceType,
+                $search
             )
             : [];
 
@@ -436,6 +438,7 @@ class AssetController extends Controller
                 'assets',
                 'maintenanceGroups',
                 'isMaintenanceOverview',
+                'hasAssetSearch',
                 'disposalsByAsset',
                 'disposalForm',
                 'maintenanceRecordsByAsset',

@@ -2620,6 +2620,21 @@ class AssetManagementTest extends TestCase
         $response->assertDontSee('data-detail-dialog="maintenance-ringan-'.bin2hex('ICT-1002').'"', false);
         $response->assertDontSee('data-update-url=', false);
         $response->assertDontSee('name="aksi" value="padam_aset"', false);
+
+        foreach ([
+            ['maintenance-heavy', 'berat', 'ICT-1005', ['ICT-1005']],
+            ['maintenance-light', 'ringan', 'ICT-1005', []],
+            ['maintenance-light', 'ringan', 'ICT-1003', ['ICT-1003']],
+            ['maintenance-light', 'ringan', 'ICT-1002', []],
+        ] as [$category, $type, $term, $expected]) {
+            $filtered = $this->get(route('asset.index', ['category' => $category, 'q' => $term]))
+                ->assertOk()
+                ->assertSee('data-auto-submit-query', false)
+                ->assertSee('value="'.$term.'"', false);
+
+            $groups = $filtered->viewData('maintenanceGroups');
+            $this->assertSame($expected, $groups[$type]['assets']->pluck('asset_ID')->all());
+        }
     }
 
     public function test_maintenance_overview_paginates_both_groups_independently(): void
@@ -2668,6 +2683,8 @@ class AssetManagementTest extends TestCase
             $this->assertStringContainsString('sort=desc&per_page=25', $paginator->url(2));
         }
 
+        DB::table('asset')->where('asset_ID', '!=', 'ICT-0001')->update(['asset_owner' => 'Unit QA']);
+
         foreach (['maintenance-heavy' => 'berat', 'maintenance-light' => 'ringan'] as $category => $type) {
             $otherType = $type === 'berat' ? 'ringan' : 'berat';
             $separate = $this->get(route('asset.index', [
@@ -2675,19 +2692,25 @@ class AssetManagementTest extends TestCase
                 'page_'.$type => 2,
                 'page_'.$otherType => 3,
                 'sort' => 'desc',
+                'q' => 'Unit QA',
             ]))->assertOk();
 
             $groups = $separate->viewData('maintenanceGroups');
             $this->assertSame([$type], array_keys($groups));
             $this->assertSame('ICT-0002', $groups[$type]['assets']->first()->asset_ID);
             $this->assertSame(2, $groups[$type]['assets']->currentPage());
-            $this->assertSame(12, $groups[$type]['assets']->total());
+            $this->assertSame(11, $groups[$type]['assets']->total());
             $this->assertStringContainsString('category='.$category, $groups[$type]['assets']->url(1));
+            parse_str(parse_url($groups[$type]['assets']->url(1), PHP_URL_QUERY), $parameters);
+            $this->assertSame('Unit QA', $parameters['q']);
+            $this->assertSame('desc', $parameters['sort']);
             $this->assertStringNotContainsString('page_'.$otherType, $groups[$type]['assets']->url(1));
             $this->assertSame('Aduan '.$type, $groups[$type]['records']->first()->first()->c_title);
             $separate->assertSee('data-asset-category-tab="maintenance-heavy"', false)
                 ->assertSee('data-asset-category-tab="maintenance-light"', false)
                 ->assertSee('data-page-name="page_'.$type.'"', false)
+                ->assertSee('data-live-search', false)
+                ->assertDontSee('data-live-results', false)
                 ->assertDontSee('data-page-name="page_'.$otherType.'"', false);
         }
     }

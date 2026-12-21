@@ -18,7 +18,8 @@ class MaintenanceOverviewQuery
         int $pageSize,
         array $listOptions,
         string $category,
-        ?string $selectedType
+        ?string $selectedType,
+        string $search
     ): array {
         // Campurkan kos bagi aduan yang sama; kos kosong bukan bermaksud RM0.
         $complaintCosts = DB::table('maintenance as m')
@@ -36,6 +37,10 @@ class MaintenanceOverviewQuery
         $types = $selectedType === null ? $operators : [$selectedType => $operators[$selectedType]];
         foreach ($types as $type => $operator) {
             $paginationOptions = ['category' => $category, ...$listOptions];
+            if ($search !== '') {
+                $paginationOptions['q'] = $search;
+            }
+
             if ($selectedType === null) {
                 $otherPage = $type === 'berat' ? 'page_ringan' : 'page_berat';
                 $paginationOptions[$otherPage] = $request->query($otherPage, 1);
@@ -43,6 +48,18 @@ class MaintenanceOverviewQuery
 
             $paginator = AssetVisibility::withoutDeleted(DB::table('asset as a'), 'a.asset_status')
                 ->whereNotIn('a.asset_category', $licenseCategories)
+                // Cari dalam semua aset kategori ini sebelum senarai dibahagikan mengikut halaman.
+                ->when($search !== '', function (Builder $query) use ($search): void {
+                    $like = "%{$search}%";
+                    $query->where(function (Builder $matches) use ($like): void {
+                        $matches->where('a.asset_ID', 'like', $like)
+                            ->orWhere('a.asset_name', 'like', $like)
+                            ->orWhere('a.asset_type', 'like', $like)
+                            ->orWhere('a.brand', 'like', $like)
+                            ->orWhere('a.asset_owner', 'like', $like)
+                            ->orWhere('a.asset_sub_unit', 'like', $like);
+                    });
+                })
                 ->whereExists(function (Builder $query) use ($complaintCosts, $operator): void {
                     $query->selectRaw('1')
                         ->fromSub(clone $complaintCosts, 'costs')
