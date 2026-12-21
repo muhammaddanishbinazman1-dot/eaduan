@@ -103,7 +103,7 @@
 
 .report-generator {
     display: grid;
-    /* Benarkan kad mengecil supaya hanya jadual ditatal pada mobile device. */
+    /* Benarkan kad mengecil supaya jadual boleh digerakkan dalam bekasnya pada telefon. */
     grid-template-columns: minmax(0, 1fr);
     gap: var(--report-card-gap);
     margin: var(--report-card-gap) 34px 20px;
@@ -203,7 +203,7 @@
     color: #52657e;
 }
 
-/* Letak pemilih bertatal tepat pada ruang select asal agar susun atur borang kekal. */
+/* Letak senarai pilihan di tempat select asal supaya susun atur borang kekal. */
 .report-fields :is(.report-select-source, .report-select-trigger) {
     grid-area: 2 / 1;
     min-inline-size: 0;
@@ -274,7 +274,7 @@
     cursor: pointer;
 }
 
-/* Kod aset menunjukkan sorotan hanya semasa hover atau navigasi papan kekunci. */
+/* Latar pilihan kod aset berubah warna semasa hover atau ketika bergerak dalam senarai dengan papan kekunci. */
 .report-select-options:where(:not(#report-options-asset_id)) [aria-selected="true"] {
     background: #e7eef8;
     font-weight: 600;
@@ -458,7 +458,7 @@
     color: #000;
 }
 
-/* Hadkan tinggi senarai Analisis sambil mengekalkan tajuk dan penapis di luar kawasan tatal. */
+/* Hadkan tinggi senarai Analisis supaya tajuk dan penapis kekal di tempat asal. */
 #analysisSection {
     --report-analysis-list-height: min(20rem, 40dvh);
 }

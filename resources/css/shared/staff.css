@@ -49,7 +49,7 @@
     font: inherit;
 }
 
-/* Jadual yang lebar boleh ditatal tanpa melebarkan seluruh halaman. */
+/* Gerakkan jadual yang lebar ke kiri atau kanan dalam bekasnya. */
 .staff-table-wrap {
     width: 100%;
     overflow-x: auto;

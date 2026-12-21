@@ -385,7 +385,7 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
         }
     });
 
-    // Buka nombor halaman dengan penapis semasa melalui pemuat senarai jika tersedia.
+    // Buka halaman yang dipilih sambil mengekalkan penapis semasa.
     const navigateToPage = (form, page) => {
         const targetUrl = new URL(form.dataset.pageUrl, window.location.origin);
         targetUrl.searchParams.set(form.dataset.pageName || 'page', String(page));
@@ -400,6 +400,15 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
             return;
         }
 
+        // Biar Senarai Laporan bertukar halaman sambil mengekalkan posisi asal dan draf borang.
+        if (form.id === 'report-page-jump-form' && !form.dispatchEvent(new CustomEvent('report:page-jump', {
+            bubbles: true,
+            cancelable: true,
+            detail: { page },
+        }))) {
+            return;
+        }
+
         window.location.assign(targetUrl);
     };
 
@@ -411,7 +420,7 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
         }
 
         const form = pageInput.form;
-        // Batalkan halaman lama walaupun nilai baharu kosong atau tidak sah.
+        // Batalkan pertukaran halaman yang dijadualkan walaupun input baharu kosong atau tidak sah.
         window.clearTimeout(form.dataset.pageSearchTimer);
 
         const page = Number(pageInput.value);

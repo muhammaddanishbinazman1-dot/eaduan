@@ -94,7 +94,7 @@ body {
     display: none;
 }
 
-/* Hanya kawasan senarai ditatal; carian dan kawalan halaman kekal di tempatnya. */
+/* Gerakkan senarai sahaja. Carian dan kawalan halaman kekal di tempat asal. */
 .notice-list-content {
     flex: 1 1 auto;
     min-height: 0;

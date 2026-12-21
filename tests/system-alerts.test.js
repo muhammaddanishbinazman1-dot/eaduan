@@ -1285,11 +1285,14 @@ test('report pagination preserves scroll, filters and draft when navigating or r
         CSS: globalThis.CSS,
         DOMParser: globalThis.DOMParser,
         HTMLSelectElement: globalThis.HTMLSelectElement,
+        HTMLFormElement: globalThis.HTMLFormElement,
+        HTMLInputElement: globalThis.HTMLInputElement,
     };
     t.after(() => Object.assign(globalThis, originals));
     t.mock.method(console, 'error', () => {});
 
     const events = {};
+    const portalEvents = {};
     const retry = { addEventListener: (name, callback) => { events.retry = callback; } };
     const content = {
         scrollTop: 440,
@@ -1322,24 +1325,43 @@ test('report pagination preserves scroll, filters and draft when navigating or r
         querySelector: () => content,
         querySelectorAll: () => [],
         getElementById: (id) => id === 'reportGenerator' ? panel : elements[id],
+        addEventListener: (name, callback) => { portalEvents[name] = callback; },
     };
     const initialUrl = 'http://localhost/laporan-analisis?sort=desc&per_page=25&asset_id=PC2&complaint_id=24';
+    const timers = new Map();
+    let timerId = 0;
+    const fullNavigations = [];
     globalThis.window = {
-        location: { href: initialUrl },
+        location: { href: initialUrl, origin: 'http://localhost', assign: (url) => fullNavigations.push(url) },
         history: { replaceState: (state, title, url) => { window.location.href = new URL(url, initialUrl).href; } },
-        clearTimeout() {},
-        setTimeout() {},
+        clearTimeout: (id) => timers.delete(id),
+        setTimeout(callback) { timers.set(++timerId, callback); return timerId; },
     };
     globalThis.CSS = { escape: (value) => value };
     globalThis.HTMLSelectElement = class {};
+    globalThis.HTMLFormElement = class {
+        matches(selector) { return selector === '[data-pagination-jump]'; }
+        closest() { return null; }
+        querySelector() { return this.input; }
+        dispatchEvent(event) {
+            Object.defineProperty(event, 'target', { value: this });
+            events[event.type](event);
+            return !event.defaultPrevented;
+        }
+    };
+    globalThis.HTMLInputElement = class {
+        matches(selector) { return selector === '[data-pagination-jump] input[name="page"]'; }
+        reportValidity() { return true; }
+    };
     globalThis.DOMParser = class { parseFromString() { return { getElementById: makePanel }; } };
-    const responses = [true, false, true];
+    const responses = [true, false, true, true, true];
     const requests = [];
     globalThis.fetch = async (url, options) => {
         requests.push({ params: Object.fromEntries(url.searchParams), options });
         return { ok: responses.shift(), status: 503, text: async () => 'updated' };
     };
     const alerts = [];
+    initPortalSearch(() => Promise.resolve());
     initReportFilters((options) => { alerts.push(options); return Promise.resolve(); }, () => {});
     const clickPage = (page, ctrlKey = false) => {
         const link = {
@@ -1378,6 +1400,49 @@ test('report pagination preserves scroll, filters and draft when navigating or r
     assert.equal(requests[2].params.reports_page, '1');
     assert.equal(new URL(window.location.href).searchParams.get('reports_page'), '1');
     assert.equal(content.scrollTop, 440);
+
+    const jumpForm = Object.assign(new HTMLFormElement(), {
+        id: 'report-page-jump-form', isConnected: true, hidden: false,
+        dataset: { pageUrl: window.location.href, pageName: 'reports_page' },
+    });
+    const pageInput = Object.assign(new HTMLInputElement(), { form: jumpForm, min: '1', max: '3', value: '3' });
+    jumpForm.input = pageInput;
+    document.activeElement = pageInput;
+    content.scrollTop = 315;
+    portalEvents.input({ target: pageInput });
+    timers.get(jumpForm.dataset.pageSearchTimer)();
+    portalEvents.submit({ target: jumpForm, preventDefault() {} });
+    await settle();
+
+    assert.equal(requests.length, 4);
+    assert.equal(requests[3].params.reports_page, '3');
+    assert.equal(requests[3].params.sort, 'desc');
+    assert.equal(requests[3].params.per_page, '25');
+    assert.equal(new URL(window.location.href).searchParams.get('reports_page'), '3');
+    assert.equal(panel.draft.name.value, 'Draf laporan');
+    assert.equal(content.scrollTop, 315);
+    assert.deepEqual(focusCalls.at(-1), { preventScroll: true });
+
+    pageInput.value = '2';
+    portalEvents.input({ target: pageInput });
+    let prevented = false;
+    portalEvents.submit({ target: jumpForm, preventDefault() { prevented = true; } });
+    await settle();
+
+    assert.equal(prevented, true);
+    assert.equal(timers.has(jumpForm.dataset.pageSearchTimer), false);
+    assert.equal(requests.length, 5);
+    assert.equal(requests[4].params.reports_page, '2');
+    assert.equal(new URL(window.location.href).searchParams.get('reports_page'), '2');
+    assert.equal(content.scrollTop, 315);
+    assert.deepEqual(fullNavigations, []);
+
+    jumpForm.id = 'report-unit-page-jump-form';
+    jumpForm.dataset = { pageUrl: '/laporan-analisis?section=analisis', pageName: 'unit_page' };
+    portalEvents.submit({ target: jumpForm, preventDefault() {} });
+
+    assert.equal(requests.length, 5);
+    assert.equal(fullNavigations[0].searchParams.get('unit_page'), '2');
 });
 
 test('report filter preserves the current tab when its response arrives after a tab switch', async (t) => {

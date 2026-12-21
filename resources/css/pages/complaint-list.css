@@ -213,7 +213,7 @@ body {
     background: #E8EDF5;
 }
 
-/* Sorotan membantu staf mengenal pasti aduan yang dibuka daripada notifikasi. */
+/* Warna latar ini menandakan aduan yang dibuka daripada notifikasi. */
 .complaint-table-row.sasaran {
     background: #dbeafe;
 }
@@ -299,7 +299,7 @@ body {
     outline-offset: 2px;
 }
 
-/* Hadkan tatal pada kandungan supaya butang tutup kekal mudah dicapai. */
+/* Gerakkan kandungan dialog sahaja supaya butang tutup mudah dicapai. */
 .complaint-details-body {
     min-height: 0;
     padding: 16px;

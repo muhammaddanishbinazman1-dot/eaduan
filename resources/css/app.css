@@ -777,7 +777,7 @@ body.portal-complaint {
     }
 }
 
-/* Kekalkan ruang kandungan yang boleh ditatal pada mobile device dalam mod landskap. */
+/* Pastikan kandungan masih boleh digerakkan apabila telefon dipegang melintang. */
 @media (max-width: 1100px) and (max-height: 500px) {
     .portal-ui .shell,
     .portal-ui .urus-shell {

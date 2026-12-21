@@ -29,7 +29,7 @@ if (picker instanceof HTMLElement) {
         // Ambil pilihan yang masih dipaparkan selepas carian.
         const visibleOptions = () => options.filter((option) => !option.hidden);
 
-        // Tunjukkan aset terpilih dan kawalan kosongkan carian mengikut nilai input.
+        // Papar aset yang dipilih dan tunjuk butang kosongkan carian apabila medan berisi.
         const updateSelectionMessage = () => {
             reset.hidden = input.value === '';
             const selectedOption = options.find((option) => option.dataset.assetValue === input.value.trim());
@@ -152,7 +152,7 @@ if (picker instanceof HTMLElement) {
         toggle.addEventListener('click', (event) => {
             if (panel.hidden) {
                 openPicker();
-                // Aktivasi papan kekunci terus membolehkan navigasi pilihan melalui medan.
+                // Buka senarai supaya pengguna boleh memilih aset dengan papan kekunci.
                 if (event.detail === 0) {
                     input.focus({ preventScroll: true });
                 }

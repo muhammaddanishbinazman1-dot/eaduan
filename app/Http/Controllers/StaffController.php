@@ -51,7 +51,7 @@ class StaffController extends Controller
         $staffId = session('Staff_ID');
         $searchQuery = $request->query('q');
         $carian = is_string($searchQuery) ? trim($searchQuery) : '';
-        // Terima pilihan senarai yang disokong dan gunakan susunan asal sebagai lalai.
+        // Guna susunan Menaik sebagai default jika tiada pilihan yang sah.
         $sortDirection = $request->query('sort') === 'desc' ? 'desc' : 'asc';
         $pageSizes = [10, 25, 50, 100];
         $requestedPageSize = filter_var($request->query('per_page'), FILTER_VALIDATE_INT);

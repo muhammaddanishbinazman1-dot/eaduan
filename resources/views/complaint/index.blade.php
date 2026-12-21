@@ -369,7 +369,7 @@
             window.location.assign(row.dataset.assetUrl);
         });
 
-        // Tatal ke baris yang sudah disorot pada paparan awal.
+        // Pergi terus ke baris aduan yang dibuka daripada notifikasi.
         @if (($goto ?? 0) > 0)
             document.addEventListener('DOMContentLoaded', function () {
                 const targetComplaint = document.getElementById('aduan-{{ $goto }}');

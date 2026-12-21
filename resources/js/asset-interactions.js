@@ -174,7 +174,7 @@ function initAssetDetailComplaintFilter(Swal) {
 
             const scrollTop = dialog.scrollTop;
             const restoreFocus = dialog.contains(document.activeElement);
-            // Kekalkan dialog pada lapisan modal dan pulihkan kedudukan tatal tanpa menatal halaman.
+            // Kekalkan dialog terbuka dan pulihkan posisi kandungannya tanpa menggerakkan halaman.
             dialog.replaceChildren(...updatedDialog.childNodes);
             if (restoreFocus) {
                 updatedSelect.focus({ preventScroll: true });

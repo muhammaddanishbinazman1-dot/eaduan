@@ -10,12 +10,12 @@
         --record-card-label: 0.8125rem;
     }
 
-    /* Kekalkan panel tatal yang digunakan oleh penapis dan pemulihan kedudukan. */
+    /* Kekalkan ruang kandungan supaya penapis boleh memulihkan posisi asal. */
     .portal-records-mobile :is(.main, .urus-main) {
         overflow: hidden;
     }
 
-    /* Apabila teks dibesarkan, tajuk dan panel notis masih boleh ditatal. */
+    /* Tajuk dan panel notis masih boleh digerakkan apabila pengguna membesarkan teks. */
     .portal-records-mobile .portal-header {
         max-height: 58%;
         overflow-y: auto;

@@ -1,10 +1,10 @@
-// Sediakan senarai pilihan aset dan aduan yang boleh ditatal untuk borang laporan.
+// Urus senarai pilihan aset dan aduan dalam borang laporan.
 
 const visibleRows = 10;
 const controls = new WeakMap();
 let closeActivePicker;
 
-// Cari medan penapis yang sepadan dengan elemen yang sedang memegang fokus.
+// Cari medan asal bagi kawalan penapis yang sedang aktif.
 export function reportFilterAtFocus(element) {
     return element instanceof HTMLSelectElement ? element : controls.get(element)?.select;
 }
@@ -24,10 +24,10 @@ export function closeReportSelects() {
     closeActivePicker?.();
 }
 
-// Gunakan senarai boleh tatal untuk medan aset dan aduan apabila pilihan melebihi had paparan.
+// Guna senarai berhad tinggi apabila pilihan aset atau aduan melebihi had paparan.
 export function enhanceReportSelects(panel) {
     closeReportSelects();
-    // Semak panel sebenar supaya laluan select asal berfungsi apabila Popover API tiada.
+    // Kekalkan select biasa jika pelayar tidak menyokong Popover API.
     if (typeof panel?.showPopover !== 'function') {
         return;
     }
@@ -143,7 +143,7 @@ function enhanceSelect(select) {
         position();
         list.showPopover({ source: trigger });
         trigger.setAttribute('aria-expanded', 'true');
-        // Kekalkan kedudukan pilihan tanpa sorotan awal apabila Kod aset dibuka dengan penuding.
+        // Apabila senarai Kod aset diklik, kekalkan posisi pilihan tanpa menyerlahkannya.
         highlight(select.selectedIndex, fromKeyboard || select.name !== 'asset_id');
         closeActivePicker = close;
         viewportEvents = new AbortController();

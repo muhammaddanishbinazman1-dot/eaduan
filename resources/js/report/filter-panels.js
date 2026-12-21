@@ -152,13 +152,25 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
         }
     };
 
-    // Ambil panel yang diminta dan pulihkan kedudukan tatal, fokus serta draf apabila sesuai.
-    const loadReportPanel = async (panelId, listChanged = false, paginationLink = null) => {
+    // Muatkan panel dan kembalikan paparan ke posisi asal. Simpan fokus dan draf jika masih berkaitan.
+    const loadReportPanel = async (panelId, listChanged = false, pagination = null) => {
+        // Minta panel yang betul walaupun staf sudah bertukar tab.
+        const requestUrl = new URL(reportUrl);
+        requestUrl.searchParams.set('section', panelId === 'reportGenerator' ? 'laporan' : 'analisis');
+        if (pagination) {
+            requestUrl.searchParams.set('reports_page', pagination.page);
+        }
+
         const previousRequest = activeRequests.get(panelId);
-        previousRequest?.abort();
+        const paginationUrl = pagination ? requestUrl.href : null;
+        // Jika Enter ditekan semasa halaman yang sama sedang dimuatkan, jangan hantar permintaan lagi.
+        if (paginationUrl && previousRequest?.paginationUrl === paginationUrl) {
+            return;
+        }
+        previousRequest?.controller.abort();
 
         const request = new AbortController();
-        activeRequests.set(panelId, request);
+        activeRequests.set(panelId, { controller: request, paginationUrl });
         const pendingPanel = document.getElementById(panelId);
         pendingPanel?.setAttribute('aria-busy', 'true');
         if (panelId === 'reportGenerator' && !listChanged) {
@@ -173,14 +185,6 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
         retryLastRequest = null;
         window.clearTimeout(statusTimer);
         updateBusyStatus();
-
-        // Kekalkan tab sepadan dengan fragmen semasa pengguna mencuba semula.
-        const requestUrl = new URL(reportUrl);
-        requestUrl.searchParams.set('section', panelId === 'reportGenerator' ? 'laporan' : 'analisis');
-        if (paginationLink) {
-            const targetPage = new URL(paginationLink.href).searchParams.get('reports_page') ?? '1';
-            requestUrl.searchParams.set('reports_page', targetPage);
-        }
 
         try {
             const response = await fetch(requestUrl, {
@@ -226,12 +230,10 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
 
             const focusedFilter = reportFilterAtFocus(document.activeElement);
             const restoreFocus = focusedFilter && currentPanel.contains(focusedFilter);
-            const focusedPageLink = paginationLink && document.activeElement === paginationLink
-                ? paginationLink.getAttribute('aria-label')
-                : null;
+            const restorePaginationFocus = pagination && document.activeElement === pagination.control;
             const scrollPosition = reportContent.scrollTop;
             if (panelId === 'reportGenerator') {
-                // Tutup panel asal sebelum fragmen dibuang dan bina semula kawalan baharu.
+                // Tutup pilihan yang terbuka sebelum menggantikan panel laporan.
                 enhanceReportSelects(updatedPanel);
             }
             let focusedDraft = null;
@@ -257,17 +259,18 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
                 input.focus({ preventScroll: true });
                 input.setSelectionRange(start, end);
             } else if (restoreFocus) {
-                // Kekalkan fokus papan kekunci tanpa menatal ke penapis selepas kemas kini.
+                // Kembalikan fokus ke penapis tanpa mengubah posisi paparan.
                 focusReportFilter(updatedPanel.querySelector(`select[name="${CSS.escape(focusedFilter.name)}"]`));
-            } else if (focusedPageLink) {
-                const nextFocus = updatedPanel.querySelector(`.record-pagination-nav a[aria-label="${CSS.escape(focusedPageLink)}"]`)
-                    ?? updatedPanel.querySelector('[data-pagination-toggle]');
-                nextFocus?.focus({ preventScroll: true });
+            } else if (restorePaginationFocus) {
+                const nextLink = pagination.linkLabel
+                    ? updatedPanel.querySelector(`.record-pagination-nav a[aria-label="${CSS.escape(pagination.linkLabel)}"]`)
+                    : null;
+                (nextLink ?? updatedPanel.querySelector('[data-pagination-toggle]'))?.focus({ preventScroll: true });
             }
             reportContent.scrollTop = scrollPosition;
 
-            if (paginationLink) {
-                reportUrl.searchParams.set('reports_page', requestUrl.searchParams.get('reports_page'));
+            if (pagination) {
+                reportUrl.searchParams.set('reports_page', pagination.page);
             }
             // Kekalkan tab semasa jika pengguna menukarnya semasa penapis dimuatkan.
             const historyUrl = new URL(reportUrl);
@@ -287,7 +290,7 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
                 }
             }, 1800);
         } catch (error) {
-            // Respons lama mungkin gagal semasa pembatalan dan tidak patut memaparkan alert.
+            // Abaikan ralat daripada permintaan yang sudah dibatalkan.
             if (request.signal.aborted || error.name === 'AbortError') {
                 return;
             }
@@ -300,7 +303,7 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
                     const select = filters?.[name];
                     const applied = select && Array.from(select.options).find((option) => option.defaultSelected);
                     if (applied) {
-                        // Jadual lama masih dipaparkan. Pulihkan pilihan yang dirender bersamanya.
+                        // Pulihkan pilihan penapis yang sepadan dengan jadual yang masih dipaparkan.
                         select.value = applied.value;
                         reportUrl.searchParams.set(name, applied.value);
                     }
@@ -317,7 +320,7 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
                         }
                     }
                 }
-                return loadReportPanel(panelId, listChanged, paginationLink);
+                return loadReportPanel(panelId, listChanged, pagination);
             };
             retryLastRequest = retryRequest;
             retryButton.hidden = false;
@@ -334,7 +337,7 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
                 console.error('Alert penapis gagal dipaparkan:', alertError);
             });
         } finally {
-            if (activeRequests.get(panelId) === request) {
+            if (activeRequests.get(panelId)?.controller === request) {
                 activeRequests.delete(panelId);
                 document.getElementById(panelId)?.removeAttribute('aria-busy');
                 updateBusyStatus();
@@ -349,9 +352,23 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
             return;
         }
 
-        // Guna fragmen senarai supaya kedudukan tatal dan draf laporan kekal.
+        // Muatkan senarai sahaja supaya posisi paparan dan draf laporan kekal.
         event.preventDefault();
-        loadReportPanel('reportGenerator', true, link);
+        const page = new URL(link.href).searchParams.get('reports_page') ?? '1';
+        loadReportPanel('reportGenerator', true, { page, control: link, linkLabel: link.getAttribute('aria-label') });
+    });
+
+    reportContent.addEventListener('report:page-jump', (event) => {
+        if (event.target.id !== 'report-page-jump-form') {
+            return;
+        }
+
+        // Taip nombor atau tekan Enter untuk membuka halaman tanpa muat semula paparan.
+        event.preventDefault();
+        loadReportPanel('reportGenerator', true, {
+            page: event.detail.page,
+            control: event.target.querySelector('input[name="page"]'),
+        });
     });
 
     reportContent.addEventListener('change', (event) => {

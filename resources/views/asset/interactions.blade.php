@@ -54,7 +54,7 @@
 
     window.addEventListener('submit', function (event) {
         if (!event.defaultPrevented && event.target.matches('[data-preserve-asset-position]')) {
-            // Senarai aset menatal dalam panel. Simpan juga kedudukan tetingkap untuk paparan kecil.
+            // Simpan posisi dalam panel Aset dan dalam tetingkap untuk paparan telefon.
             try {
                 sessionStorage.setItem(assetScrollStorageKey, JSON.stringify({
                     panelY: assetScrollPanel?.scrollTop ?? 0,
@@ -146,7 +146,7 @@
         assetDialogToRestore.showModal();
     }
 
-// Padankan lalai senarai aset dengan controller dan kekalkan parameter lain untuk perbandingan.
+// Samakan tetapan default senarai aset dengan controller sebelum membandingkan URL.
 function normalizeAssetListPositionUrl(value) {
     const url = new URL(value, window.location.origin);
     const category = url.searchParams.get('category') || 'main';

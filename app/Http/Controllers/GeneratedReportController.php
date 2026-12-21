@@ -156,7 +156,7 @@ class GeneratedReportController extends Controller
     }
 
     /**
-     * Sahkan pilihan susunan dan saiz halaman, dengan nilai lalai jika input tidak sah.
+     * Sahkan pilihan susunan dan saiz halaman. Guna nilai default jika input tidak sah.
      *
      * @return array{sort: 'asc'|'desc', per_page: int}
      */
@@ -172,13 +172,13 @@ class GeneratedReportController extends Controller
     }
 
     /**
-     * Bawa pilihan yang berbeza daripada nilai lalai dalam pautan senarai.
+     * Masukkan pilihan dalam pautan senarai jika nilainya berbeza daripada default.
      *
      * @param  array{sort: 'asc'|'desc', per_page: int}  $options
      */
     private function reportListParameters(array $options): array
     {
-        // URL lalai kekal ringkas dan pautan membawa pilihan yang telah disahkan.
+        // Buang tetapan default daripada URL supaya pautan kekal ringkas.
         return array_diff_assoc($options, ['sort' => self::DEFAULT_REPORT_SORT, 'per_page' => self::REPORTS_PER_PAGE]);
     }
 
