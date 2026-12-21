@@ -1,3 +1,6 @@
+// Sediakan cara membuka semula halaman apabila penghantaran borang mengambil masa.
+
+// Jadualkan pautan muat semula dan pulangkan fungsi untuk membuang makluman itu.
 export function scheduleSubmitRecovery(form, browser) {
     let message;
 

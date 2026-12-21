@@ -1,7 +1,6 @@
-// Bahagian fail: Pengurusan carta statik dan suis paparan Laporan/Analisis.
-// Tujuan: Kekalkan logik carta statik yang asal, tetapi dipisahkan untuk lebih kemas.
+// Lukis carta ringkasan Analisis dan kawal pertukaran tab serta kategori aset.
 
-// Bahagian utiliti: Baca JSON daripada elemen script bertanda data-*.
+// Baca data JSON yang dihantar bersama halaman untuk carta yang diminta.
 function parseChartJsonData(container, attribute, value) {
     const chartData = container.querySelector(`[${attribute}="${value}"]`);
 
@@ -17,7 +16,7 @@ function parseChartJsonData(container, attribute, value) {
     }
 }
 
-// Bahagian UI: Kawal pertukaran tab Laporan/Analisis tanpa reload.
+// Tukar tab Laporan dan Analisis dalam halaman yang sama dan selaraskan URL.
 export function initReportSectionSwitch(onAnalysisShown) {
     const container = document.querySelector('.report-switch-container');
 
@@ -65,7 +64,7 @@ export function initReportSectionSwitch(onAnalysisShown) {
     }
 }
 
-// Bahagian carta pai: Bina carta pai ringkasan kategori aset.
+// Lukis carta pai bilangan aduan mengikut kategori aset.
 function initPieChart(showChartError) {
     const pieData = parseChartJsonData(document, 'data-report-static-chart', 'pie');
 
@@ -86,6 +85,7 @@ function initPieChart(showChartError) {
     const jumlahKeseluruhan = jumlahAduan.reduce((jumlah, nilai) => jumlah + nilai, 0);
     const warnaKategori = ['#0c447c', '#247a71', '#b57a23'];
 
+    // Format peratus carta supaya nilai yang sangat kecil atau hampir penuh masih jelas.
     function formatPeratus(nilai) {
         if (nilai > 0 && nilai < 0.05) {
             return '<0.1%';
@@ -126,6 +126,7 @@ function initPieChart(showChartError) {
         `Carta pai: ${jumlahKeseluruhan} aduan daripada ${labels.length} jenis aset.`
     );
 
+    // Sembunyikan carta pai yang gagal dan tunjukkan makluman untuk data alternatif.
     const showPieError = (error) => {
         pie.hidden = true;
         showChartError(document.getElementById('aduanKategoriChartError'));
@@ -159,6 +160,7 @@ function initPieChart(showChartError) {
             },
             plugins: [{
                 id: 'reportPiePercentages',
+                // Letakkan label dan garisan penunjuk selepas sektor carta pai dilukis.
                 afterDatasetsDraw(activeChart) {
                     const { ctx, width, height } = activeChart;
                     const sisi = { kiri: [], kanan: [] };
@@ -229,8 +231,9 @@ function initPieChart(showChartError) {
     }
 }
 
-// Bahagian utiliti carta: Lukis carta umum dengan fallback ralat + data.
+// Lukis carta daripada data yang diberi atau buka senarai data apabila carta gagal.
 function initGenericReportChart(id, containerId, errorId, dataId, config, showChartError) {
+    // Tunjukkan mesej dan data teks bagi carta yang gagal.
     const showError = (error) => {
         document.getElementById(containerId).hidden = true;
         showChartError(document.getElementById(errorId));
@@ -250,7 +253,7 @@ function initGenericReportChart(id, containerId, errorId, dataId, config, showCh
     }
 }
 
-// Bahagian carta statik analisis: Bina carta aset utama + status aduan.
+// Sediakan carta aset yang paling kerap diadu dan pecahan status aduan.
 function initStaticAnalysisCharts(showChartError) {
     const assetChartData = parseChartJsonData(document, 'data-report-static-chart', 'asset-main');
     if (assetChartData) {
@@ -312,17 +315,48 @@ function initStaticAnalysisCharts(showChartError) {
     }
 }
 
-function initAssetInventoryStatusChart(showChartError) {
-    const inventoryStatus = parseChartJsonData(document, 'data-report-static-chart', 'asset-inventory-status');
-    if (inventoryStatus) {
-        // Jejari sektor menunjukkan bilangan aset bagi setiap status inventori.
-        initGenericReportChart('assetInventoryStatusChart', 'assetInventoryStatusChartContainer', 'assetInventoryStatusChartError', 'assetInventoryStatusData', {
+const inventoryStatusColors = {
+    Baik: '#257456',
+    Bermasalah: '#ac4148',
+    'Dalam Penyelenggaraan': '#326caa',
+    'Dalam Gantian': '#b7791f',
+    Dilupuskan: '#68778b',
+};
+
+// Pasang pemilihan carta polar mengikut kategori aset yang dibuka.
+function initAssetInventoryStatusCharts(showChartError) {
+    const inventory = document.querySelector('[data-asset-inventory]');
+    const select = inventory?.querySelector('[data-asset-status-switch] select');
+    if (!select) {
+        return;
+    }
+
+    const renderedCharts = new Set();
+    // Lukis carta kategori semasa sekali sahaja dan keluarkan nilai sifar daripada sektor.
+    const renderSelectedChart = () => {
+        const panel = document.getElementById(select.value);
+        const chartData = panel?.querySelector('[data-report-inventory-chart]');
+        if (!chartData || renderedCharts.has(chartData)) {
+            return;
+        }
+
+        const id = chartData.dataset.reportInventoryChart;
+        const inventoryStatus = parseChartJsonData(panel, 'data-report-inventory-chart', id);
+        // Status sifar kekal dalam senarai data, tetapi tidak mengambil ruang sudut carta.
+        const visibleStatuses = inventoryStatus?.filter(({ jumlah }) => jumlah > 0);
+        if (!visibleStatuses?.length) {
+            return;
+        }
+
+        // Lukis setiap carta sekali apabila kategori itu dipaparkan, dengan saiz panel yang sebenar.
+        renderedCharts.add(chartData);
+        initGenericReportChart(`${id}Chart`, `${id}ChartContainer`, `${id}ChartError`, `${id}Data`, {
             type: 'polarArea',
             data: {
-                labels: inventoryStatus.map(({ label }) => label),
+                labels: visibleStatuses.map(({ label }) => label),
                 datasets: [{
-                    data: inventoryStatus.map(({ jumlah }) => jumlah),
-                    backgroundColor: ['#257456', '#ac4148', '#326caa', '#b7791f', '#68778b'],
+                    data: visibleStatuses.map(({ jumlah }) => jumlah),
+                    backgroundColor: visibleStatuses.map(({ label }) => inventoryStatusColors[label]),
                 }],
             },
             options: {
@@ -330,13 +364,22 @@ function initAssetInventoryStatusChart(showChartError) {
                 maintainAspectRatio: false,
                 animation: false,
                 plugins: { legend: { position: 'bottom' } },
-                scales: { r: { beginAtZero: true, ticks: { precision: 0 } } },
+                scales: {
+                    r: {
+                        beginAtZero: true,
+                        max: visibleStatuses.length === 1 ? visibleStatuses[0].jumlah : undefined,
+                        ticks: { precision: 0 },
+                    },
+                },
             },
         }, showChartError);
-    }
+    };
 
+    select.addEventListener('change', renderSelectedChart);
+    renderSelectedChart();
 }
 
+// Sediakan pertukaran antara status aset fizikal dengan status lesen.
 export function initAssetStatusSwitch() {
     const switcher = document.querySelector('[data-asset-status-switch]');
     const select = switcher?.querySelector('select');
@@ -346,10 +389,10 @@ export function initAssetStatusSwitch() {
 
     const panels = Array.from(select.options, (option) => document.getElementById(option.value));
 
+    // Papar kategori yang dipilih dan ukur semula carta yang sudah dilukis.
     function showSelectedPanel() {
         panels.forEach((panel) => { panel.hidden = panel.id !== select.value; });
 
-        // Carta polar perlu mengukur semula ruang apabila dibuka selepas paparan lesen.
         const canvas = document.getElementById(select.value)?.querySelector('canvas');
         if (canvas && typeof Chart !== 'undefined') {
             Chart.getChart(canvas)?.resize();
@@ -361,7 +404,7 @@ export function initAssetStatusSwitch() {
     switcher.hidden = false;
 }
 
-// Bahagian eksport: Inisialisasi semua komponen statik laporan.
+// Mulakan carta ringkasan Analisis apabila pustaka carta sedia.
 export function initReportStaticCharts(showChartError) {
     if (typeof Chart !== 'undefined') {
         Chart.defaults.color = '#000';
@@ -369,5 +412,5 @@ export function initReportStaticCharts(showChartError) {
 
     initPieChart(showChartError);
     initStaticAnalysisCharts(showChartError);
-    initAssetInventoryStatusChart(showChartError);
+    initAssetInventoryStatusCharts(showChartError);
 }

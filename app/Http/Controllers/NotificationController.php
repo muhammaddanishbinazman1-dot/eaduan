@@ -1,5 +1,7 @@
 <?php
 
+// Sediakan panel notifikasi dan notis, serta urus tanda baca untuk notifikasi staf.
+
 namespace App\Http\Controllers;
 
 use Illuminate\Http\RedirectResponse;
@@ -10,7 +12,7 @@ use Illuminate\Support\Str;
 
 class NotificationController extends Controller
 {
-    // Ambil notifikasi dan notis untuk staf yang sedang log masuk.
+    /** Ambil kiraan belum dibaca, senarai notifikasi dan ringkasan notis bagi seorang staf. */
     public static function forStaff($staffId): array
     {
         $notifikasi = [
@@ -44,9 +46,7 @@ class NotificationController extends Controller
         return array_merge($notifikasi, NoticeController::forStaff($staffId));
     }
 
-    /**
-     * Respons API mengandungi kiraan belum dibaca dan HTML kedua-dua panel dalam format JSON.
-     */
+    /** Pulangkan kiraan dan HTML panel dalam JSON untuk kemas kini tanpa muat semula halaman. */
     public function feed()
     {
 
@@ -67,7 +67,7 @@ class NotificationController extends Controller
         ]);
     }
 
-    /** Tandakan semua notifikasi belum dibaca milik staf semasa, termasuk yang tidak dipaparkan. */
+    /** Tandakan semua notifikasi staf semasa sebagai dibaca, termasuk yang berada di luar panel. */
     public function markAllAsRead(Request $request): RedirectResponse|Response
     {
         DB::table('staff_notification')
@@ -78,7 +78,7 @@ class NotificationController extends Controller
         return $request->expectsJson() ? response()->noContent() : back();
     }
 
-    /* Tandakan notifikasi sebagai dibaca dan buka halaman berkaitan. */
+    /** Sahkan notifikasi milik staf semasa sebelum menanda baca dan membuka rekod berkaitan. */
     public function markAsRead(Request $request, string $notification): RedirectResponse
     {
         $recipient = DB::table('staff_notification')

@@ -1041,6 +1041,8 @@ class ReportControllerTest extends TestCase
             ['A1', 'main', 'Baik', 'Unit Tidak Terjejas'],
             ['A2', 'Utama', 'Bermasalah', 'Unit Teknikal'],
             ['N1', 'Rangkaian', 'Dalam Penyelenggaraan', ' unit teknikal '],
+            ['N2', 'network', 'Dalam Penyelenggaraan', null],
+            ['N3', 'network', null, null],
             ['S1', 'Pelayan', 'Dilupuskan', 'Unit Tidak Terjejas'],
             ['S2', 'server', 'Dalam Gantian', 'Unit Aset'],
             ['A3', 'main', 'Bermasalah', ' '],
@@ -1066,15 +1068,24 @@ class ReportControllerTest extends TestCase
             ->get(route('report.index', ['section' => 'analisis']));
 
         $response->assertOk()
-            ->assertViewHas('statusAsetIct', fn ($status): bool => $status->pluck('jumlah', 'label')->all() === [
-                'Baik' => 1, 'Bermasalah' => 2, 'Dalam Penyelenggaraan' => 1, 'Dalam Gantian' => 1, 'Dilupuskan' => 1,
-            ])
-            ->assertViewHas('bilanganStatusAsetLain', 1)
+            ->assertViewHas('statusMengikutKategoriAset', function ($kategori): bool {
+                $this->assertSame(['main' => 1, 'server' => 0, 'network' => 1], $kategori->map(fn (array $data): int => $data['lain'])->all());
+                $this->assertSame([
+                    'main' => ['Baik' => 1, 'Bermasalah' => 2, 'Dalam Penyelenggaraan' => 1, 'Dalam Gantian' => 1, 'Dilupuskan' => 1],
+                    'server' => ['Baik' => 0, 'Bermasalah' => 0, 'Dalam Penyelenggaraan' => 0, 'Dalam Gantian' => 1, 'Dilupuskan' => 1],
+                    'network' => ['Baik' => 0, 'Bermasalah' => 0, 'Dalam Penyelenggaraan' => 2, 'Dalam Gantian' => 0, 'Dilupuskan' => 0],
+                ], $kategori->map(fn (array $data): array => $data['status']->pluck('jumlah', 'label')->all())->all());
+
+                return true;
+            })
             ->assertViewHas('unitAsetBermasalah', fn ($units): bool => $units->items() === [
                 ['label' => 'Unit Teknikal', 'jumlah' => 2],
                 ['label' => 'Unit Aset', 'jumlah' => 1],
             ])
-            ->assertSee('data-report-static-chart="asset-inventory-status"', false)
+            ->assertSeeInOrder(['>Aset Utama</option>', '>Rangkaian</option>', '>Pelayan</option>', '>Lesen Perisian</option>'], false)
+            ->assertSee('data-report-inventory-chart="assetInventoryStatus"', false)
+            ->assertSee('data-report-inventory-chart="assetInventoryStatus-network"', false)
+            ->assertSee('data-report-inventory-chart="assetInventoryStatus-server"', false)
             ->assertSee('class="report-table report-unit-table"', false)
             ->assertDontSee('data-report-static-chart="asset-issue-unit"', false);
 
@@ -1143,6 +1154,8 @@ class ReportControllerTest extends TestCase
             ->get(route('report.index', ['section' => 'analisis']))
             ->assertOk()
             ->assertViewHas('statusLesenIct', ['active' => 1, 'inactive' => 2, 'unknown' => 1])
+            ->assertSee('Tiada aset direkodkan dalam lima status ini.')
+            ->assertDontSee('data-report-inventory-chart=', false)
             ->assertSee('<option value="reportLicenseStatus">Lesen Perisian</option>', false)
             ->assertSee('<summary>Lihat data lesen tidak aktif</summary>', false)
             ->assertSee('Lesen tamat')

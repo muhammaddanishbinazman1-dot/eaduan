@@ -1,12 +1,11 @@
-// Bahagian fail: Pengurusan panel penapis laporan (AJAX) untuk elak reload penuh.
-// Tujuan: Kekalkan fungsi auto-filter semasa sambil asingkan kod daripada carta statik.
+// Muatkan semula panel Laporan dan Analisis apabila penapis atau halaman senarai berubah.
 
 import { closeReportSelects, enhanceReportSelects, focusReportFilter, reportFilterAtFocus, syncReportSelects } from './limited-selects.js';
 
 const reportListFilterNames = ['sort', 'per_page'];
 const reportDraftFields = ['form_type', 'asset_id', 'complaint_id'];
 
-// Bahagian carta panel: Bina carta yang berubah ikut penapis (bulanan + kos).
+// Lukis semula carta trend yang menerima data baharu selepas penapisan.
 function initReportFilterCharts(container, showChartError) {
     container.querySelectorAll('[data-report-filter-chart]').forEach((chartData) => {
         const chartType = chartData.dataset.reportFilterChart;
@@ -28,6 +27,7 @@ function initReportFilterCharts(container, showChartError) {
             chartType === 'maintenance' ? 'maintenanceCostData' : 'monthlyComplaintData'
         );
 
+        // Papar data teks apabila carta trend gagal dilukis.
         const handleChartError = (error) => {
             chartContainer.hidden = true;
             showChartError(chartError);
@@ -50,6 +50,7 @@ function initReportFilterCharts(container, showChartError) {
             const labels = chartRows.map((row) => row.label);
             const values = chartRows.map((row) => row.jumlah);
             const isMaintenanceChart = chartType === 'maintenance';
+            // Format nilai kos dalam ringgit untuk skala atau butiran carta.
             const formatRinggit = (value) => `RM ${new Intl.NumberFormat('ms-MY', {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
@@ -101,6 +102,7 @@ function initReportFilterCharts(container, showChartError) {
     });
 }
 
+// Tunjukkan makluman untuk log masuk semula apabila sesi tamat.
 export function showReportSessionExpired() {
     const message = document.getElementById('reportSessionExpired');
     if (message) {
@@ -108,7 +110,7 @@ export function showReportSessionExpired() {
     }
 }
 
-// Bahagian eksport: Inisialisasi auto-filter panel dengan kemas kini separa.
+// Pasang penapis dan pagination yang menggantikan panel sahaja.
 export function initReportFilters(showSystemAlert, showChartError, chartsReady = () => true) {
     const reportContent = document.querySelector('.report-page .dash-content');
     const status = document.getElementById('reportFilterStatus');
@@ -126,6 +128,7 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
 
     enhanceReportSelects(document.getElementById('reportGenerator'));
 
+    // Selaraskan medan tersembunyi supaya pilihan kekal apabila borang lain digunakan.
     const syncHiddenFilters = () => {
         document.querySelectorAll(
             '.report-page form[data-report-fragment] input[type="hidden"][name]'
@@ -138,6 +141,7 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
         });
     };
 
+    // Tunjukkan status memuatkan selagi masih ada permintaan yang berjalan.
     const updateBusyStatus = () => {
         if (activeRequests.size > 0) {
             status.hidden = false;
@@ -148,7 +152,8 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
         }
     };
 
-    const loadReportPanel = async (panelId, listChanged = false) => {
+    // Ambil panel yang diminta dan pulihkan kedudukan tatal, fokus serta draf apabila sesuai.
+    const loadReportPanel = async (panelId, listChanged = false, paginationLink = null) => {
         const previousRequest = activeRequests.get(panelId);
         previousRequest?.abort();
 
@@ -172,6 +177,10 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
         // Kekalkan tab sepadan dengan fragmen semasa pengguna mencuba semula.
         const requestUrl = new URL(reportUrl);
         requestUrl.searchParams.set('section', panelId === 'reportGenerator' ? 'laporan' : 'analisis');
+        if (paginationLink) {
+            const targetPage = new URL(paginationLink.href).searchParams.get('reports_page') ?? '1';
+            requestUrl.searchParams.set('reports_page', targetPage);
+        }
 
         try {
             const response = await fetch(requestUrl, {
@@ -217,6 +226,9 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
 
             const focusedFilter = reportFilterAtFocus(document.activeElement);
             const restoreFocus = focusedFilter && currentPanel.contains(focusedFilter);
+            const focusedPageLink = paginationLink && document.activeElement === paginationLink
+                ? paginationLink.getAttribute('aria-label')
+                : null;
             const scrollPosition = reportContent.scrollTop;
             if (panelId === 'reportGenerator') {
                 // Tutup panel asal sebelum fragmen dibuang dan bina semula kawalan baharu.
@@ -247,9 +259,16 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
             } else if (restoreFocus) {
                 // Kekalkan fokus papan kekunci tanpa menatal ke penapis selepas kemas kini.
                 focusReportFilter(updatedPanel.querySelector(`select[name="${CSS.escape(focusedFilter.name)}"]`));
+            } else if (focusedPageLink) {
+                const nextFocus = updatedPanel.querySelector(`.record-pagination-nav a[aria-label="${CSS.escape(focusedPageLink)}"]`)
+                    ?? updatedPanel.querySelector('[data-pagination-toggle]');
+                nextFocus?.focus({ preventScroll: true });
             }
             reportContent.scrollTop = scrollPosition;
 
+            if (paginationLink) {
+                reportUrl.searchParams.set('reports_page', requestUrl.searchParams.get('reports_page'));
+            }
             // Kekalkan tab semasa jika pengguna menukarnya semasa penapis dimuatkan.
             const historyUrl = new URL(reportUrl);
             const currentUrl = new URL(window.location.href);
@@ -288,6 +307,7 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
                 }
                 syncHiddenFilters();
             }
+            // Cuba semula permintaan dengan pilihan penapis atau nombor halaman yang gagal dimuatkan.
             const retryRequest = () => {
                 if (listChanged) {
                     for (const name of reportListFilterNames) {
@@ -297,7 +317,7 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
                         }
                     }
                 }
-                return loadReportPanel(panelId, listChanged);
+                return loadReportPanel(panelId, listChanged, paginationLink);
             };
             retryLastRequest = retryRequest;
             retryButton.hidden = false;
@@ -321,6 +341,18 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
             }
         }
     };
+
+    reportContent.addEventListener('click', (event) => {
+        const link = event.target.closest?.('#reportGenerator .record-pagination-nav a.record-pagination-control[href]');
+        if (!link || event.defaultPrevented || event.button > 0
+            || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+            return;
+        }
+
+        // Guna fragmen senarai supaya kedudukan tatal dan draf laporan kekal.
+        event.preventDefault();
+        loadReportPanel('reportGenerator', true, link);
+    });
 
     reportContent.addEventListener('change', (event) => {
         if (!(event.target instanceof HTMLSelectElement)) {
@@ -377,6 +409,7 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
         retryLastRequest?.();
     });
 
+    // Lukis carta penapis dalam kandungan Laporan yang sedang dipaparkan.
     const renderCharts = () => initReportFilterCharts(reportContent, showChartError);
     if (chartsReady()) {
         renderCharts();

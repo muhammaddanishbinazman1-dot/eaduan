@@ -1,5 +1,7 @@
 <?php
 
+// Urus borang log masuk, sesi staf dan sejarah log masuk.
+
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
@@ -8,7 +10,7 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
-    /* Papar halaman login staf. */
+    /** Papar borang log masuk dengan arahan supaya pelayar tidak menyimpannya dalam cache. */
     public function showLoginForm()
     {
         // Minta cache HTTP tidak menyimpan borang log masuk yang mengandungi token CSRF.
@@ -17,7 +19,7 @@ class AuthController extends Controller
             ->header('Cache-Control', 'no-store, private');
     }
 
-    /* Semak login, buat rekod sejarah dan simpan maklumat staf dalam session. */
+    /** Tutup sesi lama, semak kelayakan staf dan mulakan sesi baharu jika sah. */
     public function login(Request $request)
     {
         // Tutup sesi lama dahulu supaya sejarah login tidak tertinggal.
@@ -64,7 +66,7 @@ class AuthController extends Controller
         ]);
     }
 
-    /* Tutup rekod login sebelum session dibuang. */
+    /** Tutup rekod log masuk dan tamatkan sesi sebelum kembali ke borang. */
     public function logout(Request $request)
     {
         $this->closeLoginHistory($request, 'logout');
@@ -75,7 +77,7 @@ class AuthController extends Controller
         return redirect()->route('login.form');
     }
 
-    /* Tutup rekod login yang masih aktif, contohnya masa logout atau login semula. */
+    /** Tandakan rekod sesi semasa sebagai tamat dengan sebab yang diterima. */
     private function closeLoginHistory(Request $request, string $reason): void
     {
         $loginHistoryId = $request->session()->get('login_history_id');

@@ -1,8 +1,11 @@
+// Sambungkan Laravel Echo kepada Reverb menggunakan tetapan Vite untuk kemas kini portal.
+
 import Echo from 'laravel-echo';
 
 import Pusher from 'pusher-js';
 window.Pusher = Pusher;
 
+// Gunakan hos, port dan protokol Reverb yang disediakan oleh konfigurasi Vite.
 window.Echo = new Echo({
     broadcaster: 'reverb',
     key: import.meta.env.VITE_REVERB_APP_KEY,

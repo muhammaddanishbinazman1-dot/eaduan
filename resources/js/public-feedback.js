@@ -1,3 +1,5 @@
+// Mulakan maklum balas SweetAlert2 dan kawalan borang awam mengikut halaman.
+
 import SweetAlert from 'sweetalert2';
 import 'sweetalert2/dist/sweetalert2.min.css';
 import '../css/shared/sweetalert-buttons.css';
@@ -15,6 +17,7 @@ initPublicFormControls();
 initPublicSubmitLoading();
 showLoginAlerts(Swal);
 
+// Papar satu makluman yang berkaitan dengan permintaan borang aduan semasa.
 if (document.body.classList.contains('portal-complaint')) {
     const entryNotice = JSON.parse(document.body.dataset.entryNotice || 'null');
     const complaintSuccess = JSON.parse(document.body.dataset.complaintSuccess || 'null');

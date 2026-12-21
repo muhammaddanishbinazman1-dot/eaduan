@@ -1,5 +1,7 @@
 <?php
 
+// Ambil rekod sokongan untuk dialog aset, termasuk lesen, pelupusan dan sejarah penyelenggaraan.
+
 namespace App\Queries;
 
 use Illuminate\Database\Query\Builder;
@@ -21,9 +23,9 @@ class AssetDetailsQuery
         END
         SQL;
 
+    /** Ambil sejarah pembaharuan lesen dan kumpulkan mengikut aset pada halaman semasa. */
     public function licenseRenewalHistory(LengthAwarePaginator $assets): Collection
     {
-        // Ambil sejarah pembaharuan lesen untuk aset pada halaman ini.
         return DB::table('asset_license')
             ->whereIn('asset_ID', $assets->getCollection()->pluck('asset_ID'))
             ->whereNotNull('renew_at')
@@ -32,15 +34,16 @@ class AssetDetailsQuery
             ->groupBy('asset_ID');
     }
 
+    /** Ambil rekod pelupusan aset pada halaman semasa dalam satu pertanyaan. */
     public function disposals(LengthAwarePaginator $assets): Collection
     {
-        // Ambil rekod pelupusan untuk aset yang dipaparkan dalam satu pertanyaan.
         return DB::table('asset_disposals')
             ->whereIn('asset_ID', $assets->getCollection()->where('asset_status', 'Dilupuskan')->pluck('asset_ID'))
             ->get()
             ->keyBy('asset_ID');
     }
 
+    /** Ambil rekod penyelenggaraan sepadan dengan aduan, bersama kos terdahulu jika diperlukan. */
     public function maintenanceRecords(LengthAwarePaginator $assets, bool $includePreviousCost): Collection
     {
         $maintenanceRecordsByAsset = collect();
@@ -86,9 +89,9 @@ class AssetDetailsQuery
         return $maintenanceRecordsByAsset;
     }
 
+    /** Ambil sejarah perubahan penyelenggaraan dan nama staf bagi aset yang dipaparkan. */
     public function maintenanceHistory(LengthAwarePaginator $assets): Collection
     {
-        // Ambil sejarah perubahan untuk maklumat aduan dan penyelenggaraan.
         return DB::table('maintenance_status_history as h')
             ->join('maintenance as m', 'm.m_ID', '=', 'h.maintenance_id')
             ->leftJoin('staff as s', 's.Staff_ID', '=', 'h.Staff_ID')

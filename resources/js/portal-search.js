@@ -1,5 +1,7 @@
+// Kemas kini carian, penapis dan halaman senarai portal melalui permintaan AJAX serta isyarat Reverb.
+
+// Pasang kawalan senarai dan pulangkan fungsi untuk meminta kemas kini latar.
 export function initPortalSearch(showSystemAlert, prepareLiveResults) {
-    // Hantar carian selepas menaip berhenti seketika dan tapis sebaik pilihan berubah.
     const asyncSearchLoaders = new Map();
     let refreshLiveSearch;
 
@@ -28,6 +30,7 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
         let liveTimer;
         let liveRefreshPending = false;
 
+        // Bawa carian semasa apabila staf bertukar kategori aset.
         const syncCategoryTabSearch = (search) => {
             const normalizedSearch = search.trim();
 
@@ -50,17 +53,19 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
         }
 
         const sortField = Array.from(filters).find((filter) => filter.name === 'sort');
+        // Cari pilihan saiz halaman dalam hasil semasa kerana elemen ini boleh diganti.
         const getPageSizeField = () => resultsContainer.querySelector?.('select[name="per_page"]');
         let appliedSort = sortField?.value;
         let appliedPageSize = getPageSizeField()?.value;
 
+        // Semak sama ada kemas kini latar boleh dibuat tanpa mengganggu staf.
         const canRefreshLive = () => document.visibilityState === 'visible'
             && !form.contains(document.activeElement)
             && !resultsContainer.contains(document.activeElement)
             && !document.querySelector?.('dialog[open]')
             && !resultsContainer.querySelector('details[open], [data-pagination-jump]:not([hidden])');
 
-        // Gabungkan isyarat berdekatan dan tunggu sehingga pengguna selesai berinteraksi.
+        // Gabungkan isyarat Reverb dan tunggu hingga carian atau interaksi selesai.
         const scheduleLiveRefresh = () => {
             if (!liveRefreshPending || liveTimer || searchInFlight || searchTimer) {
                 return;
@@ -85,7 +90,7 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
             }, 350);
         };
 
-        // Fetch only the result list so the search field keeps its value, focus, and caret while typing.
+        // Ambil senarai terkini, utamakan permintaan baharu dan kekalkan kawalan carian.
         const loadResults = async (targetUrl, background = false) => {
             activeSearch?.abort();
             const request = new AbortController();
@@ -143,6 +148,7 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                     const waitedForDialog = Boolean(dialog);
                     while (dialog && !request.signal.aborted) {
                         await new Promise((resolve) => {
+                            // Tamatkan penangguhan apabila dialog ditutup atau permintaan dibatalkan.
                             const finish = () => {
                                 dialog.removeEventListener('close', finish);
                                 request.signal.removeEventListener('abort', finish);
@@ -254,6 +260,7 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
         };
 
         if (resultsOnly || form.hasAttribute?.('data-live-search')) {
+            // Tandakan senarai perlu disegarkan dan jadualkan kemas kini apabila sesuai.
             refreshLiveSearch = () => {
                 liveRefreshPending = true;
                 scheduleLiveRefresh();
@@ -273,6 +280,7 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
 
         asyncSearchLoaders.set(resultsContainer.id, loadResults);
 
+        // Bina URL daripada borang dan mulakan carian atau penapisan dari halaman pertama.
         const submitSearch = () => {
             window.clearTimeout(searchTimer);
             searchTimer = undefined;
@@ -312,8 +320,8 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
         });
     });
 
+    // Tutup pemilih halaman dan hentikan navigasi yang masih menunggu.
     const closePageJump = (form) => {
-        // Tutup pemilih dan batalkan navigasi tertunda jika pengguna meninggalkannya.
         window.clearTimeout(form.dataset.pageSearchTimer);
         form.hidden = true;
         const toggle = document.querySelector(`[aria-controls="${form.id}"]`);
@@ -377,6 +385,7 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
         }
     });
 
+    // Buka nombor halaman dengan penapis semasa melalui pemuat senarai jika tersedia.
     const navigateToPage = (form, page) => {
         const targetUrl = new URL(form.dataset.pageUrl, window.location.origin);
         targetUrl.searchParams.set(form.dataset.pageName || 'page', String(page));

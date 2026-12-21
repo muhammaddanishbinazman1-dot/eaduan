@@ -1,7 +1,10 @@
-// Susun mesej sistem supaya alert baharu tidak menutup alert yang belum dibaca.
+// Susun makluman SweetAlert2 supaya satu mesej dipaparkan pada satu masa.
+
+// Pulangkan fungsi yang menunggu makluman sebelumnya sebelum memaparkan mesej seterusnya.
 export function createSystemAlertQueue(Swal) {
     let previousAlert = Promise.resolve();
 
+    // Teruskan baris gilir walaupun makluman sebelumnya gagal dipaparkan.
     return (options) => {
         const alert = previousAlert.then(() => Swal.fire(options));
         // Kekalkan giliran untuk mesej seterusnya walaupun paparan mesej semasa gagal.

@@ -1,3 +1,5 @@
+// Urus carian dan pemilihan kod aset dalam borang aduan awam.
+
 const picker = document.querySelector('[data-asset-picker]');
 
 if (picker instanceof HTMLElement) {
@@ -24,9 +26,10 @@ if (picker instanceof HTMLElement) {
     ) {
         let activeOptionIndex = -1;
 
+        // Ambil pilihan yang masih dipaparkan selepas carian.
         const visibleOptions = () => options.filter((option) => !option.hidden);
 
-        // Tunjukkan maklumat aset selepas kod yang sah dipilih.
+        // Tunjukkan aset terpilih dan kawalan kosongkan carian mengikut nilai input.
         const updateSelectionMessage = () => {
             reset.hidden = input.value === '';
             const selectedOption = options.find((option) => option.dataset.assetValue === input.value.trim());
@@ -47,7 +50,7 @@ if (picker instanceof HTMLElement) {
             });
         };
 
-        // Tapis senarai mengikut kod siri atau nama aset.
+        // Tapis pilihan mengikut kod atau nama aset dan kemas kini mesej jika tiada padanan.
         const filterOptions = (searchTerm) => {
             const normalizedSearchTerm = searchTerm.trim().toLocaleLowerCase();
             let visibleOptionCount = 0;
@@ -69,7 +72,7 @@ if (picker instanceof HTMLElement) {
             updateSelectionMessage();
         };
 
-        // Buka atau tutup senarai pilihan.
+        // Buka senarai pilihan dan maklumkan keadaannya kepada pembaca skrin.
         const openPicker = () => {
             panel.hidden = false;
             input.setAttribute('aria-expanded', 'true');
@@ -77,6 +80,7 @@ if (picker instanceof HTMLElement) {
             filterOptions(input.value);
         };
 
+        // Tutup senarai pilihan dan kosongkan penanda pilihan aktif.
         const closePicker = () => {
             panel.hidden = true;
             input.setAttribute('aria-expanded', 'false');
@@ -86,7 +90,7 @@ if (picker instanceof HTMLElement) {
             options.forEach((option) => option.classList.remove('is-active'));
         };
 
-        // Gerakkan pilihan aktif dan kekalkan dalam kawasan yang kelihatan.
+        // Tandakan pilihan aktif semasa staf menggunakan papan kekunci.
         const activateOption = (index) => {
             const availableOptions = visibleOptions();
 
@@ -103,6 +107,7 @@ if (picker instanceof HTMLElement) {
             activeOption.scrollIntoView({ block: 'nearest' });
         };
 
+        // Isi kod aset yang dipilih, tutup senarai dan pulihkan fokus pada carian.
         const selectOption = (option) => {
             input.value = option.dataset.assetValue;
             input.setCustomValidity('');
@@ -166,7 +171,7 @@ if (picker instanceof HTMLElement) {
             }
         });
 
-        // Pastikan kod yang dihantar wujud dalam senarai aset.
+        // Pastikan kod aset yang ingin dihantar wujud dalam senarai aset.
         form.addEventListener('submit', (event) => {
             input.value = input.value.trim();
             const selectedAssetExists = options.some((option) => option.dataset.assetValue === input.value);

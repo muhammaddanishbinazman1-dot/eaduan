@@ -1,5 +1,7 @@
 <?php
 
+// Urus akaun staf, hak akses pengurusan dan penghantaran notis.
+
 namespace App\Http\Controllers;
 
 use App\Events\StaffNotificationUpdated;
@@ -43,7 +45,7 @@ class StaffController extends Controller
 
     private const STAFF_STATUSES = ['Aktif', 'Tidak Aktif'];
 
-    /* Senaraikan staf dan tentukan tindakan yang dibenarkan mengikut akses (Pentadbir Utama, Pentadbir dan Staf). */
+    /** Senaraikan staf mengikut carian, susunan dan tindakan yang dibenarkan untuk peranan pengguna. */
     public function index(Request $request)
     {
         $staffId = session('Staff_ID');
@@ -150,7 +152,7 @@ class StaffController extends Controller
         ));
     }
 
-    /* Tambah staf selepas semakan kebenaran dan input. */
+    /** Sahkan maklumat dan peranan sebelum mendaftarkan akaun staf. */
     public function store(Request $request)
     {
         $this->authorizeStaffManagement();
@@ -212,7 +214,7 @@ class StaffController extends Controller
             ->with('staff_created', true);
     }
 
-    /* Kemaskini maklumat staf yang dipilih. */
+    /** Kemas kini akaun selepas menyemak kebenaran, perubahan rekod dan pertindihan maklumat. */
     public function update(Request $request, int $staffId)
     {
         $this->authorizeStaffManagement();
@@ -311,7 +313,7 @@ class StaffController extends Controller
             ->with('success', 'Kemaskini berjaya.');
     }
 
-    /* Padam staf hanya jika tiada rekod sistem yang masih berkait. */
+    /** Padam akaun yang layak selepas menyemak rekod berkaitan dan peranan staf. */
     public function destroy(int $staffId)
     {
         Gate::authorize('delete-staff');
@@ -379,7 +381,7 @@ class StaffController extends Controller
             ->with('staff_deleted', true);
     }
 
-    /* Hantar notis kepada semua staf aktif atau penerima yang dipilih. */
+    /** Simpan notis dan lampiran untuk semua staf aktif atau penerima yang dipilih. */
     public function sendNotice(Request $request): RedirectResponse
     {
         Gate::authorize('send-notices');
@@ -522,7 +524,11 @@ class StaffController extends Controller
             ->withCookie(cookie(self::NOTICE_SENT_COOKIE, (string) session('Staff_ID'), 5));
     }
 
-    /** @param array<string, string|list<string>> $errors */
+    /**
+     * Buka semula borang notis dengan ralat dan input yang boleh dipulihkan.
+     *
+     * @param  array<string, string|list<string>>  $errors
+     */
     private function noticeFormError(Request $request, array $errors): RedirectResponse
     {
         // Pemulihan borang menyimpan input yang boleh dipaparkan semula sahaja.
@@ -532,6 +538,7 @@ class StaffController extends Controller
         return back()->withErrors($errors)->withInput($input)->with('reopen_notice', true);
     }
 
+    /** Tolak tindakan pengurusan staf jika peranan semasa tiada kebenaran. */
     private function authorizeStaffManagement(): void
     {
         abort_unless(
@@ -541,7 +548,11 @@ class StaffController extends Controller
         );
     }
 
-    /** @return list<string> */
+    /**
+     * Senaraikan peranan yang boleh diberikan oleh pengguna semasa.
+     *
+     * @return list<string>
+     */
     private function assignableRoles(): array
     {
         return Gate::allows('delete-staff')
@@ -549,6 +560,7 @@ class StaffController extends Controller
             : [StaffRole::Administrator->value, StaffRole::Staff->value];
     }
 
+    /** Kunci rekod staf terlibat sebelum menyemak semula peranan pengguna yang membuat perubahan. */
     private function lockedStaffActorRole(int $targetId): StaffRole
     {
         // Kunci pelaku dan sasaran mengikut ID supaya perubahan serentak tidak memintas semakan peranan.
@@ -562,6 +574,7 @@ class StaffController extends Controller
         return $role;
     }
 
+    /** Hasilkan penanda versi untuk mengesan borang staf yang sudah lapuk. */
     private function staffEditVersion(object $staff): string
     {
         $values = [];
@@ -573,6 +586,7 @@ class StaffController extends Controller
         return hash_hmac('sha256', json_encode($values, JSON_THROW_ON_ERROR), (string) config('app.key'));
     }
 
+    /** Tukar konflik e-mel atau telefon semasa simpan kepada ralat pada medan borang. */
     private function staffContactConflict(Request $request, QueryException $exception): ?RedirectResponse
     {
         if (! $exception instanceof UniqueConstraintViolationException) {
@@ -595,7 +609,7 @@ class StaffController extends Controller
             : back()->withErrors($errors)->withInput($request->except('Staff_Password'));
     }
 
-    /* Semak nombor telefon tanpa mengira ruang atau tanda sengkang. */
+    /** Semak nombor telefon tanpa mengira ruang atau sengkang, dengan pilihan mengecualikan akaun sendiri. */
     private function phoneExists(string $phone, ?int $ignoreStaffId = null): bool
     {
         $normalizedPhone = str_replace([' ', '-'], '', $phone);

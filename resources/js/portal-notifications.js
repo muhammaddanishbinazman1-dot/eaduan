@@ -1,9 +1,13 @@
+// Kemas kini panel notifikasi dan notis melalui Reverb atau semakan berkala, termasuk tindakan Baca Semua.
+
+// Pasang kemas kini, kawalan panel dan pengesahan Baca Semua bagi portal.
 export function initPortalNotifications(onNotificationUpdate, onAssetUpdate, Swal) {
     let refreshPanels;
     const pendingPanelMarkup = new WeakMap();
     const renderedPanelMarkup = new WeakMap();
     let confirmingPanel = null;
 
+    // Ganti kandungan panel dengan HTML terkini dan catat kandungan yang sudah dipaparkan.
     const renderPanel = (panel, html) => {
         pendingPanelMarkup.delete(panel);
         const items = panel.querySelector('[data-notification-items]') ?? panel;
@@ -13,6 +17,7 @@ export function initPortalNotifications(onNotificationUpdate, onAssetUpdate, Swa
         renderedPanelMarkup.set(panel, html);
     };
 
+    // Tangguh penggantian HTML jika staf sedang menggunakan kawalan dalam panel.
     const updatePanel = (panel, html) => {
         if (!panel) {
             return;
@@ -37,6 +42,7 @@ export function initPortalNotifications(onNotificationUpdate, onAssetUpdate, Swa
         let refreshTimer;
         let sessionExpired = false;
 
+        // Paparkan status semasa jika kiraan notifikasi tidak dapat dikemas kini.
         const setRefreshStatus = (message) => {
             statusMessages.forEach((status) => {
                 if (status.textContent !== message) {
@@ -45,6 +51,7 @@ export function initPortalNotifications(onNotificationUpdate, onAssetUpdate, Swa
             });
         };
 
+        // Ambil kiraan dan kandungan kedua-dua panel tanpa memuat semula halaman.
         refreshPanels = async () => {
             if (sessionExpired) {
                 return 'expired';
@@ -119,7 +126,7 @@ export function initPortalNotifications(onNotificationUpdate, onAssetUpdate, Swa
         };
 
         if (staffId) {
-            // Semak semula acara yang terlepas, tanpa membuat permintaan ketika tab tersembunyi.
+            // Semak panel hanya apabila tab kelihatan dan tiada permintaan sedang berjalan.
             const refreshVisiblePage = () => {
                 if (document.visibilityState === 'visible' && !notificationRequest) {
                     refreshPanels();
@@ -128,7 +135,7 @@ export function initPortalNotifications(onNotificationUpdate, onAssetUpdate, Swa
             refreshTimer = window.setInterval(refreshVisiblePage, 15000);
             document.addEventListener('visibilitychange', refreshVisiblePage);
 
-            // Isyarat notis biasa hanya menyegarkan loceng dan panel; aduan baharu turut menyegarkan senarai.
+            // Segarkan panel dan senarai yang berkaitan apabila isyarat Reverb diterima.
             const handleNotificationUpdate = (event) => {
                 refreshPanels();
                 if (event?.refreshLists !== false) {
@@ -162,6 +169,7 @@ export function initPortalNotifications(onNotificationUpdate, onAssetUpdate, Swa
     const panels = [[notificationToggle, notificationPanel], [noticeToggle, noticePanel]];
     let readAllInProgress = false;
 
+    // Masukkan kemas kini tertunda apabila pengesahan atau interaksi staf selesai.
     const renderPendingPanel = (panel) => {
         if (panel !== confirmingPanel && pendingPanelMarkup.has(panel)) {
             renderPanel(panel, pendingPanelMarkup.get(panel));
@@ -276,7 +284,7 @@ export function initPortalNotifications(onNotificationUpdate, onAssetUpdate, Swa
         window.portalReadAllConfirmationReady = true;
     }
 
-    // Pastikan keadaan visual dan keadaan untuk pembaca skrin sentiasa sepadan.
+    // Selaraskan paparan panel dengan keadaan butang untuk pembaca skrin.
     const setPanelOpen = (toggle, panel, open) => {
         panel.hidden = !open;
         toggle.setAttribute('aria-expanded', String(open));

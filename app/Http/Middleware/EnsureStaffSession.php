@@ -66,7 +66,7 @@ class EnsureStaffSession
                 ->with('error', 'Akaun staff tidak aktif.');
         }
 
-        /* Had sesi: tamatkan akses bila staf sudah lama tak aktif. */
+        /* Had sesi: tamatkan akses bila staf sudah lama tak aktif. 15 minit sja */
 
         $lastActivity = $request->session()->get('last_activity');
         $timeout = (int) config('session.staff_idle_timeout_minutes', 15) * 60;

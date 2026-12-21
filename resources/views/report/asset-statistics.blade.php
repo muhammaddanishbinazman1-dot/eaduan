@@ -1,44 +1,59 @@
 {{-- Data HTML kekal boleh dibaca jika Chart.js atau JavaScript tidak tersedia. --}}
 <div class="lower report-asset-statistics">
-    <section class="snap report-chart" aria-labelledby="assetInventoryStatusHeading">
+    <section class="snap report-chart" aria-labelledby="assetInventoryStatusHeading" data-asset-inventory>
         <h3 id="assetInventoryStatusHeading">Status semasa aset ICT</h3>
+        @php
+            $panelAset = [
+                'main' => 'reportMainAssetStatus',
+                'network' => 'reportNetworkAssetStatus',
+                'server' => 'reportServerAssetStatus',
+            ];
+        @endphp
         <div class="report-aging-filter report-asset-statistics-filter" data-asset-status-switch hidden>
             <label for="reportAssetStatusCategory">Kategori aset:</label>
-            <select id="reportAssetStatusCategory" aria-controls="reportMainAssetStatus reportLicenseStatus">
-                <option value="reportMainAssetStatus" selected>Aset Utama</option>
+            <select id="reportAssetStatusCategory" aria-controls="{{ implode(' ', $panelAset) }} reportLicenseStatus">
+                @foreach ($panelAset as $kategori => $panelId)
+                    <option value="{{ $panelId }}" @selected($loop->first)>{{ $statusMengikutKategoriAset[$kategori]['nama'] }}</option>
+                @endforeach
                 <option value="reportLicenseStatus">Lesen Perisian</option>
             </select>
         </div>
 
-        {{-- Kedua-dua paparan kekal tersedia apabila JavaScript tidak dimuatkan. --}}
-        <section id="reportMainAssetStatus" aria-labelledby="reportMainAssetStatusHeading">
-            <h4 id="reportMainAssetStatusHeading">Status Aset Utama</h4>
+        {{-- Semua kategori mempunyai data teks yang boleh dibaca tanpa JavaScript. --}}
+        @foreach ($panelAset as $kategori => $panelId)
+            @php
+                $ringkasan = $statusMengikutKategoriAset[$kategori];
+                $asasIdCarta = $loop->first ? 'assetInventoryStatus' : 'assetInventoryStatus-'.$kategori;
+            @endphp
+            <section id="{{ $panelId }}" aria-labelledby="{{ $panelId }}Heading">
+                <h4 id="{{ $panelId }}Heading">Status {{ $ringkasan['nama'] }}</h4>
 
-            @if ($statusAsetIct->sum('jumlah') > 0)
-                <div class="report-analysis-chart" id="assetInventoryStatusChartContainer">
-                    <canvas id="assetInventoryStatusChart" role="img" aria-label="Carta kawasan kutub bagi lima status aset. Data tersedia di bawah."></canvas>
-                </div>
-                <p id="assetInventoryStatusChartError" role="alert" hidden>Carta status aset tidak dapat dimuatkan. Data masih tersedia di bawah.</p>
-                <script type="application/json" data-report-static-chart="asset-inventory-status">
-                    {!! Illuminate\Support\Js::encode($statusAsetIct) !!}
-                </script>
-            @else
-                <p>Tiada aset direkodkan dalam lima status ini.</p>
-            @endif
+                @if ($ringkasan['status']->sum('jumlah') > 0)
+                    <div class="report-analysis-chart" id="{{ $asasIdCarta }}ChartContainer">
+                        <canvas id="{{ $asasIdCarta }}Chart" role="img" aria-label="Carta kawasan kutub bagi lima status aset. Data tersedia di bawah."></canvas>
+                    </div>
+                    <p id="{{ $asasIdCarta }}ChartError" role="alert" hidden>Carta status aset tidak dapat dimuatkan. Data masih tersedia di bawah.</p>
+                    <script type="application/json" data-report-inventory-chart="{{ $asasIdCarta }}">
+                        {!! Illuminate\Support\Js::encode($ringkasan['status']) !!}
+                    </script>
+                @else
+                    <p>Tiada aset direkodkan dalam lima status ini.</p>
+                @endif
 
-            @if ($bilanganStatusAsetLain > 0)
-                <p>{{ $bilanganStatusAsetLain }} aset mempunyai status lain atau belum berstatus.</p>
-            @endif
+                @if ($ringkasan['lain'] > 0)
+                    <p>{{ $ringkasan['lain'] }} aset mempunyai status lain atau belum berstatus.</p>
+                @endif
 
-            <details id="assetInventoryStatusData">
-                <summary>Lihat bilangan mengikut status aset</summary>
-                <ul class="report-aging-list">
-                    @foreach ($statusAsetIct as $status)
-                        <li>{{ $status['label'] }}: <strong>{{ $status['jumlah'] }} aset</strong></li>
-                    @endforeach
-                </ul>
-            </details>
-        </section>
+                <details id="{{ $asasIdCarta }}Data">
+                    <summary>Lihat bilangan mengikut status aset</summary>
+                    <ul class="report-aging-list">
+                        @foreach ($ringkasan['status'] as $status)
+                            <li>{{ $status['label'] }}: <strong>{{ $status['jumlah'] }} aset</strong></li>
+                        @endforeach
+                    </ul>
+                </details>
+            </section>
+        @endforeach
 
         <section id="reportLicenseStatus" aria-labelledby="reportLicenseStatusHeading">
             <h4 id="reportLicenseStatusHeading">Status Lesen Perisian</h4>

@@ -1,4 +1,6 @@
-// alert (sweetalert) bahagian log masuk gagal/sesi tamat.
+// Papar mesej log masuk daripada pelayan melalui SweetAlert2.
+
+// Tunjukkan makluman apabila log masuk gagal atau sesi sudah tamat.
 export function showLoginAlerts(Swal) {
     const loginErrorMessage = document.body.dataset.loginError;
 

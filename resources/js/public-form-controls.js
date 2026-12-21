@@ -1,8 +1,12 @@
+// Sediakan kawalan paparan kata laluan dan kiraan aksara untuk borang awam.
+
+// Pasang kawalan yang tersedia pada halaman log masuk atau borang aduan.
 export function initPublicFormControls() {
     const toggle = document.querySelector('[data-public-password-toggle]');
     const password = toggle && document.getElementById(toggle.getAttribute('aria-controls'));
 
     if (password) {
+        // Selaraskan jenis input, label butang dan keadaan paparan kata laluan.
         const setPasswordVisibility = (showPassword) => {
             password.type = showPassword ? 'text' : 'password';
             toggle.textContent = showPassword ? 'Sorok' : 'Papar';
@@ -25,7 +29,7 @@ export function initPublicFormControls() {
     const count = document.getElementById('complaintDescriptionCount');
 
     if (description && count) {
-        // Ambil had aksara terus daripada medan yang dihantar kepada pelayan.
+        // Kemas kini bilangan aksara perihal berbanding had borang.
         const updateCount = () => {
             count.textContent = `${description.value.length} / ${description.maxLength} aksara`;
         };

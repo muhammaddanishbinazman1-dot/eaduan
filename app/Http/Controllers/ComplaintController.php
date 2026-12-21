@@ -1,5 +1,7 @@
 <?php
 
+// Urus borang aduan awam, senarai aduan staf dan sejarah perubahan status.
+
 namespace App\Http\Controllers;
 
 use App\Events\StaffNotificationUpdated;
@@ -15,7 +17,7 @@ class ComplaintController extends Controller
 {
     private const MAX_DESCRIPTION_LENGTH = 150;
 
-    /* Paparkan borang untuk pengguna hantar aduan. */
+    /** Papar borang aduan bersama pilihan aset yang layak dilaporkan. */
     public function create(Request $request)
     {
         if ($request->query('from_main') == 1) {
@@ -45,7 +47,7 @@ class ComplaintController extends Controller
         ]);
     }
 
-    /* Paparkan senarai aduan dan sejarah statusnya. */
+    /** Cari dan tapis aduan berdasarkan rekod penyelenggaraan terkini bagi setiap aduan. */
     public function index(Request $request)
     {
         $liveListRefresh = $request->attributes->getBoolean('portalLiveListRefresh');
@@ -170,6 +172,7 @@ class ComplaintController extends Controller
         return $liveListRefresh ? $view->fragments() : $view;
     }
 
+    /** Muatkan sejarah status untuk satu aduan apabila staf membuka butirannya. */
     public function history(string $complaint): View
     {
         abort_unless(DB::table('complaint')->where('c_ID', $complaint)->exists(), 404);
@@ -203,7 +206,7 @@ class ComplaintController extends Controller
         return view('complaint.history', compact('auditHistory'));
     }
 
-    /* Simpan aduan jika dan hanya jika aset layak dan aduan yang tidak selesai tidak melebihi dua. */
+    /** Sahkan aduan dan semak had dua aduan terbuka pada aset sebelum menyimpan. */
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -377,7 +380,7 @@ class ComplaintController extends Controller
         }
     }
 
-    /** Selaraskan status aset apabila aduan baharu direkodkan. */
+    /** Selaraskan status aset berdasarkan aduan terbuka selepas aduan baharu disimpan. */
     private function syncAssetStatus(string $assetId): void
     {
         $asset = DB::table('asset')

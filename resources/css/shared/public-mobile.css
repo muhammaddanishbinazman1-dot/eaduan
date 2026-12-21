@@ -483,7 +483,7 @@
     }
 
     :is(.portal-home, .portal-login, .portal-complaint) .footer {
-        /* Ruang kawasan selamat ialah sebahagian daripada footer, termasuk pada iOS. */
+        /* Ruang kawasan selamat ialah sebahagian daripada footer, termasuk pada device guna iOS. */
         flex: 0 0 auto;
         margin-block-start: auto;
         padding: 16px var(--public-mobile-inline) calc(16px + env(safe-area-inset-bottom));

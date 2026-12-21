@@ -1,3 +1,6 @@
+// Kawal buka dan tutup pengepala portal mengikut pilihan gerakan pengguna.
+
+// Pasang kawalan pengepala dan urus animasi apabila staf menukar keadaannya.
 export function initPortalHeader() {
     const container = document.querySelector('[data-portal-header]');
     const toggle = container?.querySelector('[data-portal-header-toggle]');
@@ -42,6 +45,7 @@ export function initPortalHeader() {
             { duration: 200, easing: 'ease-in-out', fill: 'both' },
         );
         slide = animation;
+        // Tutup atau papar pengepala selepas animasi aktif selesai.
         animation.onfinish = () => {
             if (slide !== animation) {
                 return;

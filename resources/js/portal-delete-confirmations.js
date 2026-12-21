@@ -1,3 +1,6 @@
+// Tunjukkan pengesahan SweetAlert2 untuk borang padam di portal.
+
+// Minta pengesahan sebelum menghantar borang padam dan sekat penghantaran berganda.
 export function initPortalDeleteConfirmations(Swal) {
     // Delegasi memastikan pengesahan padam masih berfungsi selepas carian.
     const pendingDeleteForms = new WeakSet();

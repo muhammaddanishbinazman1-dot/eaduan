@@ -1,5 +1,7 @@
 <?php
 
+// Sediakan ringkasan, carian, penapis dan senarai berhalaman untuk halaman Aset.
+
 namespace App\Queries;
 
 use Closure;
@@ -9,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class AssetIndexQuery
 {
+    /** Kira bilangan aset dan jumlah kos yang digunakan dalam kad box ringkasan. */
     public function summary(array $categoryValues): array
     {
         $jumlahAsetMengikutNilaiKategori = DB::table('asset')
@@ -52,6 +55,8 @@ class AssetIndexQuery
     }
 
     /**
+     * Kenal pasti kod aduan dalam permintaan yang tidak sepadan dengan aset atau kategori.
+     *
      * @param  array<string, array<int|string, string>>  $selectionsByField
      * @param  array<string, list<string>>  $categoryValues
      * @return array<int, string>
@@ -119,6 +124,7 @@ class AssetIndexQuery
         return array_values(array_intersect(array_keys($selectionsByField), array_keys($invalidFields)));
     }
 
+    /** Tapis dan susun senarai aset serta cari halaman aset sasaran jika pautan membukanya terus. */
     public function paginate(
         string $category,
         string $search,
@@ -459,7 +465,7 @@ class AssetIndexQuery
             }
         }
 
-        // Bawa penapis bersama pautan pagination.
+        // Bawa filter bersama pautan pagination.
         return $assetQuery->paginate($assetsPerPage, ['*'], 'page', $targetPage)
             ->appends(array_filter([
                 'category' => $category,

@@ -1,3 +1,6 @@
+// Urus pilihan lampiran imej dan PDF sebelum borang notis dihantar.
+
+// Sediakan pemilihan fail, semakan had dan senarai lampiran yang boleh dibuang.
 export function initNoticeAttachments(showSystemAlert) {
     const input = document.getElementById('noticeImages');
     const count = document.getElementById('noticeImageCount');
@@ -15,16 +18,18 @@ export function initNoticeAttachments(showSystemAlert) {
     const maxFiles = Number(input.dataset.maxFiles);
     const maxFileBytes = Number(input.dataset.maxFileBytes);
     const maxPostBytes = Number(form.dataset.maxPostBytes);
+    // Tukar saiz fail kepada teks MB untuk dipaparkan pada borang.
     const formatMegabytes = (bytes) => `${(bytes / 1048576).toLocaleString('ms-MY', { maximumFractionDigits: 2 })} MB`;
     const files = Array.from(input.files);
 
-    // Selaraskan pilihan terkumpul dengan input asli supaya penghantaran multipart kekal sama.
+    // Salin pilihan imej semasa ke input fail supaya ia dihantar bersama borang.
     const syncInput = () => {
         const transfer = new DataTransfer();
         files.forEach((file) => transfer.items.add(file));
         input.files = transfer.files;
     };
 
+    // Papar masalah lampiran dalam dialog dan gunakan mesej teks jika alert gagal.
     const showError = (message) => {
         error.hidden = true;
         if (message) {
@@ -42,7 +47,7 @@ export function initNoticeAttachments(showSystemAlert) {
         }
     };
 
-    // Kongsi ikon dan label yang boleh dibaca untuk kedua-dua jenis lampiran.
+    // Bina satu baris lampiran dengan nama, saiz dan butang buang.
     const createFileItem = (file, removeFile) => {
         const item = document.createElement('li');
         const name = document.createElement('span');
@@ -59,6 +64,7 @@ export function initNoticeAttachments(showSystemAlert) {
         return item;
     };
 
+    // Kemas kini kiraan dan senarai imej yang sudah dipilih.
     const renderImages = () => {
         count.textContent = `${files.length}/${maxFiles} gambar dipilih`;
         count.hidden = false;
@@ -76,6 +82,7 @@ export function initNoticeAttachments(showSystemAlert) {
         });
     };
 
+    // Semak fail baharu dan gabungkan pilihan yang layak dengan imej sedia ada.
     const updateImages = () => {
         const warnings = new Set();
         for (const file of input.files) {
@@ -107,6 +114,7 @@ export function initNoticeAttachments(showSystemAlert) {
         // Pelayar tanpa DataTransfer masih boleh memilih semua gambar sekali gus.
     }
 
+    // Papar PDF yang dipilih dan sediakan butang untuk membuangnya.
     const renderPdf = () => {
         const file = pdfInput.files[0];
         pdfList.replaceChildren();

@@ -1,5 +1,7 @@
 <?php
 
+// Papar notis yang diterima staf dan kawal akses kepada lampirannya.
+
 namespace App\Http\Controllers;
 
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -19,7 +21,7 @@ class NoticeController extends Controller
 
     private const PDF_MIME_TYPE = 'application/pdf';
 
-    /* Sediakan kiraan dan senarai notis untuk topbar staf. */
+    /** Sediakan kiraan belum dibaca dan senarai ringkas notis untuk panel portal. */
     public static function forStaff($staffId): array
     {
         return [
@@ -52,7 +54,7 @@ class NoticeController extends Controller
         ];
     }
 
-    /** Tandakan semua notis belum dibaca milik akaun staf semasa termasuk yang tidak dipaparkan. */
+    /** Tandakan semua notis penerima semasa sebagai dibaca, termasuk yang berada di luar panel. */
     public function markAllAsRead(Request $request): RedirectResponse|Response
     {
         DB::table('staff_notice')
@@ -63,7 +65,7 @@ class NoticeController extends Controller
         return $request->expectsJson() ? response()->noContent() : back();
     }
 
-    /* Tandakan notis sebagai dibaca dan kembali ke paparan notis itu. */
+    /** Tandakan satu notis sebagai dibaca dan kekalkan carian semasa membuka notis. */
     public function markAsRead(Request $request, int $notice): RedirectResponse
     {
         $data = $request->validate([
@@ -94,7 +96,7 @@ class NoticeController extends Controller
         return redirect()->route('notice.show', $routeParameters);
     }
 
-    /* Papar kandungan notis dan senarai notis yang boleh dicari. */
+    /** Papar senarai notis dan kandungan notis terpilih untuk penerima yang sedang log masuk. */
     public function show(Request $request, ?int $notice = null): View
     {
         $data = $request->validate([
@@ -167,7 +169,7 @@ class NoticeController extends Controller
         ));
     }
 
-    /** Senarai notis sentiasa terhad kepada penerima yang sedang log masuk. */
+    /** Cari dan bahagikan notis kepada halaman bagi seorang penerima. */
     private function noticeList(int $staffId, string $carian): LengthAwarePaginator
     {
         return DB::table('staff_notice as sn')
@@ -187,7 +189,7 @@ class NoticeController extends Controller
 
     }
 
-    /* Papar lampiran imej; akses disemak ikut staf yang sedang login. */
+    /** Papar lampiran imej dalam browser selepas menyemak akses penerima. */
     public function showAttachment(int $notice, int $attachment): BinaryFileResponse
     {
         $lampiran = $this->attachmentForStaff($notice, $attachment);
@@ -206,7 +208,7 @@ class NoticeController extends Controller
         return $preview;
     }
 
-    /* Muat turun lampiran selepas semakan pemilik dan jenis fail. */
+    /** Beri lampiran sebagai fail muat turun selepas menyemak akses dan nama fail. */
     public function downloadAttachment(int $notice, int $attachment): BinaryFileResponse
     {
         $lampiran = $this->attachmentForStaff($notice, $attachment);
@@ -229,7 +231,7 @@ class NoticeController extends Controller
         return $download;
     }
 
-    /* Pastikan lampiran milik notis yang staf ini boleh akses. */
+    /** Pastikan lampiran berada dalam notis yang diterima oleh staf semasa. */
     private function attachmentForStaff(int $notice, int $attachment): \stdClass
     {
         $lampiran = DB::table('notice_attachments as na')
@@ -246,6 +248,7 @@ class NoticeController extends Controller
         return $lampiran;
     }
 
+    /** Semak lokasi dan kewujudan fail sebelum mengenal pasti jenis lampiran. */
     private function attachmentMimeType(string $path): ?string
     {
         // Fail yang dijana oleh storan notis sentiasa berada terus di dalam folder ini.

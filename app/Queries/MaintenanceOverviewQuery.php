@@ -1,5 +1,7 @@
 <?php
 
+// Sediakan senarai penyelenggaraan berat dan ringan untuk paparan Aset.
+
 namespace App\Queries;
 
 use Illuminate\Database\Query\Builder;
@@ -8,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 class MaintenanceOverviewQuery
 {
-    /* Sediakan senarai berat dan ringan secara berasingan untuk paparan sahaja. */
+    /** Kumpulkan kos mengikut aduan dan sediakan halaman berasingan untuk penyelenggaraan berat dan ringan. */
     public function get(Request $request, array $licenseCategories, string $sortDirection, int $pageSize, array $listOptions): array
     {
         // Campurkan kos bagi aduan yang sama; kos kosong bukan bermaksud RM0.

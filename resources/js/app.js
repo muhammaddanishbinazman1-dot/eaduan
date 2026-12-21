@@ -1,4 +1,5 @@
-// Sweetalert2 
+// Mulakan modul portal mengikut halaman, termasuk carian, notis dan maklum balas SweetAlert2.
+
 import SweetAlert from 'sweetalert2';
 import 'sweetalert2/dist/sweetalert2.min.css';
 import '../css/shared/sweetalert-buttons.css';
@@ -124,6 +125,7 @@ if (document.body.classList.contains('staff-page')) {
         },
     ];
 
+    // Papar mesej staf satu demi satu supaya mesej sebelumnya sempat dibaca.
     const showStaffMessages = async () => {
         for (const message of staffMessages) {
             if (message.text) {
@@ -171,6 +173,7 @@ if (document.body.classList.contains('report-page')) {
     // Gabungkan kegagalan carta serentak dalam satu makluman.
     const chartErrors = new Set();
     let chartErrorScheduled = false;
+    // Gabungkan ralat carta yang tiba serentak dalam satu makluman.
     const showChartError = (element) => {
         element.hidden = true;
         chartErrors.add(element);

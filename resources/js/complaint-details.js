@@ -1,6 +1,10 @@
+// Buka dialog Butiran Aduan dan muatkan sejarah apabila diminta.
+
+// Daftar tindakan buka, tutup dan cuba lagi untuk dialog Butiran Aduan.
 export function initComplaintDetails() {
     const requests = new WeakMap();
 
+    // Ambil sejarah aduan dan urus keadaan memuatkan, tamat sesi atau gagal.
     async function loadHistory(dialog) {
         const panel = dialog.querySelector('[data-complaint-history-url]');
         const status = panel.querySelector('[data-complaint-history-status]');
@@ -12,6 +16,7 @@ export function initComplaintDetails() {
         const request = new AbortController();
         requests.set(dialog, request);
         const timeout = setTimeout(() => request.abort(), 10000);
+        // Pastikan respons masih milik dialog terbuka dan permintaan terkini.
         const isCurrent = () => dialog.open && dialog.isConnected && requests.get(dialog) === request;
 
         result.replaceChildren();

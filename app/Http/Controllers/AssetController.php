@@ -1,5 +1,7 @@
 <?php
 
+// Terima permintaan halaman Aset. Kelas query menyediakan paparan, manakala AssetOperations menyimpan perubahan.
+
 namespace App\Http\Controllers;
 
 use App\Events\AssetInventoryUpdated;
@@ -23,9 +25,9 @@ use Throwable;
 
 use function Illuminate\Support\defer;
 
-/* Urus paparan, perubahan dan rekod berkaitan aset ICT. */
 class AssetController extends Controller
 {
+    /** Terima servis yang digunakan untuk menyimpan perubahan pada aset. */
     public function __construct(private AssetOperations $assetOperations) {}
 
     /* Pilihan status yang dibenarkan untuk aset dan aduan. */
@@ -64,7 +66,7 @@ class AssetController extends Controller
         'license' => 'Lesen Perisian',
     ];
 
-    /* Sediakan senarai aset, pilihan aduan dan ringkasan untuk halaman aset. */
+    /** Sediakan senarai aset, penapis dan butiran untuk halaman penuh atau kemas kini Reverb. */
     public function index(
         Request $request,
         AssetIndexQuery $assetIndexQuery,
@@ -457,7 +459,7 @@ class AssetController extends Controller
         return $liveListRefresh ? $view->fragments() : $view;
     }
 
-    /* Tukar status aduan dari maklumat aset sambil merekod sejarah. */
+    /** Semak permintaan tukar status aduan dan terangkan hasil tindakan kepada staf. */
     public function updateMaintenanceStatus(
         Request $request,
         string $assetId,
@@ -512,7 +514,7 @@ class AssetController extends Controller
         return back()->with('status_updated', 'Status aduan berjaya dikemas kini.');
     }
 
-    /* tambah aset baru ict */
+    /** Sahkan maklumat mengikut kategori sebelum mendaftarkan aset baharu. */
     public function store(Request $request)
     {
         $this->authorizeAssetManagement();
@@ -608,7 +610,7 @@ class AssetController extends Controller
             ->with('success', 'Aset berjaya didaftarkan.');
     }
 
-    /* Kemaskini maklumat aset-aset ict */
+    /** Sahkan perubahan aset dan rekod berkaitan sebelum menghantarnya kepada servis. */
     public function update(Request $request, string $assetId)
     {
         // Semak hak staf dan dapatkan aset serta keadaan aduannya.
@@ -730,7 +732,11 @@ class AssetController extends Controller
         return $response;
     }
 
-    /** @return array{0: AssetUpdateValidator, 1: bool} */
+    /**
+     * Bina peraturan borang mengikut kategori, status dan keadaan rekod aset.
+     *
+     * @return array{0: AssetUpdateValidator, 1: bool}
+     */
     private function prepareAssetUpdateValidation(
         Request $request,
         object $asset,
@@ -947,6 +953,7 @@ class AssetController extends Controller
         return [$validator, $preserveAssetStatus];
     }
 
+    /** Sediakan borang pelupusan untuk dialog atau alihkan staf ke paparan aset. */
     public function createDisposal(Request $request, string $assetId): View|RedirectResponse|JsonResponse
     {
         $this->authorizeAssetManagement();
@@ -967,7 +974,11 @@ class AssetController extends Controller
         return redirect()->route('asset.index', ['open_disposal' => $assetId]);
     }
 
-    /** @return array{asset: object, category: string, categoryName: string, staffName: string|null, hasOpenComplaints: bool} */
+    /**
+     * Kumpulkan maklumat aset, staf dan aduan terbuka untuk borang pelupusan.
+     *
+     * @return array{asset: object, category: string, categoryName: string, staffName: string|null, hasOpenComplaints: bool}
+     */
     private function disposalFormData(string $assetId): array
     {
         $asset = DB::table('asset')->where('asset_ID', $assetId)->first();
@@ -982,6 +993,7 @@ class AssetController extends Controller
         ];
     }
 
+    /** Sahkan sebab pelupusan, simpan melalui servis dan kembali ke senarai aset. */
     public function storeDisposal(Request $request, string $assetId): RedirectResponse
     {
         $this->authorizeAssetManagement();
@@ -1004,7 +1016,7 @@ class AssetController extends Controller
             ->with('success', 'Maklumat pelupusan aset berjaya direkodkan.');
     }
 
-    /* Pembaharuan lesen di lesen perisian */
+    /** Sahkan aset dan maklumat bayaran sebelum memperbaharui lesen. */
     public function renewLicense(Request $request, string $assetId)
     {
         $this->authorizeAssetManagement();
@@ -1047,7 +1059,7 @@ class AssetController extends Controller
             ->with('success', 'Lesen berjaya diperbaharui.');
     }
 
-    /* Padam aset selepas semakan rekod yang berkait. */
+    /** Semak permintaan padam dan kekalkan kedudukan senarai selepas selesai. */
     public function destroy(Request $request)
     {
         $this->authorizeAssetManagement();
@@ -1098,10 +1110,7 @@ class AssetController extends Controller
             ->with('success', 'Aset telah berjaya dipadam.');
     }
 
-    /**
-     * Jadualkan isyarat selepas transaksi selesai supaya masalah Reverb
-     * tidak menjejaskan respons kepada tindakan simpan yang berjaya.
-     */
+    /** Hantar isyarat Reverb selepas simpan berjaya supaya gangguan siaran tidak menjejaskan respons. */
     private function broadcastAssetInventoryUpdate(): void
     {
         defer(static function (): void {
@@ -1115,7 +1124,7 @@ class AssetController extends Controller
         });
     }
 
-    /* Selaraskan ejaan jenis aset utama dengan rekod yang sedia ada. */
+    /** Guna semula ejaan jenis aset sedia ada supaya pilihan yang sama tidak berulang. */
     private function canonicalMainAssetType(string $assetType): string
     {
         $assetType = preg_replace('/\s+/u', ' ', trim($assetType)) ?? trim($assetType);
@@ -1131,7 +1140,7 @@ class AssetController extends Controller
         return mb_convert_case(mb_strtolower($assetType, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
     }
 
-    /* Kembali ke senarai aset sambil kekalkan carian dan halaman asal. */
+    /** Bina pautan kembali yang mengekalkan kategori, carian dan halaman asal. */
     private function redirectToAssetList(
         Request $request,
         ?string $assetId = null,
@@ -1187,7 +1196,7 @@ class AssetController extends Controller
         return redirect()->to($url);
     }
 
-    /** Semak kebenaran mengurus aset berdasarkan peranan staf. */
+    /** Tolak tindakan pengurusan aset jika peranan staf tiada kebenaran. */
     private function authorizeAssetManagement(): void
     {
         abort_unless(

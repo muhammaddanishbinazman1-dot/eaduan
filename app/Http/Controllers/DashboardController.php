@@ -1,5 +1,7 @@
 <?php
 
+// Sediakan kiraan kad, aduan terkini dan ringkasan aset untuk halaman utama portal staf.
+
 namespace App\Http\Controllers;
 
 use App\Services\AssetOperations;
@@ -8,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
-    /* Ambil ringkasan sistem untuk paparan utama staf. */
+    /** Kira ringkasan dashboard menggunakan status terkini bagi setiap aduan. */
     public function index()
     {
         $staff = DB::table('staff')

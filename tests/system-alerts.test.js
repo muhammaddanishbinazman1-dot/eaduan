@@ -856,29 +856,40 @@ test('chart failure sends its contextual message and exposes alternative data', 
     assert.equal(elements.assetComplaintData.open, true);
 });
 
-test('asset statistics switch between the polar chart and software license status', (t) => {
+test('asset statistics switch between three distinct polar charts and software license status', (t) => {
     const originals = { document: globalThis.document, Chart: globalThis.Chart };
     t.after(() => Object.assign(globalThis, originals));
 
+    const statusLabels = ['Baik', 'Bermasalah', 'Dalam Penyelenggaraan', 'Dalam Gantian', 'Dilupuskan'];
+    const statusData = (counts) => statusLabels.map((label, index) => ({ label, jumlah: counts[index] }));
     const data = {
-        'asset-inventory-status': [{ label: 'Baik', jumlah: 3 }],
+        assetInventoryStatus: statusData([3, 2, 1, 4, 5]),
+        'assetInventoryStatus-network': statusData([1, 0, 0, 0, 1]),
+        'assetInventoryStatus-server': statusData([0, 0, 7, 0, 0]),
     };
-    const mainPanel = { id: 'reportMainAssetStatus', querySelector: () => ({ id: 'assetInventoryStatusChart' }) };
+    const makePanel = (id, chartId) => {
+        const chartData = { dataset: { reportInventoryChart: chartId }, textContent: JSON.stringify(data[chartId]) };
+        return { id, querySelector: (selector) => selector === 'canvas' ? { id: `${chartId}Chart` } : chartData };
+    };
+    const mainPanel = makePanel('reportMainAssetStatus', 'assetInventoryStatus');
+    const networkPanel = makePanel('reportNetworkAssetStatus', 'assetInventoryStatus-network');
+    const serverPanel = makePanel('reportServerAssetStatus', 'assetInventoryStatus-server');
     const licensePanel = { id: 'reportLicenseStatus', querySelector: () => null };
-    const panels = { reportMainAssetStatus: mainPanel, reportLicenseStatus: licensePanel };
+    const panels = Object.fromEntries([mainPanel, networkPanel, serverPanel, licensePanel].map((panel) => [panel.id, panel]));
+    const changeHandlers = [];
     const select = {
         value: 'reportMainAssetStatus',
         options: Object.keys(panels).map((value) => ({ value })),
-        addEventListener(name, callback) { this[name] = callback; },
+        addEventListener(name, callback) { changeHandlers.push(callback); },
     };
     const switcher = { hidden: true, querySelector: () => select };
+    const inventory = { querySelector: () => select };
     globalThis.document = {
         querySelector(selector) {
             if (selector === '[data-asset-status-switch]') {
                 return switcher;
             }
-            const key = selector.match(/="([^"]+)"/)?.[1];
-            return data[key] ? { textContent: JSON.stringify(data[key]) } : null;
+            return selector === '[data-asset-inventory]' ? inventory : null;
         },
         getElementById: (id) => panels[id] ?? { id },
     };
@@ -887,8 +898,8 @@ test('asset statistics switch between the polar chart and software license statu
     globalThis.Chart = class {
         static defaults = {};
 
-        static getChart() {
-            return { resize: () => { resizeCount++; } };
+        static getChart(canvas) {
+            return charts.has(canvas.id) ? { resize: () => { resizeCount++; } } : undefined;
         }
 
         constructor(canvas, config) {
@@ -896,22 +907,34 @@ test('asset statistics switch between the polar chart and software license statu
         }
     };
 
-    initReportStaticCharts((error) => assert.fail(error));
     initAssetStatusSwitch();
-    assert.equal(charts.get('assetInventoryStatusChart').type, 'polarArea');
-    assert.deepEqual(charts.get('assetInventoryStatusChart').data.datasets[0].data, [3]);
+    initReportStaticCharts((error) => assert.fail(error));
     assert.equal(switcher.hidden, false);
     assert.equal(mainPanel.hidden, false);
-    assert.equal(licensePanel.hidden, true);
-    select.value = 'reportLicenseStatus';
-    select.change();
-    assert.equal(mainPanel.hidden, true);
-    assert.equal(licensePanel.hidden, false);
-    select.value = 'reportMainAssetStatus';
-    select.change();
-    assert.equal(mainPanel.hidden, false);
-    assert.equal(licensePanel.hidden, true);
-    assert.equal(resizeCount, 2);
+    assert.equal(charts.size, 1);
+    for (const panel of [networkPanel, serverPanel, licensePanel, mainPanel]) {
+        select.value = panel.id;
+        changeHandlers.forEach((handler) => handler());
+        assert.deepEqual(Object.values(panels).filter((item) => !item.hidden), [panel]);
+    }
+    assert.equal(charts.size, 3);
+    assert.equal(resizeCount, 1);
+    const mainChart = charts.get('assetInventoryStatusChart');
+    assert.equal(mainChart.type, 'polarArea');
+    assert.deepEqual(mainChart.data.labels, statusLabels);
+    assert.deepEqual(mainChart.data.datasets[0].data, [3, 2, 1, 4, 5]);
+
+    const networkChart = charts.get('assetInventoryStatus-networkChart');
+    assert.equal(networkChart.type, 'polarArea');
+    assert.deepEqual(networkChart.data.labels, ['Baik', 'Dilupuskan']);
+    assert.deepEqual(networkChart.data.datasets[0], { data: [1, 1], backgroundColor: ['#257456', '#68778b'] });
+    assert.equal(networkChart.options.scales.r.max, undefined);
+
+    const serverChart = charts.get('assetInventoryStatus-serverChart');
+    assert.equal(serverChart.type, 'polarArea');
+    assert.deepEqual(serverChart.data.labels, ['Dalam Penyelenggaraan']);
+    assert.deepEqual(serverChart.data.datasets[0], { data: [7], backgroundColor: ['#326caa'] });
+    assert.equal(serverChart.options.scales.r.max, 7);
 });
 
 test('portal header stays expanded when a collapse is reversed and respects reduced motion', (t) => {
@@ -1252,6 +1275,109 @@ test('report filter changes replace the generator and retain scroll', async (t) 
 
     assert.equal(replacedPanel, replacement);
     assert.equal(content.scrollTop, 240);
+});
+
+test('report pagination preserves scroll, filters and draft when navigating or retrying', async (t) => {
+    const originals = {
+        document: globalThis.document,
+        window: globalThis.window,
+        fetch: globalThis.fetch,
+        CSS: globalThis.CSS,
+        DOMParser: globalThis.DOMParser,
+        HTMLSelectElement: globalThis.HTMLSelectElement,
+    };
+    t.after(() => Object.assign(globalThis, originals));
+    t.mock.method(console, 'error', () => {});
+
+    const events = {};
+    const retry = { addEventListener: (name, callback) => { events.retry = callback; } };
+    const content = {
+        scrollTop: 440,
+        querySelectorAll: () => [],
+        addEventListener: (name, callback) => { events[name] = callback; },
+    };
+    const focusCalls = [];
+    const paginationControl = { focus: (options) => focusCalls.push(options) };
+    const makePanel = () => {
+        const draft = {
+            name: { value: '' }, form_type: { value: 'KEW.PA-10' },
+            asset_id: { value: 'PC2' }, complaint_id: { value: '24' },
+        };
+        return {
+            draft,
+            setAttribute() {},
+            removeAttribute() {},
+            querySelectorAll: () => [],
+            querySelector: (selector) => ({
+                '.report-submit': { elements: draft },
+                '[data-pagination-toggle]': paginationControl,
+            })[selector],
+            replaceWith(updated) { panel = updated; content.scrollTop = 0; },
+        };
+    };
+    let panel = makePanel();
+    panel.draft.name.value = 'Draf laporan';
+    const elements = { reportFilterStatus: {}, reportFilterError: { textContent: 'Sila cuba lagi.' }, reportFilterRetry: retry };
+    globalThis.document = {
+        querySelector: () => content,
+        querySelectorAll: () => [],
+        getElementById: (id) => id === 'reportGenerator' ? panel : elements[id],
+    };
+    const initialUrl = 'http://localhost/laporan-analisis?sort=desc&per_page=25&asset_id=PC2&complaint_id=24';
+    globalThis.window = {
+        location: { href: initialUrl },
+        history: { replaceState: (state, title, url) => { window.location.href = new URL(url, initialUrl).href; } },
+        clearTimeout() {},
+        setTimeout() {},
+    };
+    globalThis.CSS = { escape: (value) => value };
+    globalThis.HTMLSelectElement = class {};
+    globalThis.DOMParser = class { parseFromString() { return { getElementById: makePanel }; } };
+    const responses = [true, false, true];
+    const requests = [];
+    globalThis.fetch = async (url, options) => {
+        requests.push({ params: Object.fromEntries(url.searchParams), options });
+        return { ok: responses.shift(), status: 503, text: async () => 'updated' };
+    };
+    const alerts = [];
+    initReportFilters((options) => { alerts.push(options); return Promise.resolve(); }, () => {});
+    const clickPage = (page, ctrlKey = false) => {
+        const link = {
+            href: `${initialUrl}&reports_page=${page}`,
+            getAttribute: () => 'Halaman seterusnya',
+            closest: (selector) => selector === '#reportGenerator .record-pagination-nav a.record-pagination-control[href]' ? link : null,
+        };
+        document.activeElement = link;
+        let prevented = false;
+        events.click({ target: link, ctrlKey, preventDefault() { prevented = true; } });
+        return prevented;
+    };
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(clickPage(2, true), false);
+    assert.equal(requests.length, 0);
+    assert.equal(clickPage(2), true);
+    await settle();
+    assert.deepEqual(requests[0].params, {
+        sort: 'desc', per_page: '25', asset_id: 'PC2', complaint_id: '24', section: 'laporan', reports_page: '2',
+    });
+    assert.equal(requests[0].options.headers['X-Report-Fragment'], 'reportGenerator');
+    assert.equal(content.scrollTop, 440);
+    assert.equal(panel.draft.name.value, 'Draf laporan');
+    assert.deepEqual(focusCalls, [{ preventScroll: true }]);
+    assert.equal(new URL(window.location.href).searchParams.get('reports_page'), '2');
+
+    assert.equal(clickPage(1), true);
+    await settle();
+    assert.equal(alerts.length, 1);
+    assert.equal(new URL(window.location.href).searchParams.get('reports_page'), '2');
+    assert.equal(retry.hidden, false);
+
+    events.retry();
+    await settle();
+    assert.equal(requests[2].params.reports_page, '1');
+    assert.equal(new URL(window.location.href).searchParams.get('reports_page'), '1');
+    assert.equal(content.scrollTop, 440);
 });
 
 test('report filter preserves the current tab when its response arrives after a tab switch', async (t) => {

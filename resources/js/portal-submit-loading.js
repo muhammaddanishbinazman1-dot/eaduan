@@ -1,5 +1,8 @@
+// Papar keadaan sedang diproses pada borang staf dan notis dalam portal.
+
 import { scheduleSubmitRecovery } from './submit-recovery.js';
 
+// Tukar keadaan butang selepas penghantaran sah dan pulihkannya apabila staf kembali.
 export function initPortalSubmitLoading(root, browser) {
     const buttons = Array.from(root.querySelectorAll('[data-submit-loading]'));
 

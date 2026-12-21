@@ -1,5 +1,7 @@
 <?php
 
+// Urus penjanaan, pratonton, muat turun dan pemadaman borang KEW.PA-10 yang disimpan.
+
 namespace App\Http\Controllers;
 
 use App\Queries\AssetDetailsQuery;
@@ -26,6 +28,7 @@ class GeneratedReportController extends Controller
 
     private const REPORT_PAGE_SIZES = [10, 25, 50, 100];
 
+    /** Sediakan pilihan aset dan aduan, pratonton dan senarai laporan berhalaman. */
     public function panel(Request $request): array
     {
         $data = $request->validate([
@@ -75,6 +78,7 @@ class GeneratedReportController extends Controller
         ];
     }
 
+    /** Simpan salinan data KEW.PA-10 supaya laporan lama kekal sama jika rekod asal berubah. */
     public function store(Request $request): RedirectResponse
     {
         Gate::authorize('generate-reports');
@@ -126,6 +130,7 @@ class GeneratedReportController extends Controller
             ->with('success', 'Laporan berjaya dijana.');
     }
 
+    /** Padam laporan yang dipilih dan undur satu halaman jika halaman semasa menjadi kosong. */
     public function destroy(Request $request, int $report): RedirectResponse
     {
         Gate::authorize('delete-reports');
@@ -150,7 +155,11 @@ class GeneratedReportController extends Controller
             ->with('success', 'Laporan berjaya dipadam.');
     }
 
-    /** @return array{sort: 'asc'|'desc', per_page: int} */
+    /**
+     * Sahkan pilihan susunan dan saiz halaman, dengan nilai lalai jika input tidak sah.
+     *
+     * @return array{sort: 'asc'|'desc', per_page: int}
+     */
     private function reportListOptions(Request $request): array
     {
         // Hadkan input kepada dua arah susunan dan empat pilihan saiz senarai.
@@ -162,13 +171,18 @@ class GeneratedReportController extends Controller
         ];
     }
 
-    /** @param array{sort: 'asc'|'desc', per_page: int} $options */
+    /**
+     * Bawa pilihan yang berbeza daripada nilai lalai dalam pautan senarai.
+     *
+     * @param  array{sort: 'asc'|'desc', per_page: int}  $options
+     */
     private function reportListParameters(array $options): array
     {
         // URL lalai kekal ringkas dan pautan membawa pilihan yang telah disahkan.
         return array_diff_assoc($options, ['sort' => self::DEFAULT_REPORT_SORT, 'per_page' => self::REPORTS_PER_PAGE]);
     }
 
+    /** Papar pratonton berdasarkan salinan data yang disimpan semasa laporan dijana. */
     public function show(int $report): View
     {
         $record = DB::table('generated_reports')->where('id', $report)->first();
@@ -180,6 +194,7 @@ class GeneratedReportController extends Controller
         ]);
     }
 
+    /** Jana PDF daripada salinan laporan dan pulangkan sebagai fail muat turun. */
     public function download(int $report): Response
     {
         $record = DB::table('generated_reports')->where('id', $report)->first();
@@ -218,6 +233,7 @@ class GeneratedReportController extends Controller
         return $response;
     }
 
+    /** Ambil butiran aset dan aduan yang sepadan bersama rekod penyelenggaraan terkini. */
     private function details(string $assetId, int $complaintId): ?object
     {
         return DB::table('complaint as c')
@@ -245,6 +261,7 @@ class GeneratedReportController extends Controller
             ->first();
     }
 
+    /** Sediakan nilai kosong untuk borang KEW.PA-10 yang diisi secara manual. */
     private function blankDetails(): object
     {
         return (object) [

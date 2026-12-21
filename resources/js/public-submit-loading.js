@@ -1,5 +1,8 @@
+// Papar animasi pemprosesan semasa staf log masuk atau pengguna menghantar aduan.
+
 import { scheduleSubmitRecovery } from './submit-recovery.js';
 
+// Pasang penunjuk pemprosesan untuk borang awam yang mempunyai kawalan tersebut.
 export function initPublicSubmitLoading() {
     document.querySelectorAll('[data-public-submit-loading]').forEach((button) => {
         const form = button.form;

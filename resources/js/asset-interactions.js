@@ -1,6 +1,8 @@
+// Urus interaksi halaman Aset seperti dialog butiran, pengesahan simpan dan maklum balas.
+
 import { scheduleSubmitRecovery } from './submit-recovery.js';
 
-// Sembunyikan sandaran teks semasa alert dipaparkan, dan pulihkan jika alert gagal.
+// Papar hasil tindakan melalui SweetAlert2 dan pulihkan mesej teks jika alert gagal.
 export async function showAssetFeedback(showSystemAlert, document, validationErrors = []) {
     const feedback = [
         ['assetSessionErrorFallback', 'error', 'Ralat'],
@@ -50,7 +52,7 @@ export async function showAssetFeedback(showSystemAlert, document, validationErr
     }
 }
 
-// Guna medan yang sama semasa menyimpan dan membandingkan nilai asal borang aset.
+// Ambil nilai borang yang perlu dibandingkan untuk mengesan perubahan aset.
 export function readAssetEditValues(form) {
     return Array.from(new FormData(form).entries()).filter(([name]) => ![
         '_token',
@@ -65,6 +67,7 @@ export function readAssetEditValues(form) {
     ].includes(name));
 }
 
+// Tandakan aduan terbuka pada pilihan kod aduan dalam paparan telefon.
 export function initAssetComplaintOptionLabels() {
     const results = document.getElementById('assetResults');
     if (!results) {
@@ -75,6 +78,7 @@ export function initAssetComplaintOptionLabels() {
     const optionSelector = 'option[data-mobile-complaint-label]';
     const desktopLabels = new WeakMap();
 
+    // Tukar label mengikut jenis skrin dan simpan label asal untuk paparan desktop.
     const syncLabel = (option) => {
         if (!desktopLabels.has(option)) {
             desktopLabels.set(option, option.textContent);
@@ -84,6 +88,7 @@ export function initAssetComplaintOptionLabels() {
             option.textContent = label;
         }
     };
+    // Selaraskan label pilihan dalam bahagian halaman yang diberikan.
     const syncOptions = (root) => root.querySelectorAll(optionSelector).forEach(syncLabel);
 
     syncOptions(results);
@@ -106,6 +111,7 @@ export function initAssetComplaintOptionLabels() {
     return syncOptions;
 }
 
+// Muatkan butiran aduan terpilih tanpa menutup dialog aset.
 function initAssetDetailComplaintFilter(Swal) {
     const pendingRequests = new WeakMap();
 
@@ -198,6 +204,7 @@ function initAssetDetailComplaintFilter(Swal) {
     });
 }
 
+// Tunjukkan butang sedang diproses selepas pengesahan dan sekat penghantaran berulang.
 export function initAssetSubmitLoading(browser = window) {
     const pendingForms = new Map();
 
@@ -246,6 +253,7 @@ export function initAssetSubmitLoading(browser = window) {
     });
 }
 
+// Pasang pengesahan tindakan aset dan kawalan tab dalam dialog butiran.
 export function initAssetInteractions(Swal) {
     initAssetDetailComplaintFilter(Swal);
 
@@ -255,6 +263,7 @@ export function initAssetInteractions(Swal) {
 
     if (assetEditForm && completionStatus) {
         const assetEditDialog = assetEditForm.closest('dialog');
+        // Terangkan sebab pelupusan disekat dalam dialog aset yang sedang dibuka.
         const showBlockedDisposal = (message) => Swal.fire({
             target: assetEditDialog || assetEditForm,
             icon: 'error',
@@ -470,7 +479,7 @@ export function initAssetInteractions(Swal) {
         });
     }
 
-    // Tukar tab maklumat aset melalui klik atau papan kekunci.
+    // Selaraskan tab aktif dan kandungan yang dipaparkan dalam dialog.
     const activateAssetDetailTab = (activeTab) => {
         const tabList = activeTab.closest('[data-asset-detail-tabs]');
         const dialog = activeTab.closest('dialog');

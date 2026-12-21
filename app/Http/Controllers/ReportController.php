@@ -1,6 +1,9 @@
 <?php
 
+// Pilih paparan Laporan atau Analisis dan sediakan data statistik untuk tab Analisis.
+
 namespace App\Http\Controllers;
+
 use App\Http\Middleware\StartPortalSession;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -33,10 +36,11 @@ class ReportController extends Controller
         'network' => ['network', 'Rangkaian'],
     ];
 
+    /** Pulangkan halaman penuh atau panel yang diminta, dengan data mengikut tab dan penapis. */
     public function index(Request $request): View|RedirectResponse|Response|JsonResponse
     {
         $readOnlyReportFragment = $request->attributes->getBoolean(StartPortalSession::READ_ONLY_REQUEST);
-        /* Semak staf yang sedang log masuk. */
+        // Semak rekod staf semasa sebelum memuatkan data laporan.
         $staffId = session('Staff_ID');
         $staff = DB::table('staff')
             ->where('Staff_ID', $staffId)
@@ -96,13 +100,13 @@ class ReportController extends Controller
     }
 
     /**
-     * Kira data analisis mengikut penapis yang dipilih pada halaman atau fragmen.
+     * Sediakan kiraan, trend dan ringkasan Analisis mengikut tempoh serta kategori yang dipilih.
      *
      * @return array<string, mixed>
      */
     private function analysisData(Request $request): array
     {
-        /* Sediakan tahun aduan yang boleh dipilih. */
+        // Hadkan pilihan tahun daripada aduan terawal hingga tahun semasa.
         $tahunSemasa = now()->year;
         $tarikhAduanTerlama = DB::table('complaint')->min('c_date');
         $tahunPertama = $tarikhAduanTerlama !== null
@@ -212,7 +216,7 @@ class ReportController extends Controller
             ->groupBy('department')
             ->get();
 
-        /* Kemas nama jabatan dan jumlahkan aduan bagi setiap jabatan. */
+        // Gabungkan kiraan bagi nama jabatan yang berbeza ruang di awal atau akhir.
         $jumlahMengikutNamaJabatan = [];
 
         foreach ($aduanMentahMengikutJabatan as $aduan) {
@@ -241,7 +245,7 @@ class ReportController extends Controller
             })
             ->values();
 
-        /* Cari jabatan dengan aduan tertinggi dgn yang tiada aduan. */
+        // Kenal pasti semua jabatan yang berkongsi kiraan tertinggi dan jabatan tanpa aduan.
         $jumlahAduanJabatanTertinggi = (int) (
             $aduanMengikutJabatan->first()->jumlahAduan ?? 0
         );
@@ -267,20 +271,32 @@ class ReportController extends Controller
             ->flatten()
             ->all();
 
-        // Carta polar hanya merangkumi Aset Utama. Kedudukan unit merangkumi semua aset fizikal.
+        // Kira status ketiga-tiga kategori fizikal dalam satu pertanyaan untuk carta polar.
         $asetFizikal = DB::table('asset')->whereIn('asset_category', $nilaiKategoriAset);
-        $bilanganMengikutStatusAset = DB::table('asset')
-            ->whereIn('asset_category', self::ASSET_CATEGORY_VALUES['main'])
-            ->select('asset_status')
+        $bilanganMengikutStatusAset = (clone $asetFizikal)
+            ->select('asset_category', 'asset_status')
             ->selectRaw('COUNT(*) as jumlah')
-            ->groupBy('asset_status')
-            ->pluck('jumlah', 'asset_status');
-        $statusAsetIct = collect(['Baik', 'Bermasalah', 'Dalam Penyelenggaraan', 'Dalam Gantian', 'Dilupuskan'])
-            ->map(fn (string $status): array => [
-                'label' => $status,
-                'jumlah' => (int) $bilanganMengikutStatusAset->get($status, 0),
-            ]);
-        $bilanganStatusAsetLain = (int) $bilanganMengikutStatusAset->sum() - $statusAsetIct->sum('jumlah');
+            ->groupBy('asset_category', 'asset_status')
+            ->get();
+        $labelStatusAset = ['Baik', 'Bermasalah', 'Dalam Penyelenggaraan', 'Dalam Gantian', 'Dilupuskan'];
+        $statusMengikutKategoriAset = collect($namaKategoriAset)
+            ->map(function (string $namaKategori, string $kodKategori) use ($bilanganMengikutStatusAset, $labelStatusAset): array {
+                // Gabungkan nama kategori lama dan semasa sebelum mengira status setiap kategori.
+                $variasiKategori = array_map('strtolower', self::ASSET_CATEGORY_VALUES[$kodKategori]);
+                $rekodKategori = $bilanganMengikutStatusAset->filter(
+                    fn (object $rekod): bool => in_array(strtolower(rtrim($rekod->asset_category)), $variasiKategori, true)
+                );
+                $status = collect($labelStatusAset)->map(fn (string $label): array => [
+                    'label' => $label,
+                    'jumlah' => (int) $rekodKategori->where('asset_status', $label)->sum('jumlah'),
+                ]);
+
+                return [
+                    'nama' => $namaKategori,
+                    'status' => $status,
+                    'lain' => (int) $rekodKategori->sum('jumlah') - $status->sum('jumlah'),
+                ];
+            });
 
         $lesenMengikutStatus = $this->licenseInventory();
         $statusLesenIct = array_map(fn (Collection $lesen): int => $lesen->count(), $lesenMengikutStatus);
@@ -559,8 +575,7 @@ class ReportController extends Controller
 
         return [
             'aduanMengikutKategori' => $aduanMengikutKategori,
-            'statusAsetIct' => $statusAsetIct,
-            'bilanganStatusAsetLain' => $bilanganStatusAsetLain,
+            'statusMengikutKategoriAset' => $statusMengikutKategoriAset,
             'statusLesenIct' => $statusLesenIct,
             'lesenMengikutStatus' => $lesenMengikutStatus,
             'unitAsetBermasalah' => $unitAsetBermasalah,
@@ -595,7 +610,11 @@ class ReportController extends Controller
         ];
     }
 
-    /** @return array{active: Collection<int, object>, inactive: Collection<int, object>, unknown: Collection<int, object>} */
+    /**
+     * Kumpulkan lesen mengikut status luput berdasarkan rekod lesen semasa bagi setiap aset.
+     *
+     * @return array{active: Collection<int, object>, inactive: Collection<int, object>, unknown: Collection<int, object>}
+     */
     private function licenseInventory(): array
     {
         // Padankan rekod lesen semasa dalam daftar aset supaya sejarah pembaharuan tidak menggandakan kiraan.

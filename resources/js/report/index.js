@@ -1,8 +1,9 @@
-// Bahagian fail: Titik masuk modul laporan.
+// Mulakan tab Laporan dan Analisis, muatkan Chart.js apabila perlu dan urus pautan pratonton.
 
 import { initAssetStatusSwitch, initReportSectionSwitch, initReportStaticCharts } from './static-charts.js';
 import { initReportFilters, showReportSessionExpired } from './filter-panels.js';
 
+// Muatkan Chart.js daripada templat apabila pengguna membuka Analisis.
 function loadChartLibrary() {
     const source = document.getElementById('reportChartLibrary')?.content.querySelector('script');
     if (!source) {
@@ -10,12 +11,14 @@ function loadChartLibrary() {
     }
 
     return new Promise((resolve) => {
+        // Salin tag skrip daripada templat dan mula memuatkan pustaka carta.
         const start = () => {
             const script = document.createElement('script');
             for (const { name, value } of source.attributes) {
                 script.setAttribute(name, value);
             }
 
+            // Selesaikan proses menunggu pustaka carta dan hentikan pemasa.
             const finish = () => {
                 window.clearTimeout(timeout);
                 resolve();
@@ -40,6 +43,7 @@ function loadChartLibrary() {
     });
 }
 
+// Ambil kandungan Analisis dan paparkan pilihan cuba lagi jika permintaan gagal.
 async function loadAnalysisPanel(analysis, status, retryButton) {
     const url = new URL(window.location.href);
     url.searchParams.set('section', 'analisis');
@@ -92,12 +96,14 @@ async function loadAnalysisPanel(analysis, status, retryButton) {
     }
 }
 
+// Pasang pertukaran tab dan mulakan carta selepas data serta pustaka sedia.
 export function initReportAnalysis(showSystemAlert, showChartError) {
     let analysisRequest;
     let chartLibrary;
     let chartsInitialized = false;
     const renderFilterCharts = initReportFilters(showSystemAlert, showChartError, () => chartsInitialized);
 
+    // Muatkan data Analisis apabila diperlukan dan elakkan carta dimulakan dua kali.
     const showAnalysis = async (analysis) => {
         const status = analysis.querySelector('[data-report-analysis-status]');
         if (status) {
@@ -136,6 +142,7 @@ export function initReportAnalysis(showSystemAlert, showChartError) {
     initReportSectionSwitch(showAnalysis);
 }
 
+// Buka pratonton apabila baris laporan diklik sambil mengekalkan tindakan butang yang berasingan.
 export function initReportRows() {
     const reportSection = document.getElementById('reportSection');
 

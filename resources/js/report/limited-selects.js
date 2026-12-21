@@ -1,23 +1,30 @@
+// Sediakan senarai pilihan aset dan aduan yang boleh ditatal untuk borang laporan.
+
 const visibleRows = 10;
 const controls = new WeakMap();
 let closeActivePicker;
 
+// Cari medan penapis yang sepadan dengan elemen yang sedang memegang fokus.
 export function reportFilterAtFocus(element) {
     return element instanceof HTMLSelectElement ? element : controls.get(element)?.select;
 }
 
+// Pulihkan fokus pada kawalan penapis tanpa menggerakkan halaman.
 export function focusReportFilter(select) {
     (controls.get(select)?.trigger ?? select)?.focus({ preventScroll: true });
 }
 
+// Selaraskan label dan keadaan kawalan dengan medan pilihan dalam borang.
 export function syncReportSelects(form) {
     form.querySelectorAll('select').forEach((select) => controls.get(select)?.sync());
 }
 
+// Tutup senarai pilihan laporan yang masih terbuka.
 export function closeReportSelects() {
     closeActivePicker?.();
 }
 
+// Gunakan senarai boleh tatal untuk medan aset dan aduan apabila pilihan melebihi had paparan.
 export function enhanceReportSelects(panel) {
     closeReportSelects();
     // Semak panel sebenar supaya laluan select asal berfungsi apabila Popover API tiada.
@@ -34,6 +41,7 @@ export function enhanceReportSelects(panel) {
     });
 }
 
+// Bina kawalan pilihan yang mengekalkan medan asal untuk penghantaran borang.
 function enhanceSelect(select) {
     const label = select.parentElement;
     const trigger = document.createElement('span');
@@ -59,8 +67,10 @@ function enhanceSelect(select) {
     let typeahead = '';
     let lastKeyAt = 0;
     let viewportEvents;
+    // Semak sama ada senarai pilihan sedang dipaparkan.
     const isOpen = () => list.matches(':popover-open');
 
+    // Selaraskan teks butang dan keadaan pilihan dengan medan asal.
     const sync = () => {
         trigger.textContent = select.selectedOptions[0]?.text ?? '';
         trigger.title = trigger.textContent;
@@ -72,6 +82,7 @@ function enhanceSelect(select) {
         }
     };
 
+    // Tandakan pilihan semasa dan bawa masuk ke ruang yang boleh dilihat.
     const highlight = (index, showHighlight = true) => {
         options[activeIndex]?.classList.remove('is-active');
         activeIndex = Math.min(Math.max(index, 0), options.length - 1);
@@ -85,7 +96,7 @@ function enhanceSelect(select) {
         }
     };
 
-    // Letak panel di atas atau bawah medan tanpa menolak kandungan portal.
+    // Letakkan senarai pilihan supaya ia muat dalam ruang paparan semasa.
     const position = () => {
         const bounds = trigger.getBoundingClientRect();
         const viewport = window.visualViewport;
@@ -104,12 +115,14 @@ function enhanceSelect(select) {
         list.style.inlineSize = `${Math.min(bounds.width, viewportLeft + viewportWidth - left - 4)}px`;
     };
 
+    // Tutup senarai pilihan yang terbuka.
     const close = () => {
         if (isOpen()) {
             list.hidePopover();
         }
     };
 
+    // Buka senarai dan sediakan pilihan untuk tetikus atau papan kekunci.
     const open = (fromKeyboard = false) => {
         if (select.disabled || isOpen()) {
             return;
@@ -143,6 +156,7 @@ function enhanceSelect(select) {
         }, { capture: true, signal: viewportEvents.signal });
     };
 
+    // Tetapkan pilihan pada medan asal dan cetuskan penapisan jika nilainya berubah.
     const choose = (index) => {
         close();
         trigger.focus({ preventScroll: true });
@@ -233,7 +247,7 @@ function enhanceSelect(select) {
         }
     });
 
-    // Select asal masih dihantar bersama borang dan menjadi fallback jika popover tidak tersedia.
+    // Medan asal masih dihantar bersama borang dan kekal tersedia jika popover tiada.
     controls.set(select, { trigger, sync });
     controls.set(trigger, { select });
     select.after(trigger, list);

@@ -1,5 +1,7 @@
 <?php
 
+// Simpan perubahan aset, lesen dan penyelenggaraan serta kekalkan status dan rekod audit yang sepadan.
+
 namespace App\Services;
 
 use Illuminate\Database\Query\Builder;
@@ -45,6 +47,7 @@ class AssetOperations
         'license' => ['license', 'Lesen', 'Lesen Perisian'],
     ];
 
+    /** Simpan aset dan butiran kategori dalam satu transaksi. */
     public function create(array $data): void
     {
         DB::transaction(function () use ($data): void {
@@ -108,6 +111,7 @@ class AssetOperations
         });
     }
 
+    /** Rekod bayaran dan tarikh luput baharu sambil mengekalkan sejarah pembaharuan. */
     public function renewLicense(string $assetId, array $data): void
     {
         DB::transaction(function () use ($assetId, $data): void {
@@ -186,6 +190,7 @@ class AssetOperations
         });
     }
 
+    /** Semak rekod berkaitan semasa aset dikunci sebelum memadam aset yang layak. */
     public function delete(string $assetId): ?array
     {
         return DB::transaction(function () use ($assetId): ?array {
@@ -260,7 +265,7 @@ class AssetOperations
         });
     }
 
-    /* Tentukan lesen masih aktif atau sudah tamat. */
+    /** Tentukan status lesen dengan membandingkan tarikh luput dengan tarikh hari ini. */
     private function licenseStatus(string $expirationDate): string
     {
         return $expirationDate < today()->toDateString()
@@ -268,6 +273,7 @@ class AssetOperations
             : 'Aktif';
     }
 
+    /** Simpan status aduan, sejarah perubahan dan kesannya kepada status serta kos aset. */
     public function updateMaintenanceStatus(string $assetId, int $complaintId, array $validated): string
     {
         return DB::transaction(function () use (
@@ -380,6 +386,7 @@ class AssetOperations
         });
     }
 
+    /** Semak semula aduan terbuka dalam transaksi sebelum merekod pelupusan. */
     public function dispose(string $assetId, array $data): string
     {
         return DB::transaction(function () use ($assetId, $data): string {
@@ -407,6 +414,7 @@ class AssetOperations
         });
     }
 
+    /** Simpan perubahan aset dan butiran kategori selepas menyemak versi borang. */
     public function update(
         string $assetId,
         array $data,
@@ -649,7 +657,7 @@ class AssetOperations
         });
     }
 
-    /* Dipanggil selepas rekod aset dikunci dalam transaksi kemas kini. */
+    /** Kemas kini rekod penyelenggaraan aset fizikal selepas rekod aset dikunci. */
     private function updateNonLicenseMaintenance(
         string $assetId,
         array $data,
@@ -921,6 +929,7 @@ class AssetOperations
         }
     }
 
+    /** Simpan butiran lesen semasa dan rekod bayaran awal jika diperlukan. */
     private function updateLicenseAssignment(string $assetId, array $data, bool $needsInitialLicensePayment): void
     {
         $licenseAssignment = DB::table('asset_license')
@@ -1004,6 +1013,7 @@ class AssetOperations
             ]);
     }
 
+    /** Sahkan aset wujud, dalam kategori fizikal dan belum dilupuskan. */
     public function disposalCategory(?object $asset): string
     {
         abort_if($asset === null, 404);
@@ -1014,6 +1024,7 @@ class AssetOperations
         return $category;
     }
 
+    /** Semak sama ada terdapat aduan yang belum selesai berdasarkan rekod terkini. */
     public function hasOpenComplaints(string $assetId): bool
     {
         return DB::table('complaint as c')
@@ -1029,6 +1040,7 @@ class AssetOperations
             ->exists();
     }
 
+    /** Simpan sebab pelupusan dan salinan nama staf yang merekodkannya untuk audit. */
     private function recordDisposal(string $assetId, string $reason): void
     {
         // Simpan nama staf daripada rekod semasa sebagai salinan audit.
@@ -1044,7 +1056,7 @@ class AssetOperations
         ]);
     }
 
-    /* Bandingkan maklumat yang digunakan borang tanpa mengubah jadual pangkalan data. */
+    /** Hasilkan penanda versi daripada data borang untuk mengesan perubahan serentak. */
     public function assetEditVersion(object $asset, iterable $maintenanceRecords): string
     {
         $assetFields = [
@@ -1074,7 +1086,7 @@ class AssetOperations
         return hash('sha256', json_encode([$values, $records], JSON_THROW_ON_ERROR));
     }
 
-    /* Padankan nama kategori lama dan baharu kepada satu key. */
+    /** Padankan nama kategori lama dan semasa kepada kod kategori yang digunakan sistem. */
     public function assetCategoryKey(string $assetCategory): ?string
     {
         foreach (self::ASSET_CATEGORY_DATABASE_VALUES as $categoryKey => $databaseValues) {
@@ -1086,7 +1098,7 @@ class AssetOperations
         return null;
     }
 
-    /* Selaraskan status aset mengikut aduan terbuka. */
+    /** Tentukan status aset daripada aduan terbuka atau rekod selesai yang berkaitan. */
     private function syncAssetStatusFromMaintenance(
         string $assetId,
         ?string $originalAssetStatus,
@@ -1174,7 +1186,7 @@ class AssetOperations
         }
     }
 
-    /* Padankan status penyelenggaraan umum dengan status aset. */
+    /** Tukar status penyelenggaraan umum kepada label status dalam daftar aset. */
     public function generalAssetStatusFromMaintenance(?string $maintenanceStatus): string
     {
         return match ($maintenanceStatus ?? 'Baru') {
@@ -1186,7 +1198,7 @@ class AssetOperations
         };
     }
 
-    /* Status penyelenggaraan aset untuk setiap kod aduan. */
+    /** Tukar status satu aduan kepada status aset untuk paparan dalam konteks aduan itu. */
     public function statusFromSingleComplaint(?string $maintenanceStatus): ?string
     {
         if ($maintenanceStatus === null || $maintenanceStatus === 'Baru') {
@@ -1204,10 +1216,7 @@ class AssetOperations
 
     }
 
-    /**
-     * Dipanggil ketika aset dikunci supaya penutupan serentak mengambil giliran.
-     * Kos aduan ini mungkin sudah direkodkan sebelum statusnya ditukar.
-     */
+    /** Jumlahkan kos aset tanpa kos aduan yang sedang ditutup. Aset dikunci oleh pemanggil. */
     private function maintenanceTotalBeforeComplaint(string $assetId, int $complaintId): int|float|string
     {
         return DB::table('maintenance')
@@ -1216,7 +1225,7 @@ class AssetOperations
             ->sum('m_cost');
     }
 
-    /* Kira semula jumlah kos penyelenggaraan untuk aset ini. */
+    /** Kira semula dan simpan jumlah kos penyelenggaraan bagi aset yang berubah. */
     private function syncMaintenanceGrandTotal(string $assetId): void
     {
         $grandTotal = DB::table('maintenance')
