@@ -15,6 +15,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
@@ -58,7 +59,14 @@ class AssetController extends Controller
         'network' => 'Rangkaian',
         'server' => 'Pelayan',
         'license' => 'Lesen Perisian',
+        'maintenance-heavy' => 'Penyelenggaraan Berat',
+        'maintenance-light' => 'Penyelenggaraan Ringan',
         'maintenance' => 'Maklumat Penyelenggaraan Berat / Ringan',
+    ];
+
+    private const MAINTENANCE_TYPES = [
+        'maintenance-heavy' => 'berat',
+        'maintenance-light' => 'ringan',
     ];
 
     private const ASSET_CATEGORY_TYPES = [
@@ -100,7 +108,9 @@ class AssetController extends Controller
                     ->with('asset_disposal_error', AssetOperations::DISPOSAL_BLOCKED_MESSAGE);
             }
         }
-        if ($category === 'maintenance') {
+        $maintenanceType = self::MAINTENANCE_TYPES[$category] ?? null;
+        $isMaintenanceOverview = $category === 'maintenance' || $maintenanceType !== null;
+        if ($isMaintenanceOverview) {
             $search = '';
         }
 
@@ -130,7 +140,7 @@ class AssetController extends Controller
                 'Dilupuskan',
             ],
         ];
-        $statusOptions = $statusOptionsByCategory[$category] ?? [];
+        $statusOptions = $statusOptionsByCategory[$isMaintenanceOverview ? 'maintenance' : $category] ?? [];
         $statusValidated = $request->validate([
             'status' => ['sometimes', 'string', Rule::in(array_merge(['all'], $statusOptions))],
         ]);
@@ -155,7 +165,8 @@ class AssetController extends Controller
             $query->where('m.m_type', 'berat');
         };
 
-        $assets = $assetIndexQuery->paginate(
+        // Tab baharu menggunakan senarai penyelenggaraan di bawah, tanpa memuatkan jadual aset biasa.
+        $assets = $maintenanceType !== null ? new LengthAwarePaginator([], 0, $pageSize) : $assetIndexQuery->paginate(
             $category,
             $search,
             $statusFilter,
@@ -406,14 +417,16 @@ class AssetController extends Controller
         $assetStatuses = self::ASSET_STATUSES;
         $networkHardwareStatuses = self::NETWORK_HARDWARE_STATUSES;
 
-        // Dua bakul berasingan membolehkan setiap senarai mempunyai halaman sendiri.
-        $maintenanceGroups = $category === 'maintenance'
+        // Pautan lama masih membuka kedua-dua senarai. Tab baharu hanya memuatkan jenis terpilih.
+        $maintenanceGroups = $isMaintenanceOverview
             ? $maintenanceOverviewQuery->get(
                 $request,
                 AssetOperations::ASSET_CATEGORY_DATABASE_VALUES['license'],
                 $sortDirection,
                 $pageSize,
-                $listOptions
+                $listOptions,
+                $category,
+                $maintenanceType
             )
             : [];
 
@@ -422,6 +435,7 @@ class AssetController extends Controller
             compact(
                 'assets',
                 'maintenanceGroups',
+                'isMaintenanceOverview',
                 'disposalsByAsset',
                 'disposalForm',
                 'maintenanceRecordsByAsset',
@@ -454,7 +468,7 @@ class AssetController extends Controller
                 'liveListRefresh'
             ),
             $liveListRefresh ? [] : NotificationController::forStaff($staffId)
-        ))->with('categories', self::ASSET_CATEGORIES)
+        ))->with('categories', array_diff_key(self::ASSET_CATEGORIES, ['maintenance' => true]))
             ->with('editAssetId', session('edit_asset_id'));
 
         return $liveListRefresh ? $view->fragments() : $view;

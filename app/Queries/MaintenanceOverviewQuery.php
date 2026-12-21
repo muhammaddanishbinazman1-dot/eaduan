@@ -10,9 +10,16 @@ use Illuminate\Support\Facades\DB;
 
 class MaintenanceOverviewQuery
 {
-    /** Kumpulkan kos mengikut aduan dan sediakan halaman berasingan untuk penyelenggaraan berat dan ringan. */
-    public function get(Request $request, array $licenseCategories, string $sortDirection, int $pageSize, array $listOptions): array
-    {
+    /** Kumpulkan kos mengikut aduan dan ambil senarai untuk jenis penyelenggaraan yang dipilih. */
+    public function get(
+        Request $request,
+        array $licenseCategories,
+        string $sortDirection,
+        int $pageSize,
+        array $listOptions,
+        string $category,
+        ?string $selectedType
+    ): array {
         // Campurkan kos bagi aduan yang sama; kos kosong bukan bermaksud RM0.
         $complaintCosts = DB::table('maintenance as m')
             ->join('complaint as c', function ($join): void {
@@ -25,7 +32,15 @@ class MaintenanceOverviewQuery
             ->havingRaw('COUNT(m.m_cost) > 0');
 
         $groups = [];
-        foreach (['berat' => '>', 'ringan' => '='] as $type => $operator) {
+        $operators = ['berat' => '>', 'ringan' => '='];
+        $types = $selectedType === null ? $operators : [$selectedType => $operators[$selectedType]];
+        foreach ($types as $type => $operator) {
+            $paginationOptions = ['category' => $category, ...$listOptions];
+            if ($selectedType === null) {
+                $otherPage = $type === 'berat' ? 'page_ringan' : 'page_berat';
+                $paginationOptions[$otherPage] = $request->query($otherPage, 1);
+            }
+
             $paginator = AssetVisibility::withoutDeleted(DB::table('asset as a'), 'a.asset_status')
                 ->whereNotIn('a.asset_category', $licenseCategories)
                 ->whereExists(function (Builder $query) use ($complaintCosts, $operator): void {
@@ -34,14 +49,10 @@ class MaintenanceOverviewQuery
                         ->whereColumn('costs.asset_ID', 'a.asset_ID')
                         ->where('costs.complaint_cost', $operator, 0);
                 })
-                // Kongsi susunan dan saiz, dengan nombor halaman berasingan bagi setiap kumpulan.
+                // Bawa susunan dan saiz senarai semasa apabila staf berpindah halaman.
                 ->orderBy('a.asset_ID', $sortDirection)
                 ->paginate($pageSize, ['a.asset_ID', 'a.asset_name', 'a.asset_type', 'a.asset_owner'], 'page_'.$type)
-                ->appends([
-                    'category' => 'maintenance',
-                    'page_'.($type === 'berat' ? 'ringan' : 'berat') => $request->query('page_'.($type === 'berat' ? 'ringan' : 'berat'), 1),
-                    ...$listOptions,
-                ]);
+                ->appends($paginationOptions);
 
             $records = DB::table('maintenance as m')
                 ->join('asset as a', 'a.asset_ID', '=', 'm.asset_ID')

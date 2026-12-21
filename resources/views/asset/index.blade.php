@@ -120,7 +120,7 @@
                             <h2>Penyelenggaraan berat ialah penyelenggaraan aset yang mempunyai kos penyelenggaraan melebihi RM0.</h2>
                         </div>
 
-                        @if ($bolehUrus && $category !== 'maintenance')
+                        @if ($bolehUrus && ! $isMaintenanceOverview)
                             <div class="staff-heading-actions">
                                 <button
                                     type="button"
@@ -162,8 +162,11 @@
                     <label class="asset-mobile-filter asset-mobile-category-filter">
                         Kategori aset
                         <select id="asset-mobile-category" data-asset-mobile-category>
+                            @if ($category === 'maintenance')
+                                <option value="maintenance" selected hidden>Penyelenggaraan Berat / Ringan</option>
+                            @endif
                             @foreach ($categories as $categoryKey => $categoryLabel)
-                                <option value="{{ $categoryKey }}" @selected($category === $categoryKey)>{{ $categoryKey === 'maintenance' ? 'Penyelenggaraan' : $categoryLabel }}</option>
+                                <option value="{{ $categoryKey }}" @selected($category === $categoryKey)>{{ $categoryLabel }}</option>
                             @endforeach
                         </select>
                     </label>
@@ -173,12 +176,12 @@
                         id="asset-list-search"
                         method="GET"
                         action="{{ route('asset.index') }}"
-                        class="{{ $category === 'maintenance' ? 'asset-maintenance-controls' : 'urus-search asset-search' }}"
-                        @if ($category !== 'maintenance') data-auto-submit-search data-live-search @endif
-                        @if ($category !== 'maintenance') data-search-status-target="assetSearchStatus" data-search-loading @endif
+                        class="{{ $isMaintenanceOverview ? 'asset-maintenance-controls' : 'urus-search asset-search' }}"
+                        @if (! $isMaintenanceOverview) data-auto-submit-search data-live-search @endif
+                        @if (! $isMaintenanceOverview) data-search-status-target="assetSearchStatus" data-search-loading @endif
                     >
                         <input type="hidden" name="category" value="{{ $category }}">
-                        @if ($category !== 'maintenance')
+                        @if (! $isMaintenanceOverview)
                             <input
                                 aria-label="Carian aset"
                                 name="q"
@@ -203,12 +206,12 @@
                         @endif
 
                         <select name="sort" aria-label="Susun senarai aset"
-                            @if ($category === 'maintenance') data-asset-list-submit @else data-auto-submit-filter @endif>
+                            @if ($isMaintenanceOverview) data-asset-list-submit @else data-auto-submit-filter @endif>
                             <option value="asc" @selected($sortDirection === 'asc')>Menaik</option>
                             <option value="desc" @selected($sortDirection === 'desc')>Menurun</option>
                         </select>
 
-                        @if ($category !== 'maintenance')
+                        @if (! $isMaintenanceOverview)
                             @foreach ($complaintSelections as $selectedAssetId => $selectedComplaintId)
                                 <input type="hidden" name="complaint_id[{{ $selectedAssetId }}]" value="{{ $selectedComplaintId }}">
                             @endforeach
@@ -245,8 +248,8 @@
                     {{-- Ringkasan penyelenggaraan tiada carian teks dan menerima kemas kini senarai sahaja. --}}
                     @fragment('assetResults')
                     <div id="assetResults" data-async-results data-live-category="{{ $category }}"
-                        @if ($category === 'maintenance') data-live-results @else data-live-page="{{ $assets->currentPage() }}" @endif>
-                    @if ($category === 'maintenance')
+                        @if ($isMaintenanceOverview) data-live-results @else data-live-page="{{ $assets->currentPage() }}" @endif>
+                    @if ($isMaintenanceOverview)
                         @include('asset.maintenance-overview')
                     @else
                     <div class="staff-table-wrap">

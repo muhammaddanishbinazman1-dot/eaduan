@@ -2667,6 +2667,29 @@ class AssetManagementTest extends TestCase
             $this->assertSame('ICT-0012', $paginator->first()->asset_ID);
             $this->assertStringContainsString('sort=desc&per_page=25', $paginator->url(2));
         }
+
+        foreach (['maintenance-heavy' => 'berat', 'maintenance-light' => 'ringan'] as $category => $type) {
+            $otherType = $type === 'berat' ? 'ringan' : 'berat';
+            $separate = $this->get(route('asset.index', [
+                'category' => $category,
+                'page_'.$type => 2,
+                'page_'.$otherType => 3,
+                'sort' => 'desc',
+            ]))->assertOk();
+
+            $groups = $separate->viewData('maintenanceGroups');
+            $this->assertSame([$type], array_keys($groups));
+            $this->assertSame('ICT-0002', $groups[$type]['assets']->first()->asset_ID);
+            $this->assertSame(2, $groups[$type]['assets']->currentPage());
+            $this->assertSame(12, $groups[$type]['assets']->total());
+            $this->assertStringContainsString('category='.$category, $groups[$type]['assets']->url(1));
+            $this->assertStringNotContainsString('page_'.$otherType, $groups[$type]['assets']->url(1));
+            $this->assertSame('Aduan '.$type, $groups[$type]['records']->first()->first()->c_title);
+            $separate->assertSee('data-asset-category-tab="maintenance-heavy"', false)
+                ->assertSee('data-asset-category-tab="maintenance-light"', false)
+                ->assertSee('data-page-name="page_'.$type.'"', false)
+                ->assertDontSee('data-page-name="page_'.$otherType.'"', false);
+        }
     }
 
     public function test_maintenance_overview_moves_complaint_when_cost_changes_and_excludes_licenses(): void

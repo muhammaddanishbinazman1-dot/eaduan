@@ -1,7 +1,7 @@
-{{-- Setiap bakul ada halaman sendiri, jadi satu bakul tidak mengubah halaman bakul lain. --}}
-@foreach (['berat' => 'Penyelenggaraan Berat', 'ringan' => 'Penyelenggaraan Ringan'] as $type => $label)
+{{-- Gunakan jadual dan dialog yang sama untuk kategori Berat dan Ringan. --}}
+@foreach ($maintenanceGroups as $type => $group)
     @php
-        $group = $maintenanceGroups[$type];
+        $label = $type === 'berat' ? 'Penyelenggaraan Berat' : 'Penyelenggaraan Ringan';
         $paginator = $group['assets'];
     @endphp
     <section class="maintenance-overview" aria-labelledby="maintenance-{{ $type }}-heading">
