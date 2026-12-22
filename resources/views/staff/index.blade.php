@@ -294,7 +294,7 @@
                 <input id="staffEmail" name="Email" type="email" maxlength="80" autocomplete="off" required>
 
                 <label for="staffPhone">Telefon: <span class="asterisk-color staff-required-mark" aria-hidden="true">*</span></label>
-                <input id="staffPhone" name="PhoneNo" type="tel" maxlength="12" required>
+                <input id="staffPhone" name="PhoneNo" type="tel" maxlength="12" autocomplete="username" required>
 
                 <label for="staffStatus">Status: </label>
                 <select id="staffStatus" name="Staff_Status" required>
@@ -304,7 +304,7 @@
                 </select>
 
                 <label for="staffPassword">Kata laluan: <span class="asterisk-color staff-required-mark" aria-hidden="true">*</span></label>
-                <input id="staffPassword" name="Staff_Password" type="password" minlength="8">
+                <input id="staffPassword" name="Staff_Password" type="password" minlength="8" autocomplete="current-password">
                 <p>
                     Abaikan jika ingin mengekalkan kata laluan yang sama, kecuali Staf baru.
                 </p>

@@ -65,7 +65,7 @@
                 {{-- Pautan kad menggunakan penapis sedia ada pada halaman Aduan dan Aset. --}}
                 <div class="chiprow">
                     <a class="chip" href="{{ route('complaint.index', ['status' => 'all', 'sort' => 'asc']) }}">
-                       <div class="l">Jumlah keseluruhan aduan</div> 
+                       <div class="l">Jumlah Keseluruhan Aduan</div> 
                        <div class="n">{{ $jumlahAduan }}</div>
                     </a>
 

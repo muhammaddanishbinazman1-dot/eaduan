@@ -313,33 +313,6 @@ body {
     font-size: 1rem;
 }
 
-@media (max-width: 700px) {
-    /* Simpan tarikh dan kod aset penuh dalam dialog pada skrin sempit. */
-    .complaint-table {
-        table-layout: fixed;
-    }
-
-    .complaint-table .complaint-table-wide {
-        display: none;
-    }
-
-    .complaint-table :is(th, td) {
-        padding: 8px;
-    }
-
-    .complaint-table .complaint-number {
-        width: 2.75rem;
-    }
-
-    .complaint-table .complaint-title-column {
-        width: auto;
-    }
-
-    .complaint-table thead th:last-child {
-        width: 5.25rem;
-    }
-}
-
 .complaint-asset-link {
     color: inherit;
     text-decoration: none;

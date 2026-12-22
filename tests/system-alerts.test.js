@@ -10,6 +10,69 @@ import { initReportAnalysis, initReportRows } from '../resources/js/report/index
 import { initPortalHeader } from '../resources/js/portal-header.js';
 import { initPortalNotifications } from '../resources/js/portal-notifications.js';
 
+test('complaint card opens its asset and leaves the details button and dialog to their own handlers', () => {
+    const view = readFileSync(new URL('../resources/views/complaint/index.blade.php', import.meta.url), 'utf8');
+    const start = view.lastIndexOf("document.addEventListener('click'", view.indexOf("const row = event.target.closest('.complaint-table-row')"));
+    const end = view.indexOf('        });', start);
+    assert.ok(start >= 0 && end > start);
+
+    let onClick;
+    let width = 390;
+    const actions = [];
+    const assetPath = '/aset?category=main&open_asset=ICT-1&detail_complaint_id%5BICT-1%5D=42';
+    const mobileAssetUrl = assetPath + '&detail_tab=asset';
+    const row = {
+        dataset: { assetUrl: assetPath, mobileAssetUrl },
+    };
+    class Target {
+        constructor(kind = 'card', inRow = true) {
+            this.kind = kind;
+            this.inRow = inRow;
+        }
+
+        closest(selector) {
+            if (selector === '.complaint-table-row') return this.inRow ? row : null;
+            if (selector === 'dialog') return this.kind === 'dialog' ? this : null;
+            return this.kind === 'card' ? null : this;
+        }
+
+        matches(selector) {
+            return selector === 'a.complaint-asset-link' && this.kind === 'asset-link';
+        }
+    }
+
+    runInNewContext(view.slice(start, end + '        });'.length), {
+        document: { addEventListener: (_, callback) => { onClick = callback; } },
+        Element: Target,
+        window: {
+            matchMedia(query) {
+                assert.equal(query, '(max-width: 700px)');
+                return { matches: width <= 700 };
+            },
+            location: { assign: (url) => { actions.push(url); } },
+        },
+    });
+
+    const click = (target, options = {}) => {
+        let prevented = false;
+        onClick({ target, preventDefault: () => { prevented = true; }, ...options });
+        return prevented;
+    };
+    assert.equal(click(new Target()), true);
+    assert.equal(click(new Target('asset-link')), true);
+    assert.equal(click(new Target('asset-link'), { ctrlKey: true }), false);
+    assert.equal(click(new Target('button')), false);
+    assert.equal(click(new Target('dialog')), false);
+    assert.equal(click(new Target('card', false)), false);
+    width = 700;
+    assert.equal(click(new Target()), true);
+    width = 701;
+    assert.equal(click(new Target()), false);
+    assert.equal(click(new Target('asset-link')), false);
+    assert.equal(click(new Target('button')), false);
+    assert.deepEqual(actions, [mobileAssetUrl, mobileAssetUrl, mobileAssetUrl, assetPath]);
+});
+
 test('report row opens its preview link and leaves embedded actions and text selection alone', (t) => {
     const originals = { document: globalThis.document, window: globalThis.window, Element: globalThis.Element };
     t.after(() => Object.assign(globalThis, originals));

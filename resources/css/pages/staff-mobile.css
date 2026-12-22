@@ -121,6 +121,20 @@
         text-align: center;
         overflow-wrap: anywhere;
         cursor: pointer;
+        transition: background-color 0.16s ease, border-color 0.16s ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .staff-page .staff-mobile-card:hover {
+            border-color: #b8c7dc;
+            background: #edf3fa;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .staff-page .staff-mobile-card {
+            transition: none;
+        }
     }
 
     .staff-page .staff-mobile-identity {
@@ -161,6 +175,14 @@
     .staff-page .staff-mobile-card:focus-visible {
         outline: 2px solid var(--portal-navy);
         outline-offset: 2px;
+    }
+
+    /* Pulihkan warna kad serta-merta apabila dialog butiran staf dibuka. */
+    .staff-page:has(.staff-detail-dialog:modal) .staff-mobile-card {
+        border-color: var(--portal-border);
+        background: var(--portal-surface);
+        outline: none;
+        transition: none;
     }
 
     .staff-page .staff-mobile-empty {

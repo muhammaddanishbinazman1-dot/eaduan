@@ -200,9 +200,22 @@ class ComplaintSearchTest extends TestCase
             'detail_complaint_id' => ['ASET-CARI-UNIK' => '42'],
         ]);
         $escapedAssetUrl = e($assetUrl);
+        $mobileAssetUrl = route('asset.index', [
+            'category' => 'main',
+            'open_asset' => 'ASET-CARI-UNIK',
+            'detail_complaint_id' => ['ASET-CARI-UNIK' => '42'],
+            'detail_tab' => 'asset',
+        ]);
+        $mobileAssetUrlWithoutMaintenance = route('asset.index', [
+            'category' => 'main',
+            'open_asset' => 'ASET-STATUS-DEFAULT',
+            'detail_tab' => 'asset',
+        ]);
 
         $response->assertSee('data-asset-url="'.$escapedAssetUrl.'"', false);
         $response->assertSee('href="'.$escapedAssetUrl.'"', false);
+        $response->assertSee('data-mobile-asset-url="'.e($mobileAssetUrl).'"', false);
+        $response->assertSee('data-mobile-asset-url="'.e($mobileAssetUrlWithoutMaintenance).'"', false);
         $response->assertSee('<table class="complaint-table"', false);
         $response->assertSee('aria-sort="ascending">Bil.</th>', false);
         $response->assertSee('>42</a>', false);

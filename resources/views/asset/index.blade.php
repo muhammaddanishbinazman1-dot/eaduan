@@ -620,8 +620,14 @@
                                 $hasSelectedComplaint = ! $isLicenseAsset && $asset->detail_complaint_filter !== 'all';
                                 $isGeneralDisposalView = ! $isLicenseAsset && ! $hasSelectedComplaint && $asset->complaint_filter === 'all';
                                 $canViewDisposal = $isGeneralDisposalView && $asset->asset_status === 'Dilupuskan';
-                                $showDisposalOnLoad = $canViewDisposal && request()->query('open_asset') === $asset->asset_ID && request()->query('detail_tab') === 'disposal';
-                                $selectedDetailPage = $showDisposalOnLoad ? 'disposal' : ($hasSelectedComplaint ? 'complaint' : 'asset');
+                                // Tetapkan panel sebelum dialog dibuka supaya paparan awal terus betul.
+                                $requestedDetailPage = request()->query('open_asset') === $asset->asset_ID ? request()->query('detail_tab') : null;
+                                $showDisposalOnLoad = $canViewDisposal && $requestedDetailPage === 'disposal';
+                                $selectedDetailPage = match (true) {
+                                    $showDisposalOnLoad => 'disposal',
+                                    $hasSelectedComplaint && $requestedDetailPage !== 'asset' => 'complaint',
+                                    default => 'asset',
+                                };
                                 $disposal = $disposalsByAsset->get($asset->asset_ID);
                                 $renewalHistoryForAsset = $licenseRenewalHistoryByAsset
                                     ->get($asset->asset_ID, collect());

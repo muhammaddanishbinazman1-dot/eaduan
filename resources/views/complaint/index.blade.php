@@ -109,18 +109,18 @@
                     <div id="complaintResults" data-async-results>
                         {{-- Dialog rujukan mengekalkan maklumat penuh tanpa memanjangkan jadual. --}}
                         <div class="complaint-table-wrap">
-                            <table class="complaint-table" aria-label="Senarai aduan ICT">
-                                <thead>
-                                    <tr>
-                                        <th scope="col" class="complaint-number" aria-sort="{{ $sortDirection === 'desc' ? 'descending' : 'ascending' }}">Bil.</th>
-                                        <th scope="col" class="complaint-title-column">Tajuk aduan</th>
-                                        <th scope="col" class="complaint-table-wide">Kod aset</th>
-                                        <th scope="col" class="complaint-table-wide">Tarikh aduan</th>
-                                        <th scope="col">Status</th>
-                                        <th scope="col">Butiran Lengkap Aduan</th>
+                            <table class="complaint-table" role="table" aria-label="Senarai aduan ICT">
+                                <thead role="rowgroup">
+                                    <tr role="row">
+                                        <th role="columnheader" scope="col" class="complaint-number" aria-sort="{{ $sortDirection === 'desc' ? 'descending' : 'ascending' }}">Bil.</th>
+                                        <th role="columnheader" scope="col" class="complaint-title-column">Tajuk aduan</th>
+                                        <th role="columnheader" scope="col" class="complaint-table-wide">Kod aset</th>
+                                        <th role="columnheader" scope="col" class="complaint-table-wide">Tarikh aduan</th>
+                                        <th role="columnheader" scope="col">Status</th>
+                                        <th role="columnheader" scope="col">Butiran Lengkap Aduan</th>
                                     </tr>
                                 </thead>
-                                <tbody>
+                                <tbody role="rowgroup">
                                     @forelse ($complaints as $complaint)
                                     @php
                                         $complaintNumber = str_pad($complaint->c_ID, 2, '0', STR_PAD_LEFT);
@@ -131,15 +131,24 @@
                                             'license', 'Lesen', 'Lesen Perisian' => 'license',
                                             default => 'main',
                                         };
-                                        $assetDetailsUrl = $complaint->asset_ID !== null
-                                            ? route('asset.index', [
+                                        $assetDetailsParams = $complaint->asset_ID !== null
+                                            ? [
                                                 'category' => $assetCategory,
                                                 'open_asset' => $complaint->asset_ID,
+                                            ]
+                                            : [];
+                                        $assetComplaintParams = $complaint->asset_ID !== null
+                                            ? [
                                                 'detail_complaint_id' => [
                                                     $complaint->asset_ID => (string) $complaint->c_ID,
                                                 ],
-                                            ])
-                                            : route('asset.index');
+                                            ]
+                                            : [];
+                                        $assetDetailsUrl = route('asset.index', $assetDetailsParams + $assetComplaintParams);
+                                        // Aset menerima penapis aduan hanya jika rekod penyelenggaraan sudah wujud.
+                                        $mobileAssetUrl = $assetDetailsParams === [] ? $assetDetailsUrl : route('asset.index',
+                                            $assetDetailsParams + ($complaint->maintenance_id !== null ? $assetComplaintParams : []) + ['detail_tab' => 'asset']
+                                        );
 
                                         $statusClass = match ($status) {
                                             'Baru' => 'b-new',
@@ -152,25 +161,26 @@
                                         };
                                     @endphp
 
-                                    <tr
+                                    <tr role="row"
                                         @class(['complaint-table-row', 'sasaran' => ($goto ?? 0) === (int) $complaint->c_ID])
                                         id="aduan-{{ $complaint->c_ID }}"
                                         data-asset-url="{{ $assetDetailsUrl }}"
+                                        data-mobile-asset-url="{{ $mobileAssetUrl }}"
                                     >
-                                        <th scope="row" class="complaint-number">
+                                        <th role="rowheader" scope="row" class="complaint-number">
                                             <a class="complaint-asset-link" href="{{ $assetDetailsUrl }}">{{ $complaintNumber }}</a>
                                         </th>
-                                        <td class="card-title">{{ $complaint->c_title }}</td>
-                                        <td class="complaint-table-wide">
+                                        <td role="cell" class="card-title" data-card-field="title">{{ $complaint->c_title }}</td>
+                                        <td role="cell" class="complaint-table-wide">
                                             <a class="complaint-asset-link" href="{{ $assetDetailsUrl }}">{{ $complaint->asset_ID ?? '-' }}</a>
                                         </td>
-                                        <td class="complaint-table-wide">{{ \Carbon\Carbon::parse($complaint->c_date)->format('d/m/Y H:i') }}</td>
-                                        <td>
+                                        <td role="cell" class="complaint-table-wide">{{ \Carbon\Carbon::parse($complaint->c_date)->format('d/m/Y H:i') }}</td>
+                                        <td role="cell" class="complaint-card-status">
                                             <span class="card-status {{ $statusClass }}">
                                                 {{ $status }}
                                             </span>
                                         </td>
-                                        <td>
+                                        <td role="cell" class="complaint-card-action">
                                             <button
                                                 type="button"
                                                 class="complaint-details-toggle urus-btn"
@@ -277,7 +287,7 @@
                                         </td>
                                     </tr>
                                     @empty
-                                        <tr><td colspan="6" class="urus-empty">Maaf, tiada rekod ditemui untuk carian ini</td></tr>
+                                        <tr role="row"><td role="cell" colspan="6" class="urus-empty">Maaf, tiada rekod ditemui untuk carian ini</td></tr>
                                     @endforelse
                                 </tbody>
                             </table>
@@ -363,11 +373,24 @@
                 'a, button, input, select, textarea, form, label, details, summary, dialog'
             );
 
-            if (!row || interactiveElement) {
+            if (!row || event.target.closest('dialog')) {
                 return;
             }
 
-            window.location.assign(row.dataset.assetUrl);
+            const isMobile = window.matchMedia('(max-width: 700px)').matches;
+            const assetLink = interactiveElement?.matches('a.complaint-asset-link');
+
+            if (interactiveElement && (!isMobile || !assetLink || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) {
+                return;
+            }
+
+            if (!isMobile) {
+                window.location.assign(row.dataset.assetUrl);
+                return;
+            }
+
+            event.preventDefault();
+            window.location.assign(row.dataset.mobileAssetUrl);
         });
 
         // Pergi terus ke baris aduan yang dibuka daripada notifikasi.

@@ -101,7 +101,7 @@
     }
 
     /* Satu rekod, satu kad. Tajuk lajur kekal tersedia untuk pembaca skrin. */
-    .portal-records-mobile :is(.staff-table-wrap, .report-table-wrap) {
+    .portal-records-mobile :is(.staff-table-wrap, .report-table-wrap, .complaint-table-wrap) {
         margin-inline: 0;
         padding: 0;
         border: 0;
@@ -220,8 +220,92 @@
         background: #edf3fa;
     }
 
+    /* Warnakan seluruh kad aset seperti kad staf. Sel kekal lutsinar. */
+    .asset-page.portal-records-mobile .staff-table tbody tr.asset-detail-trigger:hover > td {
+        background: transparent;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .asset-page.portal-records-mobile .staff-table tbody tr.asset-detail-trigger:hover {
+            border-color: #b8c7dc;
+            background: #edf3fa;
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .asset-page.portal-records-mobile .staff-table tbody tr.asset-detail-trigger {
+            transition: background-color 0.16s ease, border-color 0.16s ease;
+        }
+    }
+
     .portal-records-mobile table[role="table"] .asset-detail-trigger:focus-visible td {
         outline: none;
+    }
+
+    /* Pulihkan warna kad serta-merta apabila dialog butiran aset dibuka. */
+    .asset-page.portal-records-mobile:has(.asset-detail-dialog:modal) .staff-table tbody tr.asset-detail-trigger {
+        border-color: var(--portal-border);
+        background: var(--portal-surface);
+        outline: none;
+        transition: none;
+    }
+
+    /* Papar tajuk dan status pada kad. Kod aset dan tarikh kekal dalam dialog. */
+    .complaint-page .complaint-table[role="table"] tbody tr.complaint-table-row {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: center;
+        background: var(--portal-surface);
+        /* Guna maklum balas CSS kad tanpa sorotan biru sentuhan daripada pelayar. */
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .complaint-page .complaint-table[role="table"] tbody .complaint-table-wide {
+        display: none;
+    }
+
+    /* Hover dan sentuhan hanya pada kawasan yang membuka halaman aset. */
+    .complaint-page:not(:has(.complaint-details-dialog:modal))
+        .complaint-table-row:not(:has(.complaint-details-toggle:is(:hover, :active))) {
+        &:active {
+            border-color: #b8c7dc;
+            background: #edf3fa;
+        }
+
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                border-color: #b8c7dc;
+                background: #edf3fa;
+            }
+        }
+    }
+
+    .complaint-page .complaint-table-row > :is([data-card-field="title"], .complaint-card-action) {
+        grid-column: 1 / -1;
+    }
+
+    .complaint-page .complaint-table-row > .complaint-card-status {
+        text-align: end;
+    }
+
+    .complaint-page .complaint-table-row > .complaint-card-action {
+        padding-top: 8px;
+        border-top: 1px solid var(--portal-border);
+    }
+
+    .complaint-page .complaint-card-action > .complaint-details-toggle {
+        width: 100%;
+    }
+
+    /* Dialog berada dalam kad, jadi teksnya perlu menggunakan kursor biasa. */
+    .complaint-page .complaint-details-dialog {
+        cursor: auto;
+    }
+
+    .portal-ui.complaint-page .urus-body .complaint-details-toggle:hover {
+        border-color: var(--portal-blue);
+        background: var(--portal-blue);
+        box-shadow: none;
+        transform: none;
     }
 
     /* Susun butiran pendek dalam dua lajur sambil mengekalkan perihal dan sejarah penuh. */
@@ -428,6 +512,20 @@
 
     .report-page .report-fields label {
         min-width: 0;
+    }
+
+    /* Ringkaskan kad laporan dan asingkan tindakan daripada maklumat rekod. */
+    .report-page .report-table[role="table"] tbody td[data-label="Bil."] {
+        display: none;
+    }
+
+    .report-page .report-table[role="table"] tbody td[data-label="Tindakan"] {
+        padding-top: 8px;
+        border-top: 1px solid var(--portal-border);
+    }
+
+    .report-page .report-table[role="table"] tbody td[data-label="Tindakan"]::before {
+        display: none;
     }
 
     .report-page .report-actions {

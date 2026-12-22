@@ -54,7 +54,7 @@ class DashboardControllerTest extends TestCase
         $xpath = new DOMXPath($document);
         $links = $xpath->query('//div[@class="chiprow"]/a[@class="chip"]');
         $destinations = [
-            'Jumlah keseluruhan aduan' => route('complaint.index', ['status' => 'all', 'sort' => 'asc']),
+            'Jumlah Keseluruhan Aduan' => route('complaint.index', ['status' => 'all', 'sort' => 'asc']),
             'Aduan Baru' => route('complaint.index', ['status' => 'new']),
             'Aduan Sedang Diproses (Diselenggara)' => route('complaint.index', ['status' => 'processing']),
             'Aduan Selesai (Siap)' => route('complaint.index', ['status' => 'completed']),

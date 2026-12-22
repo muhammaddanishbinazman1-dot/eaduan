@@ -405,6 +405,29 @@ class AssetManagementTest extends TestCase
         $response->assertSee('window.location.assign(url);', false);
     }
 
+    public function test_asset_details_can_open_on_the_asset_panel_with_a_complaint_selected(): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+        $this->createAsset();
+        $complaintId = $this->createComplaint('ICT-1001', 'Aduan daripada kad mobile');
+        $this->createMaintenance($complaintId, 'ICT-1001');
+
+        $response = $this->withSession($this->managerSession())
+            ->get(route('asset.index', [
+                'open_asset' => 'ICT-1001',
+                'detail_complaint_id' => ['ICT-1001' => (string) $complaintId],
+                'detail_tab' => 'asset',
+            ]));
+
+        $response->assertOk();
+        $response->assertSee('data-open-on-load', false);
+        $response->assertSee('data-selected-page="asset"', false);
+        $response->assertSee('<option value="asset" selected>Maklumat Aset</option>', false);
+        $response->assertSee('Aduan daripada kad mobile');
+        $response->assertSee('data-asset-detail-panel="complaint"', false);
+    }
+
     public function test_asset_details_dialog_defaults_to_general_when_only_table_complaint_is_selected(): void
     {
         $this->createAssetTables();
