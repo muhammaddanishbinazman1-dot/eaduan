@@ -8,7 +8,6 @@ import { initPortalDeleteConfirmations } from './portal-delete-confirmations.js'
 import { initPortalHeader } from './portal-header.js';
 import { initPortalNotifications } from './portal-notifications.js';
 import { initNoticeAttachments } from './notice-attachments.js';
-import { initPortalLogoutLoading } from './portal-logout-loading.js';
 import { initPortalSearch } from './portal-search.js';
 import { initComplaintDetails } from './complaint-details.js';
 import { initPortalSubmitLoading } from './portal-submit-loading.js';
@@ -147,7 +146,6 @@ initAssetInteractions(Swal);
 const syncAssetComplaintLabels = initAssetComplaintOptionLabels();
 
 initPortalHeader();
-initPortalLogoutLoading(document, window);
 
 initPortalDeleteConfirmations(Swal);
 

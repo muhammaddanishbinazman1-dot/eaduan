@@ -53,6 +53,21 @@ class AssetController extends Controller
 
     private const ASSET_LIST_PAGE_SIZES = [10, 25, 50, 100];
 
+    private const ASSET_STATUS_FILTERS = [
+        'main' => ['Baik', 'Bermasalah', 'Lain-lain', 'Dilupuskan'],
+        'network' => ['Baik', 'Bermasalah', 'Lain-lain', 'Dilupuskan'],
+        'server' => ['Baik', 'Bermasalah', 'Lain-lain', 'Dilupuskan'],
+        'license' => ['Aktif', 'Tamat Tempoh'],
+        'maintenance' => [
+            'Baru',
+            'Akan dijadualkan',
+            'Dalam Proses Penyelenggaraan',
+            'Dalam Proses Gantian',
+            'Selesai',
+            'Dilupuskan',
+        ],
+    ];
+
     /* Nama kategori pada skrin dan padanannya dalam pangkalan data. */
     private const ASSET_CATEGORIES = [
         'main' => 'Aset Utama',
@@ -127,39 +142,18 @@ class AssetController extends Controller
             'per_page' => $pageSize !== $pageSizes[0] ? $pageSize : null,
         ]);
 
-        $statusOptionsByCategory = [
-            'main' => ['Baik', 'Bermasalah', 'Lain-lain', 'Dilupuskan'],
-            'network' => ['Baik', 'Bermasalah', 'Lain-lain', 'Dilupuskan'],
-            'server' => ['Baik', 'Bermasalah', 'Lain-lain', 'Dilupuskan'],
-            'license' => ['Aktif', 'Tamat Tempoh'],
-            'maintenance' => [
-                'Baru',
-                'Akan dijadualkan',
-                'Dalam Proses Penyelenggaraan',
-                'Dalam Proses Gantian',
-                'Selesai',
-                'Dilupuskan',
-            ],
-        ];
-        $statusOptions = $statusOptionsByCategory[$isMaintenanceOverview ? 'maintenance' : $category] ?? [];
+        $statusOptions = self::ASSET_STATUS_FILTERS[$isMaintenanceOverview ? 'maintenance' : $category] ?? [];
         $statusValidated = $request->validate([
             'status' => ['sometimes', 'string', Rule::in(array_merge(['all'], $statusOptions))],
         ]);
         $statusFilter = $statusValidated['status'] ?? 'all';
+        $liveListRefresh = $request->attributes->getBoolean('portalLiveListRefresh');
         $complaintSelections = $validated['complaint_id'] ?? [];
         $detailComplaintSelections = $validated['detail_complaint_id'] ?? [];
-        // Kenal pasti hak staf dan kira ringkasan untuk setiap kategori.
+        // Kenal pasti hak staf untuk paparan aset.
         $staffId = session('Staff_ID');
         $staffRole = auth()->user()?->role?->value ?? '—';
         $bolehUrus = Gate::allows('manage-assets');
-        [
-            'jumlahAsetMengikutKategori' => $jumlahAsetMengikutKategori,
-            'jumlahAsetIct' => $jumlahAsetIct,
-            'jumlahKosPenyelenggaraan' => $jumlahKosPenyelenggaraan,
-            'kosAsetAsas' => $kosAsetAsas,
-            'jumlahLanggananLesen' => $jumlahLanggananLesen,
-            'jumlahKosLesenPerisian' => $jumlahKosLesenPerisian,
-        ] = $assetIndexQuery->summary(AssetOperations::ASSET_CATEGORY_DATABASE_VALUES);
 
         // Kedua-dua pemanggil menyemak kategori sebelum menggunakan penapis ini.
         $filterHeavyMaintenance = static function (Builder $query): void {
@@ -180,6 +174,31 @@ class AssetController extends Controller
             $category === 'maintenance' ? $pageSizes[0] : $pageSize,
             $category === 'maintenance' ? [] : $listOptions
         );
+
+        // Aset yang dikemas kini mungkin terkeluar daripada penapis dan mengosongkan halaman terakhir.
+        if (
+            ! $liveListRefresh
+            && ! $request->ajax()
+            && $statusFilter !== 'all'
+            && $assets->currentPage() > $assets->lastPage()
+            && $request->session()->has('asset_updated')
+        ) {
+            $parameters = $request->query();
+            $parameters['page'] = $assets->lastPage() > 1 ? $assets->lastPage() : null;
+            $request->session()->keep(['success', 'asset_success_title']);
+
+            return redirect()->route('asset.index', $parameters);
+        }
+
+        // Kira ringkasan hanya apabila senarai aset akan dipaparkan.
+        [
+            'jumlahAsetMengikutKategori' => $jumlahAsetMengikutKategori,
+            'jumlahAsetIct' => $jumlahAsetIct,
+            'jumlahKosPenyelenggaraan' => $jumlahKosPenyelenggaraan,
+            'kosAsetAsas' => $kosAsetAsas,
+            'jumlahLanggananLesen' => $jumlahLanggananLesen,
+            'jumlahKosLesenPerisian' => $jumlahKosLesenPerisian,
+        ] = $assetIndexQuery->summary(AssetOperations::ASSET_CATEGORY_DATABASE_VALUES);
 
         $licenseRenewalHistoryByAsset = $assetDetailsQuery->licenseRenewalHistory($assets);
 
@@ -432,7 +451,6 @@ class AssetController extends Controller
             )
             : [];
 
-        $liveListRefresh = $request->attributes->getBoolean('portalLiveListRefresh');
         $view = view('asset.index', array_merge(
             compact(
                 'assets',
@@ -745,6 +763,10 @@ class AssetController extends Controller
 
         if ($data['asset_category'] === 'license') {
             $response->with('asset_success_title', 'Kemaskini Lesen Berjaya');
+        }
+
+        if ($request->integer('return_page', 1) > 1 && $request->filled('return_status')) {
+            $response->with('asset_updated', true);
         }
 
         return $response;
@@ -1158,7 +1180,7 @@ class AssetController extends Controller
         return mb_convert_case(mb_strtolower($assetType, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
     }
 
-    /** Bina pautan kembali yang mengekalkan kategori, carian dan halaman asal. */
+    /** Bina pautan kembali dengan pilihan senarai yang masih boleh digunakan. */
     private function redirectToAssetList(
         Request $request,
         ?string $assetId = null,
@@ -1203,6 +1225,13 @@ class AssetController extends Controller
         $returnPageSize = filter_var($request->input('return_per_page'), FILTER_VALIDATE_INT);
         if ($returnPageSize !== self::ASSET_LIST_PAGE_SIZES[0] && in_array($returnPageSize, self::ASSET_LIST_PAGE_SIZES, true)) {
             $parameters['per_page'] = $returnPageSize;
+        }
+
+        // Semak penapis menggunakan kategori destinasi kerana kategori aset boleh berubah.
+        $statusCategory = isset(self::MAINTENANCE_TYPES[$category]) ? 'maintenance' : $category;
+        $returnStatus = $request->input('return_status');
+        if (in_array($returnStatus, self::ASSET_STATUS_FILTERS[$statusCategory] ?? [], true)) {
+            $parameters['status'] = $returnStatus;
         }
 
         $url = route('asset.index', $parameters);

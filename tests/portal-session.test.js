@@ -18,6 +18,10 @@ for (const outcome of ['active', 'logged-out', 'changed-session', 'offline', 'se
             return {
                 textContent: '',
                 children: [],
+                open: false,
+                showModal() { this.open = true; },
+                close() { this.open = false; },
+                focus() {},
                 setAttribute() {},
                 append(child) { this.children.push(child); },
                 addEventListener(name, callback) { this[name] = callback; },
@@ -33,6 +37,7 @@ for (const outcome of ['active', 'logged-out', 'changed-session', 'offline', 'se
                 return null;
             },
             createElement: element,
+            querySelectorAll: () => [],
             documentElement: { classList: {
                 add: (value) => classes.add(value),
                 remove: (value) => classes.delete(value),
@@ -92,6 +97,104 @@ for (const outcome of ['active', 'logged-out', 'changed-session', 'offline', 'se
             await new Promise((resolve) => setImmediate(resolve));
             assert.equal(classes.has('portal-session-verifying'), false);
             assert.equal(draft.value, 'Draf laporan');
+        }
+    });
+}
+
+for (const outcome of ['sender-ended', 'sender-active', 'receiver']) {
+    test(`log keluar antara tab menggunakan sesi sedia ada: ${outcome}`, async (t) => {
+        const originals = { document: globalThis.document, window: globalThis.window, fetch: globalThis.fetch, FormData: globalThis.FormData };
+        t.after(() => Object.assign(globalThis, originals));
+        const events = {};
+        const calls = [];
+        const label = { textContent: 'Log Keluar' };
+        const form = { action: '/logout', addEventListener(name, callback) { events[name] = callback; } };
+        const button = {
+            form,
+            dataset: { loadingText: 'Sedang log keluar...' },
+            querySelector: () => label,
+            setAttribute() {},
+            removeAttribute() {},
+        };
+        let guard;
+        globalThis.document = {
+            querySelector(selector) {
+                if (selector === '#dashboard-logout') return outcome === 'receiver' ? null : form;
+                if (selector.includes('portal-session-check')) return { content: '/check' };
+                if (selector.includes('portal-session-marker')) return { content: 'shared' };
+                if (selector.includes('portal-session-login')) return { content: '/login' };
+                return null;
+            },
+            querySelectorAll: () => [button],
+            createElement: () => ({
+                setAttribute() {},
+                addEventListener(name, callback) { this[name] = callback; },
+                showModal() { this.open = true; },
+                close() { this.open = false; },
+                remove() {},
+                focus() {},
+                append(action) { this.action = action; },
+            }),
+            documentElement: { classList: { add() {}, remove() {} } },
+            body: { append(dialog) { guard = dialog; } },
+        };
+        globalThis.window = {
+            addEventListener(name, callback) { events[name] = callback; },
+            location: { replace(url) { calls.push(url); } },
+            localStorage: {
+                setItem(key, value) { calls.push([key, value]); },
+                removeItem() {},
+            },
+            setTimeout,
+            clearTimeout,
+        };
+        globalThis.FormData = class { constructor(source) { assert.equal(source, form); } };
+        let finishLogout;
+        let finishCheck;
+        globalThis.fetch = (url, options) => {
+            calls.push(url);
+            if (url === '/logout') {
+                assert.equal(options.method, 'POST');
+                assert.equal(options.redirect, 'manual');
+                return new Promise((resolve) => { finishLogout = resolve; });
+            }
+            assert.equal(url, '/check');
+            assert.equal(options.method, undefined);
+            assert.equal(options.headers['X-Portal-Session'], 'shared');
+            return new Promise((resolve) => { finishCheck = resolve; });
+        };
+
+        await import(`../resources/js/portal-session.js?logout=${outcome}`);
+        if (outcome === 'receiver') {
+            events.storage({ key: 'mdm:portal:logout', newValue: 'different' });
+            assert.deepEqual(calls, []);
+            events.storage({ key: 'mdm:portal:logout', newValue: 'shared' });
+            events.storage({ key: 'mdm:portal:logout', newValue: 'shared' });
+            assert.deepEqual(calls, ['/login']);
+            assert.equal(guard, undefined);
+            return;
+        }
+
+        events.submit({ preventDefault() {} });
+        events.submit({ preventDefault() {} });
+        assert.deepEqual(calls, ['/logout']);
+        assert.equal(label.textContent, 'Sedang log keluar...');
+        finishLogout({ type: 'opaqueredirect' });
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.deepEqual(calls, ['/logout', '/check']);
+        assert.equal(guard, undefined);
+
+        finishCheck({ status: outcome === 'sender-ended' ? 401 : 204 });
+        await new Promise((resolve) => setImmediate(resolve));
+        if (outcome === 'sender-ended') {
+            assert.deepEqual(calls, ['/logout', '/check', ['mdm:portal:logout', 'shared'], '/login']);
+            assert.equal(guard, undefined);
+        } else {
+            assert.equal(guard.action.textContent, 'Kembali ke portal');
+            guard.action.click();
+            assert.equal(button.disabled, false);
+            assert.equal(label.textContent, 'Log Keluar');
+            assert.deepEqual(calls, ['/logout', '/check']);
         }
     });
 }

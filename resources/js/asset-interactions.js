@@ -61,6 +61,7 @@ export function readAssetEditValues(form) {
         'asset_version',
         'return_category',
         'return_q',
+        'return_status',
         'return_page',
         'return_sort',
         'return_per_page',

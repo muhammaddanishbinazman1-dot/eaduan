@@ -430,6 +430,7 @@
                                             <input type="hidden" name="asset_ID" value="{{ $asset->asset_ID }}">
                                             <input type="hidden" name="return_category" value="{{ $category }}">
                                             <input type="hidden" name="return_q" value="{{ $search }}">
+                                            <input type="hidden" name="return_status" value="{{ $statusFilter }}">
                                             <input type="hidden" name="return_page" value="{{ $assets->currentPage() }}">
                                             <input type="hidden" name="return_page_count" value="{{ $assets->count() }}">
                                             @foreach ($listOptions as $name => $value)

@@ -1,5 +1,5 @@
 // Tunjukkan keadaan log keluar dan sekat penghantaran borang berulang.
-export function initPortalLogoutLoading(root, browser) {
+export function initPortalLogoutLoading(root, browser, submitLogout) {
     const form = root.querySelector('#dashboard-logout');
     const buttons = Array.from(root.querySelectorAll('[data-portal-logout]'))
         .filter((button) => button.form === form);
@@ -20,6 +20,16 @@ export function initPortalLogoutLoading(root, browser) {
     });
     let isPending = false;
 
+    function restoreButtons() {
+        isPending = false;
+        controls.forEach(({ button, label, originalText }) => {
+            button.disabled = false;
+            button.removeAttribute('aria-disabled');
+            button.removeAttribute('aria-busy');
+            label.textContent = originalText;
+        });
+    }
+
     form.addEventListener('submit', (event) => {
         if (event.defaultPrevented) {
             return;
@@ -37,6 +47,11 @@ export function initPortalLogoutLoading(root, browser) {
             button.setAttribute('aria-busy', 'true');
             label.textContent = loadingText;
         });
+
+        if (submitLogout) {
+            event.preventDefault();
+            submitLogout(form, restoreButtons);
+        }
     });
 
     browser.addEventListener('pageshow', (event) => {
@@ -44,12 +59,6 @@ export function initPortalLogoutLoading(root, browser) {
             return;
         }
 
-        isPending = false;
-        controls.forEach(({ button, label, originalText }) => {
-            button.disabled = false;
-            button.removeAttribute('aria-disabled');
-            button.removeAttribute('aria-busy');
-            label.textContent = originalText;
-        });
+        restoreButtons();
     });
 }

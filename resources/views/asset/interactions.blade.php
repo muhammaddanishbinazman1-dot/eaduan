@@ -42,12 +42,18 @@
             });
 
             // Borang kemas kini dan pembaharuan berada di luar serpihan yang diganti.
-            const search = new URLSearchParams(window.location.search).get('q') ?? '';
+            const params = new URLSearchParams(window.location.search);
+            const search = params.get('q') ?? '';
             document.querySelectorAll('#assetEditForm, #assetLicenseRenewForm').forEach((form) => {
                 form.elements.namedItem('return_sort').value = listOptions.sort ?? '';
                 form.elements.namedItem('return_per_page').value = listOptions.per_page;
                 form.elements.namedItem('return_page').value = assetListResults.dataset.livePage ?? '1';
                 form.elements.namedItem('return_q').value = search.trim();
+                // Bawa penapis yang sedang digunakan jika borang menyimpan status pulang.
+                const returnStatus = form.elements.namedItem('return_status');
+                if (returnStatus) {
+                    returnStatus.value = params.get('status') ?? 'all';
+                }
             });
         }).observe(assetListResults, { childList: true });
     }
@@ -149,12 +155,11 @@
 // Samakan tetapan default senarai aset dengan controller sebelum membandingkan URL.
 function normalizeAssetListPositionUrl(value) {
     const url = new URL(value, window.location.origin);
-    const category = url.searchParams.get('category') || 'main';
     const defaults = {
         category: 'main',
         q: '',
         status: 'all',
-        sort: category === 'network' ? 'asc' : 'desc',
+        sort: 'asc',
         per_page: '10',
         page: '1',
     };

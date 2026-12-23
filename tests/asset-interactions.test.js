@@ -99,7 +99,9 @@ test('asset scroll compares equivalent list options without crossing pages or fi
     assert.ok(load);
 
     for (const [saved, current, expected] of [
-        ['?category=main&q=QA&status=all&sort=desc&per_page=10&page=1', '?q=QA', 480],
+        ['?category=main&q=QA&status=all&sort=asc&per_page=10&page=1', '?q=QA', 480],
+        ['?q=QA&sort=desc', '?q=QA', 0],
+        ['?page=2&status=Baik&sort=asc', '?status=Baik&page=2', 480],
         ['?category=network&sort=asc&per_page=25&q=QA', '?q=QA&per_page=25&category=network', 480],
         ['?page=2&per_page=25', '?per_page=25', 0],
         ['?status=Baik&sort=asc', '?sort=asc', 0],
@@ -468,9 +470,9 @@ test('kemaskini umum hanya mengekalkan status apabila status asal tidak diubah',
     }
 });
 
-test('cap borang tidak dianggap sebagai perubahan maklumat aset', async () => {
+test('cap borang dan penapis pulang tidak dianggap sebagai perubahan maklumat aset', async () => {
     const form = setupForm({ status: 'Baik', originalStatus: 'Baik' });
-    form.entries.push(['asset_version', 'cap-borang']);
+    form.entries.push(['asset_version', 'cap-borang'], ['return_status', 'Baik']);
     const alerts = [];
     initAssetInteractions({ fire: async (options) => { alerts.push(options); } });
 

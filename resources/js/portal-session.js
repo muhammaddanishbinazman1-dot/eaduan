@@ -1,4 +1,8 @@
-// Semak sesi sebelum menunjukkan semula portal yang dipulihkan daripada cache sejarah.
+// Semak sesi selepas log keluar dan sebelum portal lama ditunjukkan semula.
+
+import { initPortalLogoutLoading } from './portal-logout-loading.js';
+
+const logoutSignalKey = 'mdm:portal:logout';
 
 // Pasang kawalan yang menyemak sesi staf apabila pelayar memulihkan halaman lama.
 export function initPortalSessionGuard() {
@@ -8,30 +12,105 @@ export function initPortalSessionGuard() {
 
     if (!checkUrl || !marker || !loginUrl) {
         console.error('Tetapan semakan sesi portal tidak lengkap.');
+        initPortalLogoutLoading(document, window);
         return;
     }
 
     let guard;
     let activeRequest;
+    let restoreLogoutButtons;
+    let submittingLogout = false;
+    let leaving = false;
 
     // Lindungi kandungan portal semasa pengesahan sesi berjalan.
     function hidePage() {
         if (!guard) {
-            guard = document.createElement('div');
+            guard = document.createElement('dialog');
             guard.id = 'portal-session-guard';
-            guard.setAttribute('role', 'status');
+            guard.setAttribute('aria-label', 'Semakan sesi staf');
+            guard.addEventListener('cancel', (event) => event.preventDefault());
             document.body.append(guard);
         }
         guard.textContent = 'Menyemak sesi staf...';
         document.documentElement.classList.add('portal-session-verifying');
+        if (!guard.open) {
+            guard.showModal();
+        }
+    }
+
+    function goToLogin(notifyOtherTabs = false) {
+        if (leaving) {
+            return;
+        }
+        leaving = true;
+        activeRequest?.abort();
+        activeRequest = null;
+        if (notifyOtherTabs) {
+            try {
+                window.localStorage.setItem(logoutSignalKey, marker);
+                window.localStorage.removeItem(logoutSignalKey);
+            } catch {
+                // Tab asal masih boleh keluar jika pelayar menyekat storan.
+            }
+        }
+        window.location.replace(loginUrl);
+    }
+
+    // Kekalkan satu POST dan semak sesi tanpa mengikuti alihan HTML daripada POST itu.
+    async function submitLogout(form, restoreButtons) {
+        submittingLogout = true;
+        restoreLogoutButtons = restoreButtons;
+        const request = new AbortController();
+        const timeout = window.setTimeout(() => request.abort(), 15000);
+        try {
+            await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                credentials: 'same-origin',
+                redirect: 'manual',
+                signal: request.signal,
+            });
+        } catch {
+            // Server mungkin sudah tamatkan sesi walaupun respons tidak sampai.
+        } finally {
+            window.clearTimeout(timeout);
+            submittingLogout = false;
+        }
+        checkSession();
+    }
+
+    function restorePage() {
+        document.documentElement.classList.remove('portal-session-verifying');
+        guard?.close();
+        guard?.remove();
+        guard = null;
+        restoreLogoutButtons?.();
+        restoreLogoutButtons = null;
+    }
+
+    function showGuardAction(message, label, action) {
+        hidePage();
+        guard.textContent = message;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.addEventListener('click', () => {
+            if (!leaving) {
+                action();
+            }
+        });
+        guard.append(button);
+        button.focus();
     }
 
     // Sahkan halaman masih milik sesi asal sebelum memaparkannya atau mengalih ke log masuk.
     async function checkSession() {
-        if (activeRequest) {
+        if (activeRequest || submittingLogout || leaving) {
             return;
         }
-        guard.textContent = 'Menyemak sesi staf...';
+        if (guard) {
+            guard.textContent = 'Menyemak sesi staf...';
+        }
         const request = new AbortController();
         activeRequest = request;
         const timeout = window.setTimeout(() => request.abort(), 15000);
@@ -49,27 +128,24 @@ export function initPortalSessionGuard() {
                 return;
             }
             if (response.status === 401 || response.status === 409) {
-                window.location.replace(loginUrl);
+                goToLogin(response.status === 401 && Boolean(restoreLogoutButtons));
                 return;
             }
             if (response.status !== 204) {
                 throw new Error(`Semakan sesi gagal: ${response.status}`);
             }
 
-            document.documentElement.classList.remove('portal-session-verifying');
-            guard.remove();
-            guard = null;
+            if (restoreLogoutButtons) {
+                showGuardAction('Log keluar belum berjaya. Sesi anda masih aktif.', 'Kembali ke portal', restorePage);
+            } else {
+                restorePage();
+            }
         } catch (error) {
             if (activeRequest !== request) {
                 return;
             }
             console.error('Sesi staf tidak dapat disahkan:', error);
-            guard.textContent = 'Sesi tidak dapat disahkan. Semak sambungan dan cuba lagi.';
-            const retry = document.createElement('button');
-            retry.type = 'button';
-            retry.textContent = 'Cuba lagi';
-            retry.addEventListener('click', checkSession);
-            guard.append(retry);
+            showGuardAction('Sesi tidak dapat disahkan. Semak sambungan dan cuba lagi.', 'Cuba lagi', checkSession);
         } finally {
             window.clearTimeout(timeout);
             if (activeRequest === request) {
@@ -81,14 +157,24 @@ export function initPortalSessionGuard() {
     window.addEventListener('pagehide', () => {
         activeRequest?.abort();
         activeRequest = null;
-        hidePage();
+        document.documentElement.classList.add('portal-session-verifying');
     });
     window.addEventListener('pageshow', (event) => {
         if (event.persisted) {
+            leaving = false;
             hidePage();
             checkSession();
         }
     });
+
+    // Tab lain dengan penanda sesi sama hanya membuka borang log masuk.
+    window.addEventListener('storage', (event) => {
+        if (event.key === logoutSignalKey && event.newValue === marker) {
+            goToLogin();
+        }
+    });
+
+    initPortalLogoutLoading(document, window, submitLogout);
 }
 
 initPortalSessionGuard();

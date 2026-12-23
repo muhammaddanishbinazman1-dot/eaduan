@@ -3,11 +3,17 @@
 <meta name="portal-session-login" content="{{ route('login.form') }}">
 <style>
     html.portal-session-verifying body { visibility: hidden !important; }
-    html.portal-session-verifying #portal-session-guard {
+    html.portal-session-verifying #portal-session-guard[open] {
         visibility: visible !important;
         position: fixed;
         inset: 0;
-        z-index: 2147483647;
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        border: 0;
+        box-sizing: border-box;
         display: grid;
         place-content: center;
         gap: 1rem;
