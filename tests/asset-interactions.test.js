@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { initAssetComplaintOptionLabels, initAssetInteractions, initAssetSubmitLoading, showAssetFeedback } from '../resources/js/asset-interactions.js';
+import { initPortalSearch } from '../resources/js/portal-search.js';
 
 function setupAssetSubmitLoading() {
     const listeners = {};
@@ -128,6 +129,118 @@ test('asset scroll compares equivalent list options without crossing pages or fi
         assert.equal(panel.scrollTop, expected, saved + ' → ' + current);
     }
 });
+
+for (const outcome of ['valid-page', 'still-out-of-range', 'new-search']) {
+    test(`kemas kini langsung Aset pulih dari halaman kosong: ${outcome}`, async (t) => {
+        const originals = { document: globalThis.document, window: globalThis.window, fetch: globalThis.fetch, DOMParser: globalThis.DOMParser, FormData: globalThis.FormData };
+        t.after(() => Object.assign(globalThis, originals));
+        const origin = 'http://localhost';
+        const requests = [];
+        const navigations = [];
+        const events = {};
+        let startRefresh;
+        const list = {
+            id: 'assetResults',
+            innerHTML: 'Senarai asal',
+            dataset: { liveCategory: 'main', livePage: '2' },
+            addEventListener() {},
+            contains: () => false,
+            querySelector: () => null,
+        };
+        const form = {
+            action: '/aset',
+            dataset: {},
+            hasAttribute: (name) => name === 'data-live-search',
+            contains: () => false,
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            addEventListener(name, callback) { events[name] = callback; },
+        };
+        globalThis.document = {
+            visibilityState: 'visible',
+            activeElement: null,
+            querySelector: () => null,
+            querySelectorAll: (selector) => selector === '[data-auto-submit-search]' ? [form] : [],
+            getElementById: () => list,
+            addEventListener() {},
+        };
+        globalThis.window = {
+            location: new URL('/aset?status=Baik&page=2&q=QA', origin),
+            history: { replaceState: (_, __, url) => navigations.push(new URL(url)) },
+            setTimeout(callback) { startRefresh = callback; return 1; },
+            clearTimeout() {},
+        };
+        globalThis.FormData = class {
+            forEach(callback) {
+                callback('Bermasalah', 'status');
+                callback('QA', 'q');
+            }
+        };
+        globalThis.DOMParser = class {
+            parseFromString(content) {
+                const fragment = JSON.parse(content);
+                return { getElementById: () => fragment };
+            }
+        };
+        globalThis.fetch = (url, options) => new Promise((resolve) => {
+            requests.push({
+                url: new URL(url),
+                options,
+                respond(page, lastPage, innerHTML) {
+                    resolve({ ok: true, text: async () => JSON.stringify({
+                        dataset: { livePage: String(page), liveLastPage: String(lastPage) },
+                        innerHTML,
+                    }) });
+                },
+            });
+        });
+        const settle = () => new Promise((resolve) => setImmediate(resolve));
+        const refresh = initPortalSearch(() => assert.fail('Kemas kini latar tidak boleh membuka alert'));
+
+        refresh();
+        startRefresh();
+        requests[0].respond(2, 1, 'Halaman kosong');
+        await settle();
+
+        assert.equal(requests.length, 2);
+        assert.equal(requests[1].url.searchParams.get('page'), '1');
+        assert.equal(requests[1].url.searchParams.get('status'), 'Baik');
+        assert.equal(requests[1].url.searchParams.get('q'), 'QA');
+        assert.equal(requests[1].options.headers['X-Portal-Live-Refresh'], '1');
+        assert.equal(list.innerHTML, 'Senarai asal');
+        assert.deepEqual(navigations, []);
+
+        if (outcome === 'new-search') {
+            events.submit({ preventDefault() {} });
+            assert.equal(requests[1].options.signal.aborted, true);
+            requests[1].respond(1, 1, 'Senarai lama');
+            requests[2].respond(1, 1, 'Carian baharu');
+            await settle();
+            assert.equal(list.innerHTML, 'Carian baharu');
+            assert.equal(navigations.length, 1);
+            assert.equal(navigations[0].searchParams.get('status'), 'Bermasalah');
+            return;
+        }
+
+        if (outcome === 'still-out-of-range') {
+            requests[1].respond(2, 1, 'Halaman masih kosong');
+            await settle();
+            assert.equal(requests.length, 2);
+            assert.equal(list.innerHTML, 'Senarai asal');
+            assert.deepEqual(navigations, []);
+            return;
+        }
+
+        requests[1].respond(1, 1, 'Halaman pertama');
+        await settle();
+        assert.equal(requests.length, 2);
+        assert.equal(list.innerHTML, 'Halaman pertama');
+        assert.equal(list.dataset.livePage, '1');
+        assert.equal(navigations.length, 1);
+        assert.equal(navigations[0].searchParams.has('page'), false);
+        assert.equal(navigations[0].searchParams.get('status'), 'Baik');
+    });
+}
 
 test('label aduan belum selesai hanya muncul pada mobile dan dipulihkan selepas pilihan diganti', (t) => {
     const originals = {

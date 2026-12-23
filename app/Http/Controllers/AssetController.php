@@ -175,17 +175,34 @@ class AssetController extends Controller
             $category === 'maintenance' ? [] : $listOptions
         );
 
-        // Aset yang dikemas kini mungkin terkeluar daripada penapis dan mengosongkan halaman terakhir.
+        // Guna halaman terakhir daripada hasil penapis walaupun tab lain sudah membaca sesi sementara.
         if (
             ! $liveListRefresh
             && ! $request->ajax()
+            && ! $isMaintenanceOverview
+            && ! isset($validated['open_asset'])
+            && ! isset($validated['open_disposal'])
+            && ! isset($validated['goto_license'])
             && $statusFilter !== 'all'
             && $assets->currentPage() > $assets->lastPage()
-            && $request->session()->has('asset_updated')
         ) {
             $parameters = $request->query();
             $parameters['page'] = $assets->lastPage() > 1 ? $assets->lastPage() : null;
-            $request->session()->keep(['success', 'asset_success_title']);
+            // maklum balas Aset melalui alihan tambahan supaya staf masih boleh menyemak hasilnya.
+            $feedbackKeys = array_keys($request->session()->only([
+                'success',
+                'asset_success_title',
+                'errors',
+                '_old_input',
+                'edit_asset_id',
+                'renew_asset_id',
+                'asset_delete_error',
+                'asset_delete_error_title',
+                'asset_disposal_error',
+                'status_updated',
+                'status_error',
+            ]));
+            $request->session()->keep($feedbackKeys);
 
             return redirect()->route('asset.index', $parameters);
         }
@@ -763,10 +780,6 @@ class AssetController extends Controller
 
         if ($data['asset_category'] === 'license') {
             $response->with('asset_success_title', 'Kemaskini Lesen Berjaya');
-        }
-
-        if ($request->integer('return_page', 1) > 1 && $request->filled('return_status')) {
-            $response->with('asset_updated', true);
         }
 
         return $response;

@@ -36,6 +36,7 @@ export async function showAssetFeedback(showSystemAlert, document, validationErr
             await showSystemAlert({
                 target: openDialogs[openDialogs.length - 1] || document.body,
                 icon,
+                ...(icon === 'success' ? { iconColor: '#198754' } : {}),
                 title,
                 text: isValidationError && validationErrors.length > 0
                     ? validationErrors.join('\n')

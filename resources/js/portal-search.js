@@ -92,7 +92,7 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
         };
 
         // Ambil senarai terkini, utamakan permintaan baharu dan kekalkan kawalan carian.
-        const loadResults = async (targetUrl, background = false) => {
+        const loadResults = async (targetUrl, background = false, correctedAssetPage = false) => {
             activeSearch?.abort();
             const request = new AbortController();
             activeSearch = request;
@@ -143,6 +143,25 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                 if (background && (searchTimer || !canRefreshLive())) {
                     liveRefreshPending = true;
                     return;
+                }
+
+                if (background && resultsContainer.id === 'assetResults') {
+                    const page = Number(updatedResults.dataset?.livePage);
+                    const lastPage = Number(updatedResults.dataset?.liveLastPage);
+                    const hasValidPagination = Number.isSafeInteger(page) && page >= 1
+                        && Number.isSafeInteger(lastPage) && lastPage >= 1;
+                    if (correctedAssetPage && !hasValidPagination) {
+                        return;
+                    }
+                    if (hasValidPagination && page > lastPage) {
+                        // Cuba sekali sahaja dan kekalkan senarai lama sementara menunggu halaman yang sah.
+                        if (!correctedAssetPage) {
+                            const correctedUrl = new URL(targetUrl);
+                            correctedUrl.searchParams.set('page', lastPage);
+                            return loadResults(correctedUrl, true, true);
+                        }
+                        return;
+                    }
                 }
 
                 let detailsControls;
@@ -198,6 +217,17 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                     summaryTarget.textContent = updatedSummary.textContent;
                 }
                 if (background) {
+                    if (correctedAssetPage) {
+                        // Ubah nombor halaman sahaja selepas hasil pengganti berjaya dipaparkan.
+                        const currentUrl = new URL(window.location.href);
+                        const page = updatedResults.dataset.livePage;
+                        if (page === '1') {
+                            currentUrl.searchParams.delete('page');
+                        } else {
+                            currentUrl.searchParams.set('page', page);
+                        }
+                        window.history.replaceState(window.history.state, '', currentUrl);
+                    }
                     // Salin nilai ringkasan tanpa menggantikan kawalan kategori aset.
                     document.querySelectorAll('[data-live-search-value]').forEach((value) => {
                         const updatedValue = responseDocument.getElementById(value.id);

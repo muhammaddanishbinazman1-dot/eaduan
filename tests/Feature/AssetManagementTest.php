@@ -3416,6 +3416,81 @@ class AssetManagementTest extends TestCase
         );
     }
 
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_filtered_asset_list_returns_to_a_valid_page_even_after_another_tab_navigates(bool $anotherTabNavigates): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+        for ($number = 1; $number <= 11; $number++) {
+            $this->createAsset(sprintf('QA-%02d', $number));
+        }
+
+        $lastPageUrl = route('asset.index', ['q' => 'QA-', 'page' => 2, 'sort' => 'asc', 'status' => 'Baik']);
+        $this->withSession($this->managerSession())
+            ->put(route('asset.update', 'QA-11'), [
+                'asset_name' => 'Komputer dikemas kini',
+                'asset_type' => 'Desktop',
+                'brand' => 'Dell',
+                'asset_cost' => '3500.00',
+                'asset_status' => 'Dalam Penyelenggaraan',
+                'date_received' => '2026-10-01',
+                'return_q' => 'QA-',
+                'return_page' => 2,
+                'return_sort' => 'asc',
+                'return_status' => 'Baik',
+            ])
+            ->assertRedirect($lastPageUrl.'#asset-row-'.bin2hex('QA-11'));
+
+        if ($anotherTabNavigates) {
+            $this->get(route('staff.dashboard'))->assertOk();
+        }
+
+        $this->get($lastPageUrl, ['X-Portal-Live-Refresh' => '1'])->assertOk()
+            ->assertSee('data-live-last-page="1"', false)
+            ->assertDontSee('Papar  hingga', false);
+        $firstPageUrl = route('asset.index', ['q' => 'QA-', 'sort' => 'asc', 'status' => 'Baik']);
+        $this->get($lastPageUrl)->assertRedirect($firstPageUrl);
+        $list = $this->get($firstPageUrl)->assertViewHas('statusFilter', 'Baik');
+        if (! $anotherTabNavigates) {
+            $list->assertSee('Maklumat aset berjaya dikemaskini.');
+        }
+        $this->assertSame(10, $list->viewData('assets')->count());
+        $this->assertDatabaseHas('asset', ['asset_ID' => 'QA-11', 'asset_status' => 'Dalam Penyelenggaraan']);
+    }
+
+    public function test_asset_validation_feedback_survives_redirect_from_a_stale_filtered_page(): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+        for ($number = 1; $number <= 11; $number++) {
+            $this->createAsset(sprintf('QA-%02d', $number));
+        }
+        DB::table('asset')->where('asset_ID', 'QA-01')->update(['asset_status' => 'Dalam Penyelenggaraan']);
+
+        $lastPageUrl = route('asset.index', ['page' => 2, 'status' => 'Baik']);
+        $this->withSession($this->managerSession())->put(route('asset.update', 'QA-11'), [
+            'asset_name' => '',
+            'asset_type' => 'Desktop',
+            'brand' => 'Dell',
+            'asset_cost' => '3500.00',
+            'asset_status' => 'Baik',
+            'date_received' => '2026-10-01',
+            'return_page' => 2,
+            'return_status' => 'Baik',
+        ])->assertRedirect($lastPageUrl)->assertSessionHasErrors('asset_name');
+        $this->withCookie(config('session.cookie'), session()->getId());
+
+        $firstPageUrl = route('asset.index', ['status' => 'Baik']);
+        $this->get($lastPageUrl)->assertRedirect($firstPageUrl)
+            ->assertSessionHasErrors('asset_name')
+            ->assertSessionHasInput('brand', 'Dell');
+        $this->get($firstPageUrl)->assertViewHas('statusFilter', 'Baik')
+            ->assertViewHas('editAssetId', 'QA-11')
+            ->assertViewHas('errors', static fn ($errors): bool => $errors->has('asset_name'));
+        $this->assertDatabaseHas('asset', ['asset_ID' => 'QA-11', 'brand' => 'Acer']);
+    }
+
     public function test_manager_can_update_asset_without_complaint_or_maintenance_selection(): void
     {
         $this->createAssetTables();

@@ -44,6 +44,7 @@ if (document.body.classList.contains('portal-complaint')) {
         Swal.fire({
             ...complaintAlertOptions,
             icon: 'success',
+            iconColor: '#198754',
             title: 'Aduan Berjaya Dihantar',
             text: complaintSuccess,
         });

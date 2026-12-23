@@ -251,7 +251,12 @@
                     {{-- Guna satu sumber kemas kini bagi setiap senarai untuk mengelakkan permintaan berganda. --}}
                     @fragment('assetResults')
                     <div id="assetResults" data-async-results data-live-category="{{ $category }}"
-                        @if (! $hasAssetSearch) data-live-results @elseif (! $isMaintenanceOverview) data-live-page="{{ $assets->currentPage() }}" @endif>
+                        @if (! $hasAssetSearch)
+                            data-live-results
+                        @elseif (! $isMaintenanceOverview)
+                            data-live-page="{{ $assets->currentPage() }}"
+                            @if ($statusFilter !== 'all') data-live-last-page="{{ $assets->lastPage() }}" @endif
+                        @endif>
                     @if ($isMaintenanceOverview)
                         @include('asset.maintenance-overview')
                     @else
@@ -658,7 +663,7 @@
                     {{-- Ringkasan rekod dan pagination kompak seperti kawalan halaman rujukan. --}}
                     <div class="record-pagination-bar">
                         <div class="asset-pagination-summary">
-                            @if ($assets->total() > 0)
+                            @if ($assets->count() > 0)
                                 <p class="record-pagination-summary">
                                     Papar {{ $assets->firstItem() }} hingga {{ $assets->lastItem() }}
                                     daripada {{ $assets->total() }} jumlah keseluruhan rekod
