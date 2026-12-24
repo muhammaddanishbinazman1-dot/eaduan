@@ -178,11 +178,13 @@
                                             data-staff-detail="staff-detail-{{ $staff->Staff_ID }}"
                                             aria-haspopup="dialog" aria-controls="staff-detail-{{ $staff->Staff_ID }}">
                                             <span class="staff-mobile-identity">
-                                                <strong>{{ $staff->Staff_Name }}</strong>
+                                                <strong class="staff-mobile-name">
+                                                    <span>{{ str_pad((string) ($senaraiStaff->firstItem() + $loop->index), 2, '0', STR_PAD_LEFT) }}</span>
+                                                    <span>{{ $staff->Staff_Name }}</span>
+                                                </strong>
                                                 <span>{{ $staff->Staff_Position ?: $staff->Staff_Role }}</span>
                                             </span>
                                             <span class="staff-mobile-meta">
-                                                <span>ID {{ str_pad($staff->Staff_ID, 2, '0', STR_PAD_LEFT) }}</span>
                                                 <span class="staff-mobile-status" data-active="{{ $staff->Staff_Status === 'Aktif' ? 'true' : 'false' }}">{{ $staff->Staff_Status }}</span>
                                             </span>
                                             <span class="staff-mobile-detail">Lihat maklumat <span aria-hidden="true">›</span></span>

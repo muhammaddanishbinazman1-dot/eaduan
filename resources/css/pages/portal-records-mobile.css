@@ -2,7 +2,18 @@
     display: none;
 }
 
+.maintenance-overview-table .maintenance-number-mobile {
+    display: none;
+}
+
 @media (max-width: 700px) {
+    .maintenance-overview-table .maintenance-number-desktop {
+        display: none;
+    }
+
+    .maintenance-overview-table .maintenance-number-mobile {
+        display: inline;
+    }
     .portal-records-mobile {
         --record-card-padding: 12px;
         --record-card-radius: 12px;
@@ -200,8 +211,39 @@
     }
 
     /* Butiran teknikal dan kos kekal dalam dialog aset yang boleh dibuka daripada kad. */
-    .asset-page table[role="table"] .asset-detail-trigger > td:not([data-card-field], [data-label="Kod aset"]) {
+    .asset-page table[role="table"] .asset-detail-trigger
+        > td:not([data-card-field], [data-label="Kod aset"], [data-label="Bil."]) {
         display: none;
+    }
+
+    /* Letak nombor di kiri dan kekalkan nama di tengah kad. */
+    .portal-records-mobile :is(.asset-detail-trigger, .report-table tbody tr):has(> td[data-label="Bil."]) {
+        grid-template-columns: minmax(2.5rem, 1fr) minmax(0, max-content) minmax(2.5rem, 1fr);
+        column-gap: 0;
+    }
+
+    .portal-records-mobile :is(.asset-detail-trigger, .report-table tbody tr):has(> td[data-label="Bil."])
+        > td:not([data-label="Bil."], [data-card-field="title"]),
+    .portal-records-mobile .asset-detail-trigger:has(> td[data-label="Bil."])::after {
+        grid-column: 1 / -1;
+    }
+
+    .portal-records-mobile :is(.asset-detail-trigger, .report-table tbody tr) > td[data-label="Bil."] {
+        grid-area: 1 / 1;
+        justify-self: start;
+        color: var(--portal-navy);
+        font-weight: 700;
+    }
+
+    .portal-records-mobile :is(.asset-detail-trigger, .report-table tbody tr):has(> td[data-label="Bil."])
+        > [data-card-field="title"] {
+        grid-column: 2;
+        min-width: 0;
+        text-align: center;
+    }
+
+    .portal-records-mobile :is(.asset-detail-trigger, .report-table tbody tr) > td[data-label="Bil."]::before {
+        content: none;
     }
 
     .portal-records-mobile table[role="table"] [data-card-field="title"]::before {
@@ -515,10 +557,6 @@
     }
 
     /* Ringkaskan kad laporan dan asingkan tindakan daripada maklumat rekod. */
-    .report-page .report-table[role="table"] tbody td[data-label="Bil."] {
-        display: none;
-    }
-
     .report-page .report-table[role="table"] tbody td[data-label="Tindakan"] {
         padding-top: 8px;
         border-top: 1px solid var(--portal-border);

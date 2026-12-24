@@ -2692,8 +2692,14 @@ class AssetManagementTest extends TestCase
         $response->assertSee('id="maintenance-ringan-page-jump-input"', false);
         $response->assertSee('aria-label="Halaman pertama Penyelenggaraan Berat"', false);
         $response->assertSee('aria-label="Halaman terakhir Penyelenggaraan Ringan"', false);
-        $this->assertMatchesRegularExpression('/<td role="cell" data-label="Bil\\.">11<\\/td>\\s*<td role="cell" data-label="Kod aset">ICT-0011<\\/td>/', $response->getContent());
-        $this->assertMatchesRegularExpression('/<td role="cell" data-label="Bil\\.">1<\\/td>\\s*<td role="cell" data-label="Kod aset">ICT-0001<\\/td>/', $response->getContent());
+        $this->assertMatchesRegularExpression(
+            '/<span class="maintenance-number-desktop">11<\/span>\s*<span class="maintenance-number-mobile">11<\/span>\s*<\/td>\s*<td role="cell" data-label="Kod aset">ICT-0011<\/td>/',
+            $response->getContent(),
+        );
+        $this->assertMatchesRegularExpression(
+            '/<span class="maintenance-number-desktop">1<\/span>\s*<span class="maintenance-number-mobile">01<\/span>\s*<\/td>\s*<td role="cell" data-label="Kod aset">ICT-0001<\/td>/',
+            $response->getContent(),
+        );
 
         $customGroups = $this->get(route('asset.index', [
             'category' => 'maintenance', 'sort' => 'desc', 'per_page' => 25, 'page_ringan' => 1,

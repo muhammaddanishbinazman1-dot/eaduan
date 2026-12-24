@@ -151,6 +151,21 @@
         text-align: center;
     }
 
+    .staff-page .staff-mobile-name {
+        display: grid;
+        grid-template-columns: minmax(2.5rem, 1fr) minmax(0, max-content) minmax(2.5rem, 1fr);
+        align-items: start;
+    }
+
+    .staff-page .staff-mobile-name > :first-child {
+        justify-self: start;
+    }
+
+    .staff-page .staff-mobile-name > :last-child {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
     .staff-page .staff-mobile-meta,
     .staff-page .staff-mobile-detail {
         display: flex;

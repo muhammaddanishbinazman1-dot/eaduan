@@ -20,9 +20,13 @@
                 @forelse ($paginator as $asset)
                     @php
                         $dialogId = 'maintenance-'.$type.'-'.bin2hex($asset->asset_ID);
+                        $rowNumber = ($paginator->firstItem() ?? 1) + $loop->index;
                     @endphp
                     <tr role="row" class="asset-detail-trigger" data-detail-dialog="{{ $dialogId }}" tabindex="0" aria-label="Buka maklumat {{ $label }} untuk {{ $asset->asset_name }}" aria-haspopup="dialog" aria-controls="{{ $dialogId }}">
-                        <td role="cell" data-label="Bil.">{{ ($paginator->firstItem() ?? 1) + $loop->index }}</td>
+                        <td role="cell" data-label="Bil.">
+                            <span class="maintenance-number-desktop">{{ $rowNumber }}</span>
+                            <span class="maintenance-number-mobile">{{ str_pad((string) $rowNumber, 2, '0', STR_PAD_LEFT) }}</span>
+                        </td>
                         <td role="cell" data-label="Kod aset">{{ $asset->asset_ID }}</td>
                         <td role="cell" data-label="Nama aset" data-card-field="title">{{ $asset->asset_name }}</td>
                         <td role="cell" data-label="Jenis aset">{{ $asset->asset_type }}</td>
