@@ -112,7 +112,7 @@
                             <table class="complaint-table" role="table" aria-label="Senarai aduan ICT">
                                 <thead role="rowgroup">
                                     <tr role="row">
-                                        <th role="columnheader" scope="col" class="complaint-number" aria-sort="{{ $sortDirection === 'desc' ? 'descending' : 'ascending' }}">Bil.</th>
+                                        <th role="columnheader" scope="col" class="complaint-number">Bil.</th>
                                         <th role="columnheader" scope="col" class="complaint-title-column">Tajuk aduan</th>
                                         <th role="columnheader" scope="col" class="complaint-table-wide">Kod aset</th>
                                         <th role="columnheader" scope="col" class="complaint-table-wide">Tarikh aduan</th>
@@ -168,7 +168,7 @@
                                         data-mobile-asset-url="{{ $mobileAssetUrl }}"
                                     >
                                         <th role="rowheader" scope="row" class="complaint-number">
-                                            <a class="complaint-asset-link" href="{{ $assetDetailsUrl }}">{{ $complaintNumber }}</a>
+                                            <a class="complaint-asset-link" href="{{ $assetDetailsUrl }}">{{ str_pad((string) ($complaints->firstItem() + $loop->index), 2, '0', STR_PAD_LEFT) }}</a>
                                         </th>
                                         <td role="cell" class="card-title" data-card-field="title">{{ $complaint->c_title }}</td>
                                         <td role="cell" class="complaint-table-wide">

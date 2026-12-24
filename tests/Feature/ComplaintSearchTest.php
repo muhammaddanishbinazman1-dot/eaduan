@@ -55,8 +55,10 @@ class ComplaintSearchTest extends TestCase
                 'X-Portal-Live-Refresh' => '1',
             ])
             ->assertOk()
-            ->assertSee('aria-sort="descending"', false)
-            ->assertSeeInOrder(['id="aduan-43"', 'id="aduan-42"'], false);
+            ->assertSeeInOrder([
+              'id="aduan-43"', '>01</a>',
+              'id="aduan-42"', '>02</a>',
+            ], false);
     }
 
     public function test_complaint_list_uses_only_the_latest_maintenance_for_the_same_asset(): void
@@ -217,8 +219,8 @@ class ComplaintSearchTest extends TestCase
         $response->assertSee('data-mobile-asset-url="'.e($mobileAssetUrl).'"', false);
         $response->assertSee('data-mobile-asset-url="'.e($mobileAssetUrlWithoutMaintenance).'"', false);
         $response->assertSee('<table class="complaint-table"', false);
-        $response->assertSee('aria-sort="ascending">Bil.</th>', false);
-        $response->assertSee('>42</a>', false);
+        $response->assertSee('class="complaint-number">Bil.</th>', false);
+        $response->assertSee('href="'.$escapedAssetUrl.'">01</a>', false);
         $response->assertSee('aria-controls="butiran-aduan-42"', false);
         $response->assertSee('aria-haspopup="dialog"', false);
         $response->assertSee('id="butiran-aduan-42"', false);
@@ -502,13 +504,13 @@ class ComplaintSearchTest extends TestCase
                 '/<option value="desc"\s+selected(?:="selected")?>Menurun<\/option>/',
                 $firstPageResponse->getContent()
             );
-            $firstPageResponse->assertSee('aria-sort="descending">Bil.</th>', false);
         }
 
         $secondPageResponse = $this->withSession($session)
             ->get(route('complaint.index', $filters + ['page' => 2]));
 
         $secondPageResponse->assertSeeText('Papar 11 hingga 11 daripada 11 jumlah keseluruhan rekod');
+        $secondPageResponse->assertSee('>11</a>', false);
         $this->assertSame($sort === 'desc' ? 44 : 54, (int) $secondPageResponse->viewData('complaints')->first()->c_ID);
         $secondPageResponse->assertSeeText('2 daripada 2 halaman');
         $secondPageResponse->assertSee('aria-label="Halaman sebelumnya"', false);

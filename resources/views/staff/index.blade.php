@@ -130,7 +130,7 @@
                         <table class="staff-table">
                             <thead>
                                 <tr>
-                                    <th>ID:</th>
+                                    <th scope="col">Bil.</th>
                                     <th>Nama:</th>
                                     <th>Jawatan:</th>
                                     <th>Akses:</th>
@@ -144,7 +144,7 @@
                                 @forelse ($senaraiStaff as $staff)
                                     {{-- Seluruh baris boleh dibuka, termasuk menggunakan papan kekunci. --}}
                                     <tr class="staff-record staff-detail-trigger" data-staff-detail="staff-detail-{{ $staff->Staff_ID }}" tabindex="0" aria-label="Buka maklumat {{ $staff->Staff_Name }}" aria-haspopup="dialog" aria-controls="staff-detail-{{ $staff->Staff_ID }}">
-                                        <td>{{ str_pad($staff->Staff_ID, 2, '0', STR_PAD_LEFT) }}</td>
+                                        <td>{{ str_pad((string) ($senaraiStaff->firstItem() + $loop->index), 2, '0', STR_PAD_LEFT) }}</td>
                                         <td>{{ $staff->Staff_Name }}</td>
                                         <td>{{ $staff->Staff_Position ?: '—' }}</td>
                                         <td>{{ $staff->Staff_Role }}</td>
