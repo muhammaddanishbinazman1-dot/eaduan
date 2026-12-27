@@ -31,6 +31,251 @@ class AssetDialogData
         return [$paginator, $pageOptions];
     }
 
+    /** Sediakan pilihan rekod penyelenggaraan yang digunakan oleh borang kemas kini aset. */
+    public function maintenanceRecordOptions(Collection $maintenanceRecordsByAsset): Collection
+    {
+        return $maintenanceRecordsByAsset->map(
+            fn ($records) => $records->map(
+                fn ($record) => collect($record)->only([
+                    'm_ID',
+                    'c_ID',
+                    'm_date',
+                    'm_cost',
+                    'previous_m_total',
+                    'estimated_m_cost',
+                    'm_status',
+                    'staff_review',
+                    'scheduled_date',
+                    'c_title',
+                ])->all()
+            )
+        );
+    }
+
+    /** Sediakan pilihan kod aduan bagi dialog aset. */
+    public function complaintOptions(
+        Collection $maintenanceRecordsByAsset,
+        string $category
+    ): Collection {
+        return $maintenanceRecordsByAsset->map(
+            fn ($records) => $records
+                ->filter(
+                    fn ($record) => $record->c_ID !== null
+                        && ($category !== 'maintenance' || $record->m_type === 'berat')
+                )
+                ->unique('c_ID')
+                ->sortByDesc('c_ID')
+                ->values()
+        );
+    }
+
+    public function prepareAssets(
+        LengthAwarePaginator $assets,
+        array $complaintSelections,
+        array $detailComplaintSelections,
+        Collection $maintenanceRecordsByAsset,
+        Collection $statusRecordsByAsset,
+        string $category,
+        array $assetIdsWithComplaints,
+    ): void {
+        $assets->getCollection()->each(function ($asset) use (
+            $complaintSelections,
+            $detailComplaintSelections,
+            $maintenanceRecordsByAsset,
+            $statusRecordsByAsset,
+            $category,
+            $assetIdsWithComplaints
+        ): void {
+            $selectedComplaintId = $complaintSelections[$asset->asset_ID] ?? 'all';
+            $asset->complaint_filter = $selectedComplaintId;
+            $asset->selected_complaint_status = null;
+            $asset->has_complaints = in_array($asset->asset_ID, $assetIdsWithComplaints, true);
+            $matchingRecords = $maintenanceRecordsByAsset->get($asset->asset_ID)
+                ?? $statusRecordsByAsset->get($asset->asset_ID, collect());
+            $asset->staff_review = null;
+            $asset->staff_review_by = null;
+            $asset->staff_review_author = null;
+            $asset->selected_complaint_title = null;
+            $asset->selected_complaint_reporter = null;
+            $asset->selected_complaint_department = null;
+            $asset->selected_complaint_description = null;
+            $asset->selected_complaint_date = null;
+            $fallbackStatus = $asset->asset_status === 'Dilupuskan'
+                ? $asset->asset_status
+                : ($category === 'network'
+                    ? ($asset->hardware_status ?? $asset->asset_status)
+                    : $asset->asset_status);
+            $latestComplaintRecord = $asset->latest_complaint_id === null
+                ? null
+                : $matchingRecords
+                    ->filter(fn ($record) => (int) $record->c_ID === (int) $asset->latest_complaint_id)
+                    ->sortByDesc('m_ID')
+                    ->first();
+            $latestComplaintRecords = $matchingRecords
+                ->sortByDesc('m_ID')
+                ->unique('c_ID')
+                ->values();
+            $openComplaintRecords = $latestComplaintRecords
+                ->filter(fn ($record) => ($record->m_status ?? 'Baru') !== 'Selesai');
+            $latestOpenComplaintRecord = $openComplaintRecords
+                ->sortByDesc(fn ($record) => [(int) $record->c_ID, (int) $record->m_ID])
+                ->first();
+
+            $asset->display_status = $asset->asset_status === 'Dilupuskan'
+                ? 'Dilupuskan'
+                : ($openComplaintRecords->unique('c_ID')->count() >= 2
+                    ? 'Bermasalah'
+                    : ($asset->latest_complaint_id !== null
+                    ? $this->assetOperations->generalAssetStatusFromMaintenance(
+                        ($latestOpenComplaintRecord ?? $latestComplaintRecord)?->m_status
+                    )
+                    : $fallbackStatus));
+
+            $this->prepareComplaintDetails(
+                $asset,
+                $detailComplaintSelections[$asset->asset_ID] ?? 'all',
+                $matchingRecords,
+                $category,
+            );
+
+            $this->prepareAssetListComplaint($asset, $selectedComplaintId, $matchingRecords, $category);
+        });
+    }
+
+    /**
+     * Bahagikan pilihan aduan dalam dialog dan pulihkan pilihan asal selepas ralat.
+     *
+     * @return array{0: array<string, LengthAwarePaginator>, 1: Collection, 2: Collection}
+     */
+    public function paginateComplaintOptions(
+        Collection $complaintOptionsByAsset,
+        Collection $maintenanceRecordOptionsByAsset,
+        Collection $pagedDialogs,
+        Collection $deferredDialogs,
+        array $detailComplaintSelections,
+        ?string $detailAssetId,
+        ?string $editAssetId,
+        array $validated
+    ): array {
+        $detailComplaintPages = [];
+
+        foreach ($pagedDialogs->diff($deferredDialogs) as $assetId) {
+            $options = $complaintOptionsByAsset->get($assetId, collect());
+            $selected = $detailComplaintSelections[$assetId] ?? 'all';
+
+            [$detailComplaintPages[$assetId], $pageOptions] = $this->paginateComplaints(
+                $options,
+                $selected,
+                (string) $assetId === $detailAssetId
+                    ? (int) ($validated['detail_page'] ?? 0)
+                    : 0
+            );
+
+            $complaintOptionsByAsset->put($assetId, $pageOptions);
+
+            if ((string) $assetId !== $editAssetId) {
+                $editRecords = $maintenanceRecordOptionsByAsset->get($assetId, collect());
+                $maintenanceRecordOptionsByAsset->put(
+                    $assetId,
+                    $editRecords->where('c_ID', $selected)->values()
+                );
+            }
+        }
+
+        return [
+            $detailComplaintPages,
+            $complaintOptionsByAsset,
+            $maintenanceRecordOptionsByAsset,
+        ];
+    }
+
+    /**
+     * Sediakan kos, status dan tarikh untuk aduan yang dipilih pada baris senarai aset.
+     *
+     * @param  Collection<int, object>  $matchingRecords
+     */
+    public function prepareAssetListComplaint(
+        object $asset,
+        string $selectedComplaintId,
+        Collection $matchingRecords,
+        string $category,
+    ): void {
+        if ($selectedComplaintId === 'all') {
+            $asset->maintenance_cost = $asset->asset_m_grandtotal;
+            $asset->maintenance_date = null;
+            $asset->scheduled_date = null;
+            $asset->maintenance_complaint_id = null;
+
+            return;
+        }
+
+        $selectedRecords = $matchingRecords
+            ->filter(
+                fn ($record) => (string) $record->c_ID === $selectedComplaintId
+                    && ($category !== 'maintenance' || $record->m_type === 'berat')
+            );
+
+        $hasEnteredMaintenanceCost = $selectedRecords->contains(
+            fn ($record) => $record->m_cost !== null
+        );
+
+        $asset->maintenance_cost = $hasEnteredMaintenanceCost
+            ? $selectedRecords->sum('m_cost')
+            : null;
+
+        $asset->maintenance_complaint_id = (int) $selectedComplaintId;
+
+        $selectedMaintenanceRecord = $selectedRecords
+            ->sortByDesc('m_ID')
+            ->first();
+
+        $asset->selected_complaint_status =
+            $selectedMaintenanceRecord?->m_status ?? 'Baru';
+
+        $asset->staff_review = $selectedMaintenanceRecord?->staff_review;
+        $asset->staff_review_by = $selectedMaintenanceRecord?->staff_review_by;
+        $asset->staff_review_author =
+            $selectedMaintenanceRecord?->staff_review_author;
+        $asset->selected_complaint_title =
+            $selectedMaintenanceRecord?->c_title;
+        $asset->selected_complaint_reporter =
+            $selectedMaintenanceRecord?->complaint_reporter;
+        $asset->selected_complaint_department =
+            $selectedMaintenanceRecord?->complaint_department;
+        $asset->selected_complaint_position =
+            $selectedMaintenanceRecord?->complaint_position;
+        $asset->selected_complaint_damage_date =
+            $selectedMaintenanceRecord?->complaint_damage_date;
+        $asset->selected_complaint_description =
+            $selectedMaintenanceRecord?->complaint_description;
+        $asset->selected_complaint_date =
+            $selectedMaintenanceRecord?->complaint_date;
+        $asset->selected_previous_m_total =
+            $selectedMaintenanceRecord?->displayed_previous_m_total;
+        $asset->selected_estimated_m_cost =
+            $selectedMaintenanceRecord?->estimated_m_cost;
+
+        $selectedMaintenanceStatus =
+            $selectedMaintenanceRecord->m_status ?? 'Baru';
+
+        if (! in_array($category, ['network', 'server'], true)) {
+            $asset->display_status =
+                $this->assetOperations->statusFromSingleComplaint(
+                    $selectedMaintenanceStatus
+                );
+        }
+
+        $asset->maintenance_date = $selectedRecords
+            ->filter(fn ($record) => $record->m_date !== null)
+            ->sortByDesc('m_ID')
+            ->first()?->m_date;
+
+        $asset->scheduled_date = $selectedRecords
+            ->filter(fn ($record) => $record->scheduled_date !== null)
+            ->sortByDesc('m_ID')
+            ->first()?->scheduled_date;
+    }
+
     /**
      * Sediakan paparan dialog aset berdasarkan aduan yang dipilih dalam dialog.
      *

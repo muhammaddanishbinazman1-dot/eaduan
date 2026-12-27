@@ -425,47 +425,13 @@ class AssetIndexQuery
             )
             ->orderBy('a.asset_ID', $sortDirection);
 
-        // Cari halaman aset sasaran mengikut susunan senarai sebelum membuka dialog.
-        $before = $sortDirection === 'asc' ? '<' : '>';
-        $targetAssetId = $validated['open_disposal'] ?? $validated['open_asset']
-            ?? ($category === 'license' ? ($validated['goto_license'] ?? null) : null);
-        $targetPage = null;
-
-        if (
-            $targetAssetId !== null
-            && in_array($category, ['main', 'network', 'server', 'license'], true)
-        ) {
-            $targetAsset = (clone $assetQuery)
-                ->where('a.asset_ID', $targetAssetId)
-                ->first(['a.asset_ID', 'nw.network_ID']);
-
-            if ($targetAsset !== null) {
-                $assetsBeforeTargetQuery = clone $assetQuery;
-
-                if ($category === 'network') {
-                    // Padankan kedudukan NULL dan pemutus seri dengan ORDER BY bagi kedua-dua arah.
-                    $networkId = $targetAsset->network_ID;
-                    $assetsBeforeTargetQuery->where(function (Builder $query) use ($networkId, $targetAsset, $before, $sortDirection): void {
-                        $query->where(fn (Builder $tie) => $tie->where('nw.network_ID', $networkId)
-                            ->where('a.asset_ID', $before, $targetAsset->asset_ID));
-
-                        if ($networkId === null && $sortDirection === 'desc') {
-                            $query->orWhereNotNull('nw.network_ID');
-                        }
-                        if ($networkId !== null) {
-                            $query->orWhere('nw.network_ID', $before, $networkId);
-                            if ($sortDirection === 'asc') {
-                                $query->orWhereNull('nw.network_ID');
-                            }
-                        }
-                    });
-                } else {
-                    $assetsBeforeTargetQuery->where('a.asset_ID', $before, $targetAsset->asset_ID);
-                }
-
-                $targetPage = intdiv($assetsBeforeTargetQuery->count(), $assetsPerPage) + 1;
-            }
-        }
+        $targetPage = $this->targetPage(
+            $assetQuery,
+            $category,
+            $sortDirection,
+            $assetsPerPage,
+            $validated
+        );
 
         // Bawa filter bersama pautan pagination.
         return $assetQuery->paginate($assetsPerPage, ['*'], 'page', $targetPage)
@@ -476,5 +442,73 @@ class AssetIndexQuery
                 'complaint_id' => $complaintSelections !== [] ? $complaintSelections : null,
                 ...$listOptions,
             ]));
+    }
+
+    /** Cari halaman aset sasaran mengikut susunan senarai sebelum membuka dialog. */
+    private function targetPage(
+        Builder $assetQuery,
+        string $category,
+        string $sortDirection,
+        int $assetsPerPage,
+        array $validated
+    ): ?int {
+        $targetAssetId = $validated['open_disposal'] ?? $validated['open_asset']
+            ?? ($category === 'license' ? ($validated['goto_license'] ?? null) : null);
+
+        if (
+            $targetAssetId === null
+            || ! in_array($category, ['main', 'network', 'server', 'license'], true)
+        ) {
+            return null;
+        }
+
+        $targetAsset = (clone $assetQuery)
+            ->where('a.asset_ID', $targetAssetId)
+            ->first(['a.asset_ID', 'nw.network_ID']);
+
+        if ($targetAsset === null) {
+            return null;
+        }
+
+        $before = $sortDirection === 'asc' ? '<' : '>';
+        $assetsBeforeTargetQuery = clone $assetQuery;
+
+        if ($category === 'network') {
+            // Kekalkan kedudukan NULL dan pemutus seri dengan ORDER BY bagi kedua-dua arah.
+            $networkId = $targetAsset->network_ID;
+
+            $assetsBeforeTargetQuery->where(function (Builder $query) use (
+                $networkId,
+                $targetAsset,
+                $before,
+                $sortDirection
+            ): void {
+                $query->where(
+                    fn (Builder $tie) => $tie
+                        ->where('nw.network_ID', $networkId)
+                        ->where('a.asset_ID', $before, $targetAsset->asset_ID)
+                );
+
+                if ($networkId === null && $sortDirection === 'desc') {
+                    $query->orWhereNotNull('nw.network_ID');
+                }
+
+                if ($networkId !== null) {
+                    $query->orWhere('nw.network_ID', $before, $networkId);
+
+                    if ($sortDirection === 'asc') {
+                        $query->orWhereNull('nw.network_ID');
+                    }
+                }
+            });
+        } else {
+            $assetsBeforeTargetQuery->where(
+                'a.asset_ID',
+                $before,
+                $targetAsset->asset_ID
+            );
+        }
+
+        return intdiv($assetsBeforeTargetQuery->count(), $assetsPerPage) + 1;
     }
 }

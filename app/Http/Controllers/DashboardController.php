@@ -5,6 +5,7 @@
 namespace App\Http\Controllers;
 
 use App\Queries\AssetVisibility;
+use App\Queries\NotificationPanelQuery;
 use App\Services\AssetOperations;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
@@ -12,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 class DashboardController extends Controller
 {
     /** Kira ringkasan dashboard menggunakan status terkini bagi setiap aduan. */
-    public function index()
+    public function index(NotificationPanelQuery $notificationPanelQuery)
     {
         $staff = DB::table('staff')
             ->where('Staff_ID', session('Staff_ID'))
@@ -61,7 +62,7 @@ class DashboardController extends Controller
                     )');
             });
 
-        return view('dashboard', array_merge(NotificationController::forStaff(session('Staff_ID')), [
+        return view('dashboard', array_merge($notificationPanelQuery->forStaff(session('Staff_ID')), [
             'staffName' => $staffName,
             'staffRole' => $staff->Staff_Role ?? '—',
             'jumlahAduan' => (int) $statusCounts->jumlah_aduan,

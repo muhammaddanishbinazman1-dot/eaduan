@@ -4,6 +4,7 @@ import { readAssetEditValues } from './asset-interactions.js';
 import { canEditAssetComplaint } from './asset-edit-dialog.js';
 import { kawalJenisAset, kawalLesen, kawalMedanPelayan, kawalStatusPerkakasan, setEditAssetSubUnit } from './asset-form-fields.js';
 import { initAssetLicenseRenewal, syncAssetEditExpiration } from './asset-license-form.js';
+import { populateMaintenanceRecordOptions } from './asset-maintenance-record-options.js';
 import {
     kawalPenyelenggaraan, statusAsetDaripadaStatusAduan, syncComplaintStatusLabels, syncComplaintStatusOptions,
     syncMaintenanceRequirements, syncMaintenanceStatusOptions,
@@ -190,45 +191,8 @@ export function initAssetForms({ oldInput, editAssetId }, Swal) {
         }
 
         function muatPilihanRekodPenyelenggaraan(button) {
-            const maintenanceRecords = JSON.parse(button.dataset.maintenanceRecords || '[]');
-            const hint = document.getElementById('editMaintenanceHint');
-            const maintenanceRecordField = document.getElementById('editMaintenanceRecordField');
-            const complaintFilter = button.dataset.complaintFilter;
-            const selectedComplaint = maintenanceRecords.find(function (record) {
-                return String(record.c_ID) === complaintFilter;
-            });
-            const selectedComplaintCode =
-                document.getElementById('editSelectedComplaintCode');
-
-            editMaintenanceRecord.replaceChildren(new Option('Pilih kod aduan', ''));
-            editMaintenanceRecord.disabled = maintenanceRecords.length === 0;
-            maintenanceRecordField.hidden = complaintFilter !== 'all';
-            selectedComplaintCode.hidden =
-                complaintFilter === 'all' || !selectedComplaint;
-            selectedComplaintCode.textContent = selectedComplaint
-                ? `Kod aduan: AD-${String(selectedComplaint.c_ID).padStart(4, '0')} — ${selectedComplaint.c_title}`
-                : '';
-            hint.hidden = complaintFilter !== 'all';
-            hint.textContent = maintenanceRecords.length === 0
-                ? 'Tiada kod aduan untuk aset ini.'
-                : complaintFilter === 'all'
-                    ? 'Pilih kod aduan untuk mengemas kini tarikh dan kos penyelenggaraan.'
-                    : 'Kod aduan yang dipilih pada jadual akan dikemas kini.';
-
-            maintenanceRecords.forEach(function (record) {
-                const option = new Option(
-                    `AD-${String(record.c_ID).padStart(4, '0')} — ${record.c_title}`,
-                    record.m_ID
-                );
-
-                option.dataset.maintenanceDate = record.m_date || '';
-                option.dataset.maintenanceCost = record.m_cost ?? '';
-                option.dataset.estimatedMaintenanceCost = record.estimated_m_cost ?? '';
-                option.dataset.maintenanceStatus = record.m_status || 'Baru';
-                option.dataset.scheduledDate = record.scheduled_date || '';
-                option.dataset.maintenanceReview = record.staff_review || '';
-                editMaintenanceRecord.add(option);
-            });
+            const { maintenanceRecords, complaintFilter, selectedComplaint } =
+                populateMaintenanceRecordOptions(button, editMaintenanceRecord);
 
             [editAssetStatus, editHardwareStatus].forEach(function (statusSelect) {
                 Array.from(statusSelect.options).forEach(function (option) {

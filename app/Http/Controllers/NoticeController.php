@@ -12,7 +12,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class NoticeController extends Controller
@@ -20,39 +19,6 @@ class NoticeController extends Controller
     private const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png'];
 
     private const PDF_MIME_TYPE = 'application/pdf';
-
-    /** Sediakan kiraan belum dibaca dan senarai ringkas notis untuk panel portal. */
-    public static function forStaff($staffId): array
-    {
-        return [
-            'jumlahNotice' => DB::table('staff_notice')
-                ->where('Staff_ID', $staffId)
-                ->where('isRead', 'Belum Dibaca')
-                ->count(),
-
-            'senaraiNotice' => DB::table('staff_notice as sn')
-                ->join('notice as n', 'n.Notice_ID', '=', 'sn.Notice_ID')
-                ->where('sn.Staff_ID', $staffId)
-                ->select(
-                    'sn.Notice_ID',
-                    'sn.isRead',
-                    'n.Notice_name as Notice_title',
-                    'n.Notice_Description as Notice_desc',
-                    'n.Notice_type',
-                    'n.Notice_date as notice_date'
-                )
-                ->orderByDesc('n.Notice_date')
-                ->orderByDesc('n.Notice_ID')
-                ->limit(15)
-                ->get()
-                ->map(static function (object $notice): object {
-                    $notice->Notice_title = Str::words($notice->Notice_title, 30);
-                    $notice->Notice_desc = Str::words($notice->Notice_desc, 20);
-
-                    return $notice;
-                }),
-        ];
-    }
 
     /** Tandakan semua notis penerima semasa sebagai dibaca, termasuk yang berada di luar panel. */
     public function markAllAsRead(Request $request): RedirectResponse|Response

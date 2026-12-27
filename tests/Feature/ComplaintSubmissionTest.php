@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Events\StaffNotificationUpdated;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -13,6 +14,62 @@ use Tests\TestCase;
 
 class ComplaintSubmissionTest extends TestCase
 {
+    public function test_failed_notification_insert_rolls_back_complaint_and_asset_changes(): void
+    {
+        $this->createComplaintTables();
+        DB::table('asset')->insert([
+            'asset_ID' => 'ICT-1001',
+            'asset_name' => 'Komputer pejabat',
+            'asset_status' => 'Baik',
+        ]);
+        Schema::drop('notification');
+        Event::fake([StaffNotificationUpdated::class]);
+
+        $this->from(route('complaint.form'))->post(route('complaint.store'), [
+            'Nama' => 'Pengadu Ujian',
+            'department' => 'Jabatan Perbendaharaan',
+            'c_reporter_position' => 'Pegawai Ujian',
+            'c_damage_date' => '2026-11-01',
+            'c_title' => 'Aduan ujian',
+            'c_description' => 'Masalah komputer.',
+            'asset_ID' => 'ICT-1001',
+        ])->assertRedirect(route('complaint.form'))->assertSessionHasErrors('system');
+
+        $this->assertDatabaseCount('complaint', 0);
+        $this->assertDatabaseCount('maintenance', 0);
+        $this->assertDatabaseHas('asset', ['asset_ID' => 'ICT-1001', 'asset_status' => 'Baik']);
+        Event::assertNotDispatched(StaffNotificationUpdated::class);
+    }
+
+    public function test_new_complaint_updates_asset_even_when_status_is_already_problematic(): void
+    {
+        $this->createComplaintTables();
+        DB::table('asset')->insert([
+            'asset_ID' => 'ICT-1001',
+            'asset_name' => 'Komputer pejabat',
+            'asset_status' => 'Bermasalah',
+        ]);
+        $assetUpdates = 0;
+        DB::listen(function (QueryExecuted $query) use (&$assetUpdates): void {
+            if (preg_match('/^update ["`]?asset["`]? set/i', $query->sql)) {
+                $assetUpdates++;
+            }
+        });
+
+        $this->post(route('complaint.store'), [
+            'Nama' => 'Pengadu Ujian',
+            'department' => 'Jabatan Perbendaharaan',
+            'c_reporter_position' => 'Pegawai Ujian',
+            'c_damage_date' => '2026-11-01',
+            'c_title' => 'Aduan ujian',
+            'c_description' => 'Masalah komputer.',
+            'asset_ID' => 'ICT-1001',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(1, $assetUpdates);
+        $this->assertDatabaseHas('asset', ['asset_ID' => 'ICT-1001', 'asset_status' => 'Bermasalah']);
+    }
+
     #[TestWith([150, true])]
     #[TestWith([151, false])]
     public function test_complaint_description_enforces_the_150_character_limit(int $length, bool $accepted): void

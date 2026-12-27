@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -12,6 +13,28 @@ use Tests\TestCase;
 
 class ComplaintStatusUpdateTest extends TestCase
 {
+    public function test_maintenance_update_does_not_rewrite_unchanged_asset_status(): void
+    {
+        $this->createStatusTables();
+        $this->createAssetWithMaintenanceRecords([
+            ['c_ID' => 1, 'm_status' => 'Dalam Proses Penyelenggaraan'],
+            ['c_ID' => 2, 'm_status' => 'Baru'],
+        ], 'Bermasalah');
+
+        $assetUpdates = 0;
+        DB::listen(function (QueryExecuted $query) use (&$assetUpdates): void {
+            if (preg_match('/^update ["`]?asset["`]? set/i', $query->sql)) {
+                $assetUpdates++;
+            }
+        });
+
+        $this->updateComplaintStatus(1, 'Dalam Proses Gantian')->assertSessionHasNoErrors();
+
+        $this->assertSame(0, $assetUpdates);
+        $this->assertDatabaseHas('maintenance', ['c_ID' => 1, 'm_status' => 'Dalam Proses Gantian']);
+        $this->assertDatabaseHas('asset', ['asset_ID' => 'ICT-2001', 'asset_status' => 'Bermasalah']);
+    }
+
     public function test_status_update_endpoint_is_owned_by_the_asset_section(): void
     {
         $this->assertFalse(Route::has('complaint.status.update'));

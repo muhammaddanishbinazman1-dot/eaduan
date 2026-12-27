@@ -71,6 +71,12 @@ class AssetDetailsQuery
             });
     }
 
+    public function assetIdsWithComplaints(LengthAwarePaginator $assets): array
+    {
+        return DB::table('complaint')->whereIn('asset_ID', $assets->getCollection()->pluck('asset_ID'))
+            ->distinct()->pluck('asset_ID')->all();
+    }
+
     /** Ambil rekod penyelenggaraan dan kira kos terdahulu bagi aduan yang dipilih. */
     public function maintenanceRecords(LengthAwarePaginator $assets, array $selections, Collection $deferredAssets): Collection
     {

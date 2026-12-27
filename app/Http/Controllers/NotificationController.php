@@ -4,67 +4,18 @@
 
 namespace App\Http\Controllers;
 
-use App\Queries\AssetVisibility;
-use Illuminate\Database\Query\Builder;
+use App\Queries\NotificationPanelQuery;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class NotificationController extends Controller
 {
-    /** Ambil kiraan belum dibaca, senarai notifikasi dan ringkasan notis bagi seorang staf. */
-    public static function forStaff($staffId): array
-    {
-        $visibleNotifications = self::visibleNotifications($staffId);
-
-        $notifikasi = [
-            'jumlahNotification' => (clone $visibleNotifications)
-                ->whereNull('sn.read_at')
-                ->count(),
-
-            'senaraiNotification' => $visibleNotifications
-                ->select(
-                    'sn.Notification_ID',
-                    'sn.read_at',
-                    'n.Notification_title',
-                    'n.Notification_desc',
-                    'n.notification_date',
-                    'n.c_ID'
-                )
-                ->orderByDesc('n.notification_date')
-                ->limit(100)
-                ->get()
-                ->map(static function (object $notification): object {
-                    $notification->Notification_desc = Str::words($notification->Notification_desc, 20);
-
-                    return $notification;
-                }),
-
-        ];
-
-        return array_merge($notifikasi, NoticeController::forStaff($staffId));
-    }
-
-    /** Sembunyikan notifikasi aset yang dipadam daripada panel dan kiraan staf. */
-    private static function visibleNotifications(int|string $staffId): Builder
-    {
-        return DB::table('staff_notification as sn')
-            ->join('notification as n', 'n.Notification_ID', '=', 'sn.Notification_ID')
-            ->where('sn.Staff_ID', $staffId)
-            ->whereNotExists(static function (Builder $asset): void {
-                $asset->selectRaw('1')->from('asset')
-                    ->whereColumn('asset.asset_ID', 'n.asset_ID')
-                    ->where('asset.asset_status', AssetVisibility::DELETED_STATUS);
-            });
-    }
-
     /** Pulangkan kiraan dan HTML panel dalam JSON untuk kemas kini tanpa muat semula halaman. */
-    public function feed()
+    public function feed(NotificationPanelQuery $notificationPanelQuery)
     {
-
-        $data = self::forStaff(session('Staff_ID'));
+        $data = $notificationPanelQuery->forStaff(session('Staff_ID'));
 
         return response()->json([
             'jumlahNotification' => $data['jumlahNotification'],
@@ -93,14 +44,14 @@ class NotificationController extends Controller
     }
 
     /** Sahkan notifikasi milik staf semasa sebelum menanda baca dan membuka rekod berkaitan. */
-    public function markAsRead(Request $request, string $notification): RedirectResponse
+    public function markAsRead(Request $request, string $notification, NotificationPanelQuery $notificationPanelQuery): RedirectResponse
     {
         $recipient = DB::table('staff_notification')
             ->where('staff_notification.Staff_ID', $request->session()->get('Staff_ID'))
             ->where('staff_notification.Notification_ID', $notification);
 
         // Sahkan pemilikan sebelum membaca destinasi, termasuk notifikasi yang sudah dibaca.
-        $notificationDetails = self::visibleNotifications($request->session()->get('Staff_ID'))
+        $notificationDetails = $notificationPanelQuery->visibleNotifications($request->session()->get('Staff_ID'))
             ->where('sn.Notification_ID', $notification)
             ->first(['n.c_ID', 'n.asset_ID']);
         abort_if($notificationDetails === null, 404);

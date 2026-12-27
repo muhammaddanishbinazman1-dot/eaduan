@@ -8,6 +8,65 @@ import { initAssetLicenseRenewal, syncAssetEditExpiration } from '../resources/j
 import { canEditAssetComplaint } from '../resources/js/asset-edit-dialog.js';
 import { setEditAssetSubUnit } from '../resources/js/asset-form-fields.js';
 import { syncComplaintStatusLabels, syncComplaintStatusOptions, syncMaintenanceRequirements, syncMaintenanceStatusOptions } from '../resources/js/asset-maintenance-form.js';
+import { populateMaintenanceRecordOptions } from '../resources/js/asset-maintenance-record-options.js';
+
+test('pilihan rekod penyelenggaraan mengekalkan maklumat aduan dan keadaan kosong', (t) => {
+    const originalDocument = globalThis.document;
+    const originalOption = globalThis.Option;
+    const fields = {
+        editMaintenanceHint: {},
+        editMaintenanceRecordField: {},
+        editSelectedComplaintCode: {},
+    };
+    globalThis.document = { getElementById: (id) => fields[id] };
+    globalThis.Option = class {
+        constructor(text, value) {
+            this.text = text;
+            this.value = String(value);
+            this.dataset = new Proxy({}, {
+                set(target, key, value) { target[key] = String(value); return true; },
+            });
+        }
+    };
+    t.after(() => {
+        if (originalDocument === undefined) delete globalThis.document;
+        else globalThis.document = originalDocument;
+        if (originalOption === undefined) delete globalThis.Option;
+        else globalThis.Option = originalOption;
+    });
+
+    const select = {
+        options: [],
+        replaceChildren(option) { this.options = [option]; },
+        add(option) { this.options.push(option); },
+    };
+    const button = {
+        dataset: {
+            complaintFilter: '12',
+            maintenanceRecords: JSON.stringify([{
+                c_ID: 12, m_ID: 4, c_title: 'Skrin', m_cost: 0,
+                estimated_m_cost: null, m_status: 'Akan dijadualkan', scheduled_date: '2026-11-02',
+            }]),
+        },
+    };
+    const result = populateMaintenanceRecordOptions(button, select);
+    assert.equal(result.selectedComplaint.m_ID, 4);
+    assert.equal(select.options[1].text, 'AD-0012 — Skrin');
+    assert.equal(select.options[1].dataset.maintenanceCost, '0');
+    assert.equal(select.options[1].dataset.estimatedMaintenanceCost, '');
+    assert.equal(select.options[1].dataset.scheduledDate, '2026-11-02');
+    assert.equal(fields.editSelectedComplaintCode.textContent, 'Kod aduan: AD-0012 — Skrin');
+    assert.equal(fields.editMaintenanceRecordField.hidden, true);
+
+    button.dataset.complaintFilter = 'all';
+    button.dataset.maintenanceRecords = '[]';
+    populateMaintenanceRecordOptions(button, select);
+    assert.equal(select.disabled, true);
+    assert.equal(select.options.length, 1);
+    assert.equal(fields.editMaintenanceRecordField.hidden, false);
+    assert.equal(fields.editSelectedComplaintCode.hidden, true);
+    assert.equal(fields.editMaintenanceHint.textContent, 'Tiada kod aduan untuk aset ini.');
+});
 
 test('pilihan status aduan mengikut peringkat dan label aset dipulihkan dalam mod umum', () => {
     const options = ['Baru', 'Akan dijadualkan', 'Dalam Proses Penyelenggaraan', 'Dalam Proses Gantian', 'Selesai', 'Dilupuskan']

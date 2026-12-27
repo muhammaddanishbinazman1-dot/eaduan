@@ -447,6 +447,28 @@ class GeneratedReportTest extends TestCase
             ->assertSee('<td class="field-number">7.</td><td class="field-label">Tarikh</td><td class="field-colon">:</td><td class="field-value">Tidak direkodkan</td>', false);
     }
 
+    public function test_blank_generator_panel_ignores_asset_and_complaint_selection(): void
+    {
+        $this->createTables();
+        $this->seedData();
+        $parameters = [
+            'form_type' => 'KEW.PA-10(Kosong)',
+            'asset_id' => 'PC1',
+            'complaint_id' => 1,
+        ];
+        $this->withSession(['Staff_ID' => 1, 'last_activity' => time()]);
+
+        $panel = $this->get(route('report.index', $parameters), [
+            'X-Report-Fragment' => 'reportGenerator',
+        ])->assertOk()->viewData('panel');
+
+        $this->assertTrue($panel['isBlankForm']);
+        $this->assertNull($panel['assetId']);
+        $this->assertNull($panel['complaintId']);
+        $this->assertNull($panel['details']);
+        $this->assertTrue($panel['complaints']->isEmpty());
+    }
+
     public function test_report_list_sorts_and_limits_records_without_changing_the_generator_selection(): void
     {
         $this->createTables();

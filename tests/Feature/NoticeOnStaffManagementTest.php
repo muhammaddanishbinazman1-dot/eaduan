@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Events\StaffNotificationUpdated;
-use App\Http\Controllers\NotificationController;
+use App\Queries\NotificationPanelQuery;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -1121,7 +1121,7 @@ class NoticeOnStaffManagementTest extends TestCase
             ]);
         }
 
-        $data = NotificationController::forStaff(1);
+        $data = $this->app->make(NotificationPanelQuery::class)->forStaff(1);
         $this->assertStringContainsString('Tandakan semua notifikasi dibaca (1)', view('partials.itemnotif', $data)->render());
         $this->assertStringContainsString('Tandakan semua notis dibaca (1)', view('partials.itemnotice', $data)->render());
 

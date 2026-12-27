@@ -4,6 +4,7 @@
 
 namespace App\Services;
 
+use App\Queries\AssetStatusQuery;
 use App\Queries\AssetVisibility;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -11,6 +12,8 @@ use Illuminate\Validation\ValidationException;
 
 class AssetOperations
 {
+    public function __construct(private AssetStatusQuery $assetStatusQuery) {}
+
     public const DISPOSAL_BLOCKED_MESSAGE = 'Aset tidak boleh dilupuskan selagi semua aduan belum selesai.';
 
     private const ALLOWED_STATUS_TRANSITIONS = [
@@ -1100,55 +1103,11 @@ class AssetOperations
             return;
         }
 
-        /* Aduan terbuka masih menentukan status aset. */
-        $openMaintenanceQuery = DB::table('maintenance as m')
-            ->join('complaint as c', function ($join): void {
-                $join->on('c.c_ID', '=', 'm.c_ID')
-                    ->on('c.asset_ID', '=', 'm.asset_ID');
-            })
-            ->where('m.asset_ID', $assetId)
-            ->whereNotNull('m.c_ID')
-            ->whereRaw(
-                'm.m_ID = (
-                    SELECT MAX(latest_m.m_ID)
-                    FROM maintenance as latest_m
-                    WHERE latest_m.asset_ID = m.asset_ID
-                        AND latest_m.c_ID = m.c_ID
-                )'
-            )
-            ->where(function ($query): void {
-                $query->whereNull('m.m_status')
-                    ->orWhere('m.m_status', '!=', 'Selesai');
-            });
+        $assetStatus = $this->assetStatusQuery->fromComplaints($assetId, requireComplaintId: true);
 
-        $openComplaintCount = (clone $openMaintenanceQuery)->distinct()->count('m.c_ID');
-        $maintenance = $openMaintenanceQuery->orderByDesc('m.c_ID')
-            ->orderByDesc('m.m_ID')
-            ->first(['m.m_status']);
-
-        if ($maintenance === null) {
-            $latestComplaintId = DB::table('complaint')
-                ->where('asset_ID', $assetId)
-                ->max('c_ID');
-
-            if ($latestComplaintId === null) {
-                return;
-            }
-
-            $maintenance = DB::table('maintenance')
-                ->where('asset_ID', $assetId)
-                ->where('c_ID', $latestComplaintId)
-                ->orderByDesc('m_ID')
-                ->first(['m_status']);
-
-            if ($maintenance === null) {
-                return;
-            }
+        if ($assetStatus === null) {
+            return;
         }
-
-        $assetStatus = $openComplaintCount >= 2
-            ? 'Bermasalah'
-            : $this->generalAssetStatusFromMaintenance($maintenance->m_status);
 
         if ($assetStatus !== $asset->asset_status) {
             DB::table('asset')
@@ -1172,13 +1131,7 @@ class AssetOperations
     /** Tukar status penyelenggaraan umum kepada label status dalam daftar aset. */
     public function generalAssetStatusFromMaintenance(?string $maintenanceStatus): string
     {
-        return match ($maintenanceStatus ?? 'Baru') {
-            'Dalam Proses Penyelenggaraan' => 'Dalam Penyelenggaraan',
-            'Dalam Proses Gantian' => 'Dalam Gantian',
-            'Selesai' => 'Baik',
-            'Dilupuskan' => 'Dilupuskan',
-            default => 'Bermasalah',
-        };
+        return $this->assetStatusQuery->generalStatus($maintenanceStatus);
     }
 
     /** Tukar status satu aduan kepada status aset untuk paparan dalam konteks aduan itu. */

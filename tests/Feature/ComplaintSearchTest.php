@@ -56,8 +56,8 @@ class ComplaintSearchTest extends TestCase
             ])
             ->assertOk()
             ->assertSeeInOrder([
-              'id="aduan-43"', '>01</a>',
-              'id="aduan-42"', '>02</a>',
+                'id="aduan-43"', '>01</a>',
+                'id="aduan-42"', '>02</a>',
             ], false);
     }
 
@@ -580,6 +580,26 @@ class ComplaintSearchTest extends TestCase
             ->assertOk();
 
         $this->assertSame(10, $response->viewData('complaints')->perPage());
+    }
+
+    #[TestWith([42])]
+    #[TestWith([999])]
+    public function test_notification_target_clears_search_and_status_filters(int $complaintId): void
+    {
+        $this->createSearchTables();
+        $this->createSearchData();
+
+        $response = $this->withSession(['Staff_ID' => 1, 'last_activity' => time()])
+            ->get(route('complaint.index', [
+                'goto' => $complaintId,
+                'q' => 'tiada hasil',
+                'status' => 'completed',
+            ]))->assertOk();
+
+        $this->assertSame('', $response->viewData('carian'));
+        $this->assertSame('all', $response->viewData('statusFilter'));
+        $this->assertSame(2, $response->viewData('complaints')->total());
+        $this->assertSame(1, $response->viewData('complaints')->currentPage());
     }
 
     #[TestWith([108, null])]
