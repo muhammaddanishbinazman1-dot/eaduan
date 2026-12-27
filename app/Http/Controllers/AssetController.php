@@ -16,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
@@ -342,112 +343,14 @@ class AssetController extends Controller
                     )
                     : $fallbackStatus));
 
-            $asset->detail_display_status = $asset->display_status;
-            $detailComplaintId = $detailComplaintSelections[$asset->asset_ID]
-                ?? 'all';
-            $asset->detail_complaint_filter = $detailComplaintId;
-            $asset->detail_maintenance_cost = $asset->asset_m_grandtotal;
-            $asset->detail_selected_complaint_status = null;
-            $asset->detail_selected_complaint_title = null;
-            $asset->detail_selected_complaint_reporter = null;
-            $asset->detail_selected_complaint_department = null;
-            $asset->detail_selected_complaint_position = null;
-            $asset->detail_selected_complaint_damage_date = null;
-            $asset->detail_selected_complaint_description = null;
-            $asset->detail_selected_complaint_date = null;
-            $asset->detail_selected_previous_m_total = null;
-            $asset->detail_selected_estimated_m_cost = null;
-            $asset->detail_maintenance_date = null;
-            $asset->detail_scheduled_date = null;
-
-            if ($detailComplaintId !== 'all') {
-                $detailRecords = $matchingRecords
-                    ->filter(fn ($record) => (string) $record->c_ID === $detailComplaintId
-                        && ($category !== 'maintenance' || $record->m_type === 'berat'));
-                $detailMaintenanceRecord = $detailRecords
-                    ->sortByDesc('m_ID')
-                    ->first();
-                $hasEnteredDetailMaintenanceCost = $detailRecords->contains(
-                    fn ($record) => $record->m_cost !== null
-                );
-
-                $asset->detail_maintenance_cost = $hasEnteredDetailMaintenanceCost
-                    ? $detailRecords->sum('m_cost')
-                    : null;
-                $asset->detail_selected_complaint_status = $detailMaintenanceRecord?->m_status ?? 'Baru';
-                $asset->detail_selected_complaint_title = $detailMaintenanceRecord?->c_title;
-                $asset->detail_selected_complaint_reporter = $detailMaintenanceRecord?->complaint_reporter;
-                $asset->detail_selected_complaint_department = $detailMaintenanceRecord?->complaint_department;
-                $asset->detail_selected_complaint_position = $detailMaintenanceRecord?->complaint_position;
-                $asset->detail_selected_complaint_damage_date = $detailMaintenanceRecord?->complaint_damage_date;
-                $asset->detail_selected_complaint_description = $detailMaintenanceRecord?->complaint_description;
-                $asset->detail_selected_complaint_date = $detailMaintenanceRecord?->complaint_date;
-                $asset->detail_selected_previous_m_total = $detailMaintenanceRecord?->displayed_previous_m_total;
-                $asset->detail_selected_estimated_m_cost = $detailMaintenanceRecord?->estimated_m_cost;
-                $asset->detail_maintenance_date = $detailRecords
-                    ->filter(fn ($record) => $record->m_date !== null)
-                    ->sortByDesc('m_ID')
-                    ->first()?->m_date;
-                $asset->detail_scheduled_date = $detailRecords
-                    ->filter(fn ($record) => $record->scheduled_date !== null)
-                    ->sortByDesc('m_ID')
-                    ->first()?->scheduled_date;
-                if (! in_array($category, ['network', 'server'], true)) {
-                    $asset->detail_display_status = $this->assetOperations->statusFromSingleComplaint(
-                        $asset->detail_selected_complaint_status
-                    );
-                }
-            }
-
-            if ($selectedComplaintId === 'all') {
-                $asset->maintenance_cost = $asset->asset_m_grandtotal;
-                $asset->maintenance_date = null;
-                $asset->scheduled_date = null;
-                $asset->maintenance_complaint_id = null;
-
-                return;
-            }
-
-            // Bila kod aduan dipilih, ambil butiran yang sepadan sahaja.
-            $selectedRecords = $matchingRecords
-                ->filter(fn ($record) => (string) $record->c_ID === $selectedComplaintId
-                    && ($category !== 'maintenance' || $record->m_type === 'berat'));
-
-            $hasEnteredMaintenanceCost = $selectedRecords->contains(
-                fn ($record) => $record->m_cost !== null
+            $this->prepareAssetComplaintDetails(
+                $asset,
+                $detailComplaintSelections[$asset->asset_ID] ?? 'all',
+                $matchingRecords,
+                $category,
             );
 
-            $asset->maintenance_cost = $hasEnteredMaintenanceCost
-            ? $selectedRecords->sum('m_cost') : null;
-            $asset->maintenance_complaint_id = (int) $selectedComplaintId;
-            $selectedMaintenanceRecord = $selectedRecords
-                ->sortByDesc('m_ID')
-                ->first();
-            $asset->selected_complaint_status = $selectedMaintenanceRecord?->m_status ?? 'Baru';
-            $asset->staff_review = $selectedMaintenanceRecord?->staff_review;
-            $asset->staff_review_by = $selectedMaintenanceRecord?->staff_review_by;
-            $asset->staff_review_author = $selectedMaintenanceRecord?->staff_review_author;
-            $asset->selected_complaint_title = $selectedMaintenanceRecord?->c_title;
-            $asset->selected_complaint_reporter = $selectedMaintenanceRecord?->complaint_reporter;
-            $asset->selected_complaint_department = $selectedMaintenanceRecord?->complaint_department;
-            $asset->selected_complaint_position = $selectedMaintenanceRecord?->complaint_position;
-            $asset->selected_complaint_damage_date = $selectedMaintenanceRecord?->complaint_damage_date;
-            $asset->selected_complaint_description = $selectedMaintenanceRecord?->complaint_description;
-            $asset->selected_complaint_date = $selectedMaintenanceRecord?->complaint_date;
-            $asset->selected_previous_m_total = $selectedMaintenanceRecord?->displayed_previous_m_total;
-            $asset->selected_estimated_m_cost = $selectedMaintenanceRecord?->estimated_m_cost;
-            $selectedMaintenanceStatus = $selectedMaintenanceRecord->m_status ?? 'Baru';
-            if (! in_array($category, ['network', 'server'], true)) {
-                $asset->display_status = $this->assetOperations->statusFromSingleComplaint($selectedMaintenanceStatus);
-            }
-            $asset->maintenance_date = $selectedRecords
-                ->filter(fn ($record) => $record->m_date !== null)
-                ->sortByDesc('m_ID')
-                ->first()?->m_date;
-            $asset->scheduled_date = $selectedRecords
-                ->filter(fn ($record) => $record->scheduled_date !== null)
-                ->sortByDesc('m_ID')
-                ->first()?->scheduled_date;
+            $this->prepareAssetListComplaint($asset, $selectedComplaintId, $matchingRecords, $category);
         });
 
         $newAssetStatuses = self::NEW_ASSET_STATUSES;
@@ -510,6 +413,135 @@ class AssetController extends Controller
             ->with('editAssetId', session('edit_asset_id'));
 
         return $liveListRefresh ? $view->fragments() : $view;
+    }
+
+    /**
+     * Sediakan paparan dialog aset berdasarkan aduan yang dipilih dalam dialog.
+     *
+     * @param  Collection<int, object>  $matchingRecords
+     */
+    private function prepareAssetComplaintDetails(
+        object $asset,
+        string $detailComplaintId,
+        Collection $matchingRecords,
+        string $category,
+    ): void {
+        $asset->detail_display_status = $asset->display_status;
+        $asset->detail_complaint_filter = $detailComplaintId;
+        $asset->detail_maintenance_cost = $asset->asset_m_grandtotal;
+        $asset->detail_selected_complaint_status = null;
+        $asset->detail_selected_complaint_title = null;
+        $asset->detail_selected_complaint_reporter = null;
+        $asset->detail_selected_complaint_department = null;
+        $asset->detail_selected_complaint_position = null;
+        $asset->detail_selected_complaint_damage_date = null;
+        $asset->detail_selected_complaint_description = null;
+        $asset->detail_selected_complaint_date = null;
+        $asset->detail_selected_previous_m_total = null;
+        $asset->detail_selected_estimated_m_cost = null;
+        $asset->detail_maintenance_date = null;
+        $asset->detail_scheduled_date = null;
+
+        if ($detailComplaintId !== 'all') {
+            $detailRecords = $matchingRecords
+                ->filter(fn ($record) => (string) $record->c_ID === $detailComplaintId
+                    && ($category !== 'maintenance' || $record->m_type === 'berat'));
+            $detailMaintenanceRecord = $detailRecords
+                ->sortByDesc('m_ID')
+                ->first();
+            $hasEnteredDetailMaintenanceCost = $detailRecords->contains(
+                fn ($record) => $record->m_cost !== null
+            );
+
+            $asset->detail_maintenance_cost = $hasEnteredDetailMaintenanceCost
+                ? $detailRecords->sum('m_cost')
+                : null;
+            $asset->detail_selected_complaint_status = $detailMaintenanceRecord?->m_status ?? 'Baru';
+            $asset->detail_selected_complaint_title = $detailMaintenanceRecord?->c_title;
+            $asset->detail_selected_complaint_reporter = $detailMaintenanceRecord?->complaint_reporter;
+            $asset->detail_selected_complaint_department = $detailMaintenanceRecord?->complaint_department;
+            $asset->detail_selected_complaint_position = $detailMaintenanceRecord?->complaint_position;
+            $asset->detail_selected_complaint_damage_date = $detailMaintenanceRecord?->complaint_damage_date;
+            $asset->detail_selected_complaint_description = $detailMaintenanceRecord?->complaint_description;
+            $asset->detail_selected_complaint_date = $detailMaintenanceRecord?->complaint_date;
+            $asset->detail_selected_previous_m_total = $detailMaintenanceRecord?->displayed_previous_m_total;
+            $asset->detail_selected_estimated_m_cost = $detailMaintenanceRecord?->estimated_m_cost;
+            $asset->detail_maintenance_date = $detailRecords
+                ->filter(fn ($record) => $record->m_date !== null)
+                ->sortByDesc('m_ID')
+                ->first()?->m_date;
+            $asset->detail_scheduled_date = $detailRecords
+                ->filter(fn ($record) => $record->scheduled_date !== null)
+                ->sortByDesc('m_ID')
+                ->first()?->scheduled_date;
+            if (! in_array($category, ['network', 'server'], true)) {
+                $asset->detail_display_status = $this->assetOperations->statusFromSingleComplaint(
+                    $asset->detail_selected_complaint_status
+                );
+            }
+        }
+    }
+
+    /**
+     * Sediakan kos, status dan tarikh untuk aduan yang dipilih pada baris senarai aset.
+     *
+     * @param  Collection<int, object>  $matchingRecords
+     */
+    private function prepareAssetListComplaint(
+        object $asset,
+        string $selectedComplaintId,
+        Collection $matchingRecords,
+        string $category,
+    ): void {
+        if ($selectedComplaintId === 'all') {
+            $asset->maintenance_cost = $asset->asset_m_grandtotal;
+            $asset->maintenance_date = null;
+            $asset->scheduled_date = null;
+            $asset->maintenance_complaint_id = null;
+
+            return;
+        }
+
+        // Bila kod aduan dipilih, ambil butiran yang sepadan sahaja.
+        $selectedRecords = $matchingRecords
+            ->filter(fn ($record) => (string) $record->c_ID === $selectedComplaintId
+                && ($category !== 'maintenance' || $record->m_type === 'berat'));
+
+        $hasEnteredMaintenanceCost = $selectedRecords->contains(
+            fn ($record) => $record->m_cost !== null
+        );
+
+        $asset->maintenance_cost = $hasEnteredMaintenanceCost
+            ? $selectedRecords->sum('m_cost') : null;
+        $asset->maintenance_complaint_id = (int) $selectedComplaintId;
+        $selectedMaintenanceRecord = $selectedRecords
+            ->sortByDesc('m_ID')
+            ->first();
+        $asset->selected_complaint_status = $selectedMaintenanceRecord?->m_status ?? 'Baru';
+        $asset->staff_review = $selectedMaintenanceRecord?->staff_review;
+        $asset->staff_review_by = $selectedMaintenanceRecord?->staff_review_by;
+        $asset->staff_review_author = $selectedMaintenanceRecord?->staff_review_author;
+        $asset->selected_complaint_title = $selectedMaintenanceRecord?->c_title;
+        $asset->selected_complaint_reporter = $selectedMaintenanceRecord?->complaint_reporter;
+        $asset->selected_complaint_department = $selectedMaintenanceRecord?->complaint_department;
+        $asset->selected_complaint_position = $selectedMaintenanceRecord?->complaint_position;
+        $asset->selected_complaint_damage_date = $selectedMaintenanceRecord?->complaint_damage_date;
+        $asset->selected_complaint_description = $selectedMaintenanceRecord?->complaint_description;
+        $asset->selected_complaint_date = $selectedMaintenanceRecord?->complaint_date;
+        $asset->selected_previous_m_total = $selectedMaintenanceRecord?->displayed_previous_m_total;
+        $asset->selected_estimated_m_cost = $selectedMaintenanceRecord?->estimated_m_cost;
+        $selectedMaintenanceStatus = $selectedMaintenanceRecord->m_status ?? 'Baru';
+        if (! in_array($category, ['network', 'server'], true)) {
+            $asset->display_status = $this->assetOperations->statusFromSingleComplaint($selectedMaintenanceStatus);
+        }
+        $asset->maintenance_date = $selectedRecords
+            ->filter(fn ($record) => $record->m_date !== null)
+            ->sortByDesc('m_ID')
+            ->first()?->m_date;
+        $asset->scheduled_date = $selectedRecords
+            ->filter(fn ($record) => $record->scheduled_date !== null)
+            ->sortByDesc('m_ID')
+            ->first()?->scheduled_date;
     }
 
     /** Semak permintaan tukar status aduan dan terangkan hasil tindakan kepada staf. */

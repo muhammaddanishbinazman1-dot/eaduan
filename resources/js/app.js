@@ -11,7 +11,7 @@ import { initNoticeAttachments } from './notice-attachments.js';
 import { initPortalSearch } from './portal-search.js';
 import { initComplaintDetails } from './complaint-details.js';
 import { initPortalSubmitLoading } from './portal-submit-loading.js';
-import { initAssetComplaintOptionLabels, initAssetInteractions, readAssetEditValues, showAssetFeedback } from './asset-interactions.js';
+import { initAssetComplaintOptionLabels, initAssetInteractions, readAssetEditValues, restoreAssetListPosition, showAssetFeedback } from './asset-interactions.js';
 import { initReportAnalysis, initReportRows } from './report/index.js';
 import { createSystemAlertQueue } from './system-alerts.js';
 
@@ -26,6 +26,7 @@ window.showSystemAlert = showSystemAlert;
 window.showAssetFeedback = showAssetFeedback;
 // Skrip dialog Blade menggunakan pembacaan borang yang sama seperti semakan sebelum penghantaran.
 window.readAssetEditValues = readAssetEditValues;
+window.restoreAssetListPosition = restoreAssetListPosition;
 
 showLoginAlerts(Swal);
 

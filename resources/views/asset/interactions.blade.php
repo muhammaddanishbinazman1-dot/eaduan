@@ -152,50 +152,8 @@
         assetDialogToRestore.showModal();
     }
 
-// Samakan tetapan default senarai aset dengan controller sebelum membandingkan URL.
-function normalizeAssetListPositionUrl(value) {
-    const url = new URL(value, window.location.origin);
-    const defaults = {
-        category: 'main',
-        q: '',
-        status: 'all',
-        sort: 'asc',
-        per_page: '10',
-        page: '1',
-    };
-
-    for (const [name, defaultValue] of Object.entries(defaults)) {
-        const values = url.searchParams.getAll(name);
-        if (values.length === 1 && values[0] === defaultValue) {
-            url.searchParams.delete(name);
-        }
-    }
-    url.searchParams.sort();
-    return url.origin + url.pathname + url.search;
-}
-
 window.addEventListener('load', function () {
-    try {
-        const savedPosition = sessionStorage.getItem(assetScrollStorageKey);
-
-        if (!savedPosition) {
-            return;
-        }
-        sessionStorage.removeItem(assetScrollStorageKey);
-
-        const position = JSON.parse(savedPosition);
-        const currentUrl = normalizeAssetListPositionUrl(window.location.href);
-        const isRecent = Date.now() - position.savedAt < 60000;
-
-        if (isRecent && normalizeAssetListPositionUrl(position.url) === currentUrl) {
-            if (assetScrollPanel && Number.isFinite(position.panelY)) {
-                assetScrollPanel.scrollTop = position.panelY;
-            }
-            window.scrollTo(0, position.y);
-        }
-    } catch (error) {
-        // Abaikan kedudukan lama yang rosak atau tidak dapat dibaca.
-    }
+    window.restoreAssetListPosition?.(window, assetScrollPanel, assetScrollStorageKey);
 });
 
 document.addEventListener('DOMContentLoaded', async function () {

@@ -26,7 +26,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('maintenance_status_history', function (Blueprint $table): void {
-            $table->dropColumn(['change_type', 'm_date_from', 'm_date_to', 'm_cost_from', 'm_cost_to']);
+            $table->dropColumn(['change_type', 'm_date_from', 'm_date_to', 'm_cost-from', 'm_cost_to']);
         });
     }
 };

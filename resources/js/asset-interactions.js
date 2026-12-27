@@ -2,6 +2,54 @@
 
 import { scheduleSubmitRecovery } from './submit-recovery.js';
 
+// Samakan pilihan default senarai supaya URL yang setara dianggap halaman yang sama.
+function normalizeAssetListPositionUrl(value, origin) {
+    const url = new URL(value, origin);
+    const defaults = {
+        category: 'main',
+        q: '',
+        status: 'all',
+        sort: 'asc',
+        per_page: '10',
+        page: '1',
+    };
+
+    for (const [name, defaultValue] of Object.entries(defaults)) {
+        const values = url.searchParams.getAll(name);
+        if (values.length === 1 && values[0] === defaultValue) {
+            url.searchParams.delete(name);
+        }
+    }
+
+    url.searchParams.sort();
+    return url.origin + url.pathname + url.search;
+}
+
+// Pulihkan skrol sekali sahaja apabila senarai yang sama dimuatkan semula.
+export function restoreAssetListPosition(browser, panel, storageKey) {
+    try {
+        const savedPosition = browser.sessionStorage.getItem(storageKey);
+        if (!savedPosition) {
+            return;
+        }
+        browser.sessionStorage.removeItem(storageKey);
+
+        const position = JSON.parse(savedPosition);
+        const { href, origin } = browser.location;
+        const currentUrl = normalizeAssetListPositionUrl(href, origin);
+        const isRecent = Date.now() - position.savedAt < 60000;
+
+        if (isRecent && normalizeAssetListPositionUrl(position.url, origin) === currentUrl) {
+            if (panel && Number.isFinite(position.panelY)) {
+                panel.scrollTop = position.panelY;
+            }
+            browser.scrollTo(0, position.y);
+        }
+    } catch {
+        // Abaikan kedudukan lama yang rosak atau tidak dapat dibaca.
+    }
+}
+
 // Papar hasil tindakan melalui SweetAlert2 dan pulihkan mesej teks jika alert gagal.
 export async function showAssetFeedback(showSystemAlert, document, validationErrors = []) {
     const feedback = [

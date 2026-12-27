@@ -490,47 +490,17 @@ class ReportController extends Controller
             ->where('jumlahAduan', $jumlahAduanBulananTertinggi)
             ->map(fn (object $bulan): string => $namaBulanPenuh[$bulan->label]);
 
-        /* Kumpul kos penyelenggaraan bagi setiap bulan dalam tahun dipilih. */
-        $tarikhMulaKos = sprintf('%04d-01-01', $tahunPenyelenggaraanDipilih);
-        $tarikhMulaTahunBerikutnyaKos = sprintf('%04d-01-01', $tahunPenyelenggaraanDipilih + 1);
-        $bulanKosSql = DB::connection()->getDriverName() === 'sqlite'
-            ? "CAST(strftime('%m', m_date) AS INTEGER)"
-            : 'MONTH(m_date)';
-
-        $kosPenyelenggaraanMengikutBulan = (clone $penyelenggaraanDalamSkop)
-            ->whereNotNull('m_date')
-            ->where('m_date', '>=', $tarikhMulaKos)
-            ->where('m_date', '<', $tarikhMulaTahunBerikutnyaKos)
-            ->selectRaw("{$bulanKosSql} as bulan, COALESCE(SUM(m_cost), 0) as jumlahKos")
-            ->groupByRaw($bulanKosSql)
-            ->get()
-            ->keyBy('bulan');
-
-        $trendKosPenyelenggaraan = collect(range(1, 12))
-            ->map(function (int $bulan) use ($kosPenyelenggaraanMengikutBulan, $namaBulan): object {
-                return (object) [
-                    'label' => $namaBulan[$bulan],
-                    'jumlahKos' => (float) ($kosPenyelenggaraanMengikutBulan->get($bulan)->jumlahKos ?? 0),
-                ];
-            });
-
-        $jumlahKosTahunan = round(
-            (float) $trendKosPenyelenggaraan->sum('jumlahKos'),
-            2
+        [
+            'trendKosPenyelenggaraan' => $trendKosPenyelenggaraan,
+            'jumlahKosTahunan' => $jumlahKosTahunan,
+            'kosBulananMaksimum' => $kosBulananMaksimum,
+            'bulanKosTertinggi' => $bulanKosTertinggi,
+        ] = $this->monthlyMaintenanceCosts(
+            $penyelenggaraanDalamSkop,
+            $tahunPenyelenggaraanDipilih,
+            $namaBulan,
+            $namaBulanPenuh,
         );
-
-        $kosBulananMaksimum = round(
-            (float) $trendKosPenyelenggaraan->max('jumlahKos'),
-            2
-        );
-
-        $bulanKosTertinggi = $trendKosPenyelenggaraan
-            ->filter(
-                fn (object $bulan): bool => round((float) $bulan->jumlahKos, 2)
-                    === $kosBulananMaksimum
-            )
-            ->map(fn (object $bulan): string => $namaBulanPenuh[$bulan->label])
-            ->values();
 
         /* Kira umur aduan yang masih belum selesai. */
         $aduanBelumSelesai = DB::table('complaint as c')
@@ -614,6 +584,73 @@ class ReportController extends Controller
             'jabatanTiadaAduan' => $jabatanTiadaAduan,
             'bulanAduanTertinggi' => $bulanAduanTertinggi,
             'jumlahAduanBulananTertinggi' => $jumlahAduanBulananTertinggi,
+        ];
+    }
+
+    /**
+     * Sediakan 12 bulan kos, jumlah tahunan dan semua bulan yang berkongsi kos tertinggi.
+     *
+     * @param  array<int, string>  $namaBulan
+     * @param  array<string, string>  $namaBulanPenuh
+     * @return array{
+     *     trendKosPenyelenggaraan: Collection<int, object{label: string, jumlahKos: float}>,
+     *     jumlahKosTahunan: float,
+     *     kosBulananMaksimum: float,
+     *     bulanKosTertinggi: Collection<int, string>
+     * }
+     */
+    private function monthlyMaintenanceCosts(
+        Builder $penyelenggaraanDalamSkop,
+        int $tahunPenyelenggaraanDipilih,
+        array $namaBulan,
+        array $namaBulanPenuh,
+    ): array {
+        $tarikhMulaKos = sprintf('%04d-01-01', $tahunPenyelenggaraanDipilih);
+        $tarikhMulaTahunBerikutnyaKos = sprintf('%04d-01-01', $tahunPenyelenggaraanDipilih + 1);
+        $bulanKosSql = DB::connection()->getDriverName() === 'sqlite'
+            ? "CAST(strftime('%m', m_date) AS INTEGER)"
+            : 'MONTH(m_date)';
+
+        $kosPenyelenggaraanMengikutBulan = (clone $penyelenggaraanDalamSkop)
+            ->whereNotNull('m_date')
+            ->where('m_date', '>=', $tarikhMulaKos)
+            ->where('m_date', '<', $tarikhMulaTahunBerikutnyaKos)
+            ->selectRaw("{$bulanKosSql} as bulan, COALESCE(SUM(m_cost), 0) as jumlahKos")
+            ->groupByRaw($bulanKosSql)
+            ->get()
+            ->keyBy('bulan');
+
+        $trendKosPenyelenggaraan = collect(range(1, 12))
+            ->map(function (int $bulan) use ($kosPenyelenggaraanMengikutBulan, $namaBulan): object {
+                return (object) [
+                    'label' => $namaBulan[$bulan],
+                    'jumlahKos' => (float) ($kosPenyelenggaraanMengikutBulan->get($bulan)->jumlahKos ?? 0),
+                ];
+            });
+
+        $jumlahKosTahunan = round(
+            (float) $trendKosPenyelenggaraan->sum('jumlahKos'),
+            2
+        );
+
+        $kosBulananMaksimum = round(
+            (float) $trendKosPenyelenggaraan->max('jumlahKos'),
+            2
+        );
+
+        $bulanKosTertinggi = $trendKosPenyelenggaraan
+            ->filter(
+                fn (object $bulan): bool => round((float) $bulan->jumlahKos, 2)
+                    === $kosBulananMaksimum
+            )
+            ->map(fn (object $bulan): string => $namaBulanPenuh[$bulan->label])
+            ->values();
+
+        return [
+            'trendKosPenyelenggaraan' => $trendKosPenyelenggaraan,
+            'jumlahKosTahunan' => $jumlahKosTahunan,
+            'kosBulananMaksimum' => $kosBulananMaksimum,
+            'bulanKosTertinggi' => $bulanKosTertinggi,
         ];
     }
 

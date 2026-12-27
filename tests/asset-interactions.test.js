@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { initAssetComplaintOptionLabels, initAssetInteractions, initAssetSubmitLoading, showAssetFeedback } from '../resources/js/asset-interactions.js';
+import { initAssetComplaintOptionLabels, initAssetInteractions, initAssetSubmitLoading, restoreAssetListPosition, showAssetFeedback } from '../resources/js/asset-interactions.js';
 import { initPortalSearch } from '../resources/js/portal-search.js';
 
 function setupAssetSubmitLoading() {
@@ -93,12 +93,6 @@ test('spinner aset mengecualikan borang GET dan butang tanpa tanda simpan', () =
 });
 
 test('asset scroll compares equivalent list options without crossing pages or filters', () => {
-    const blade = readFileSync(new URL('../resources/views/asset/interactions.blade.php', import.meta.url), 'utf8');
-    const normalize = blade.match(/function normalizeAssetListPositionUrl\(value\) \{[\s\S]*?\n\}/)?.[0];
-    const load = blade.match(/window\.addEventListener\('load', function \(\) \{[\s\S]*?\n\}\);/)?.[0];
-    assert.ok(normalize);
-    assert.ok(load);
-
     for (const [saved, current, expected] of [
         ['?category=main&q=QA&status=all&sort=asc&per_page=10&page=1', '?q=QA', 480],
         ['?q=QA&sort=desc', '?q=QA', 0],
@@ -110,23 +104,22 @@ test('asset scroll compares equivalent list options without crossing pages or fi
         ['?category=network&sort=desc', '?category=network', 0],
     ]) {
         const panel = { scrollTop: 0 };
-        let restore;
-        runInNewContext(`${normalize}\n${load}`, {
-            URL,
-            window: {
-                location: new URL('/aset' + current, 'http://localhost'),
-                addEventListener: (_, callback) => { restore = callback; },
-                scrollTo() {},
-            },
-            assetScrollPanel: panel,
-            assetScrollStorageKey: 'qa',
+        const scrollCalls = [];
+        const removedKeys = [];
+        const browser = {
+            location: new URL('/aset' + current, 'http://localhost'),
+            scrollTo: (...args) => scrollCalls.push(args),
             sessionStorage: {
-                getItem: () => JSON.stringify({ url: '/aset' + saved, panelY: 480, savedAt: Date.now() }),
-                removeItem() {},
+                getItem: () => JSON.stringify({ url: '/aset' + saved, panelY: 480, y: 240, savedAt: Date.now() }),
+                removeItem: (key) => removedKeys.push(key),
             },
-        });
-        restore();
+        };
+
+        restoreAssetListPosition(browser, panel, 'qa');
+
         assert.equal(panel.scrollTop, expected, saved + ' → ' + current);
+        assert.deepEqual(scrollCalls, expected ? [[0, 240]] : []);
+        assert.deepEqual(removedKeys, ['qa']);
     }
 });
 

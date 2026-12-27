@@ -22,7 +22,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('maintenance_status_history', function (Blueprint $table): void {
-            $table->renameColumn('m_cost_from', 'm-cost-from');
+            $table->renameColumn('m_cost_from', 'm_cost-from');
         });
     }
 };
