@@ -2,8 +2,80 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { initAssetComplaintOptionLabels, initAssetInteractions, initAssetSubmitLoading, restoreAssetListPosition, showAssetFeedback } from '../resources/js/asset-interactions.js';
+import { initAssetComplaintOptionLabels, initAssetInteractions, initAssetSubmitLoading, restoreAssetListPosition, showAssetActionFeedback, showAssetFeedback } from '../resources/js/asset-interactions.js';
 import { initPortalSearch } from '../resources/js/portal-search.js';
+import { initAssetLicenseRenewal, syncAssetEditExpiration } from '../resources/js/asset-license-form.js';
+import { canEditAssetComplaint } from '../resources/js/asset-edit-dialog.js';
+import { setEditAssetSubUnit } from '../resources/js/asset-form-fields.js';
+import { syncComplaintStatusLabels, syncComplaintStatusOptions, syncMaintenanceRequirements, syncMaintenanceStatusOptions } from '../resources/js/asset-maintenance-form.js';
+
+test('pilihan status aduan mengikut peringkat dan label aset dipulihkan dalam mod umum', () => {
+    const options = ['Baru', 'Akan dijadualkan', 'Dalam Proses Penyelenggaraan', 'Dalam Proses Gantian', 'Selesai', 'Dilupuskan']
+        .map((value) => ({ value }));
+    syncComplaintStatusOptions({ options }, 'Akan dijadualkan');
+    assert.deepEqual(options.filter(({ disabled }) => !disabled).map(({ value }) => value), [
+        'Akan dijadualkan', 'Dalam Proses Penyelenggaraan', 'Selesai',
+    ]);
+    assert.ok(options.filter(({ disabled }) => disabled).every(({ hidden }) => hidden));
+
+    const makeStatusField = () => ({ options: [{ value: 'Bermasalah', textContent: 'Bermasalah', dataset: {} }] });
+    const assetStatus = makeStatusField();
+    const hardwareStatus = makeStatusField();
+    syncComplaintStatusLabels({ value: 'network' }, assetStatus, hardwareStatus, 'Akan dijadualkan', true);
+    assert.equal(assetStatus.options[0].textContent, 'Bermasalah');
+    assert.equal(hardwareStatus.options[0].textContent, 'Akan dijadualkan');
+    syncComplaintStatusLabels({ value: 'network' }, assetStatus, hardwareStatus, 'Akan dijadualkan', false);
+    assert.equal(hardwareStatus.options[0].textContent, 'Bermasalah');
+});
+import { initAssetCreateForm } from '../resources/js/asset-create-form.js';
+
+test('borang Tambah Aset memulihkan dialog dan menyesuaikan medan mengikut kategori', (t) => {
+    const fields = new Map();
+    const field = (id) => {
+        if (!fields.has(id)) {
+            const listeners = [];
+            fields.set(id, {
+                value: '',
+                addEventListener: (_type, callback) => listeners.push(callback),
+                change() { listeners.forEach((callback) => callback()); },
+                showModal() { this.open = true; },
+            });
+        }
+        return fields.get(id);
+    };
+    const originalDocument = globalThis.document;
+    globalThis.document = { getElementById: field };
+    t.after(() => {
+        if (originalDocument === undefined) {
+            delete globalThis.document;
+        } else {
+            globalThis.document = originalDocument;
+        }
+    });
+
+    const category = field('asset_category');
+    category.value = 'main';
+    initAssetCreateForm('asset_create');
+    assert.equal(field('assetCreateDialog').open, true);
+    assert.equal(field('brand').required, true);
+    assert.equal(field('date_received').required, true);
+
+    category.value = 'network';
+    category.change();
+    assert.equal(field('hardware_type').required, true);
+    assert.equal(field('asset_type').disabled, true);
+
+    category.value = 'server';
+    category.change();
+    assert.equal(field('server_OS').required, true);
+    assert.equal(field('brand').disabled, true);
+
+    category.value = 'license';
+    category.change();
+    assert.equal(field('expiration_date').required, true);
+    assert.equal(field('tarikh_pasang').required, true);
+    assert.equal(field('date_received').disabled, true);
+});
 
 function setupAssetSubmitLoading() {
     const listeners = {};
@@ -295,34 +367,32 @@ test('label aduan belum selesai hanya muncul pada mobile dan dipulihkan selepas 
     assert.equal(replacement.textContent, 'AD-0050 — Printer rosak');
 });
 
-test('unit aset lama hanya ditawarkan semasa rekod tersebut dikemaskini', () => {
-    const blade = readFileSync(new URL('../resources/views/asset/interactions.blade.php', import.meta.url), 'utf8');
-    const script = blade.match(/function setEditAssetSubUnit\(storedUnit\) \{[\s\S]*?\n {12}\}/)?.[0];
-    assert.ok(script);
-
+test('unit aset lama hanya ditawarkan semasa rekod tersebut dikemaskini', (t) => {
     const options = [{ value: '' }, { value: 'Unit Kewangan' }];
     const select = {
         options,
         querySelector: () => options.find((option) => option.dataset?.storedUnit === ''),
         add: (option) => options.push(option),
     };
-    const selectUnit = runInNewContext(`${script}\nsetEditAssetSubUnit;`, {
-        document: { getElementById: () => select },
-        Option: class {
-            constructor(text, value) {
-                this.text = text;
-                this.value = value;
-                this.dataset = {};
-            }
-            remove() { options.splice(options.indexOf(this), 1); }
-        },
+    const originalOption = globalThis.Option;
+    globalThis.Option = class {
+        constructor(text, value) {
+            this.text = text;
+            this.value = value;
+            this.dataset = {};
+        }
+        remove() { options.splice(options.indexOf(this), 1); }
+    };
+    t.after(() => {
+        if (originalOption === undefined) delete globalThis.Option;
+        else globalThis.Option = originalOption;
     });
 
-    selectUnit('Unit Lama');
+    setEditAssetSubUnit(select, 'Unit Lama');
     assert.equal(select.value, 'Unit Lama');
     assert.deepEqual(options.map((option) => option.value), ['', 'Unit Kewangan', 'Unit Lama']);
 
-    selectUnit('Unit Kewangan');
+    setEditAssetSubUnit(select, 'Unit Kewangan');
     assert.equal(select.value, 'Unit Kewangan');
     assert.deepEqual(options.map((option) => option.value), ['', 'Unit Kewangan']);
 });
@@ -456,20 +526,13 @@ test('semua ralat validasi dipaparkan tanpa teks medan dan dipulihkan jika alert
 });
 
 test('mesej pelupusan berjaya muncul dalam dialog yang masih terbuka', async () => {
-    const blade = readFileSync(new URL('../resources/views/asset/interactions.blade.php', import.meta.url), 'utf8');
-    const script = blade.match(/if \(assetSuccessMessage\) \{[\s\S]*?\n    \}/)?.[0];
-    assert.ok(script);
-
     for (const open of [true, false]) {
         const dialog = { open };
         const body = {};
         const alerts = [];
-        await runInNewContext(`(async () => { ${script} })()`, {
+        await showAssetActionFeedback(async (options) => alerts.push(options), { body }, dialog, {
             assetSuccessMessage: 'Maklumat pelupusan aset berjaya direkodkan.',
             assetSuccessTitle: '',
-            assetDialogToRestore: dialog,
-            document: { body },
-            window: { showSystemAlert: async (options) => alerts.push(options) },
         });
 
         assert.equal(alerts.length, 1);
@@ -479,24 +542,36 @@ test('mesej pelupusan berjaya muncul dalam dialog yang masih terbuka', async () 
 });
 
 test('penolakan padam aset dilupuskan memaparkan ikon ralat dan mesej pelayan', async () => {
-    const blade = readFileSync(new URL('../resources/views/asset/interactions.blade.php', import.meta.url), 'utf8');
-    const script = blade.match(/if \(assetDeleteError\) \{[\s\S]*?\n    \}/)?.[0];
-    assert.ok(script);
-
     const alerts = [];
     const message = 'Aset tidak boleh dipadam kerana mempunyai rekod pelupusan.';
-    await runInNewContext(`(async () => { ${script} })()`, {
+    await showAssetActionFeedback(async (options) => alerts.push(options), { body: {} }, null, {
         assetDeleteError: message,
         assetDeleteErrorTitle: 'Kemaskini gagal',
-        assetDialogToRestore: null,
-        document: { body: {} },
-        window: { showSystemAlert: async (options) => alerts.push(options) },
     });
 
     assert.equal(alerts.length, 1);
     assert.equal(alerts[0].icon, 'error');
     assert.equal(alerts[0].title, 'Kemaskini gagal');
     assert.equal(alerts[0].text, message);
+});
+
+test('mesej padam menunggu alert berjaya selesai dan menyemak dialog selepas itu', async () => {
+    const dialog = { open: true };
+    const body = {};
+    const alerts = [];
+    let closeFirstAlert;
+    const pending = showAssetActionFeedback((options) => {
+        alerts.push(options);
+        return options.icon === 'success'
+            ? new Promise((resolve) => { closeFirstAlert = resolve; })
+            : Promise.resolve();
+    }, { body }, dialog, { assetSuccessMessage: 'Disimpan', assetDeleteError: 'Padam gagal' });
+
+    assert.deepEqual(alerts.map(({ icon, target }) => [icon, target]), [['success', dialog]]);
+    dialog.open = false;
+    closeFirstAlert();
+    await pending;
+    assert.deepEqual(alerts.map(({ icon, target }) => [icon, target]), [['success', dialog], ['error', body]]);
 });
 
 function setupForm({ category = 'main', status = 'Dilupuskan', originalStatus = 'Baik', mode = 'general', completion = '' } = {}) {
@@ -620,10 +695,25 @@ test('makluman dipaparkan untuk aduan penyelenggaraan yang tidak berubah sahaja'
     assert.equal(alerts.length, 1);
 });
 
+test('dialog kemas kini menolak aduan selesai dan membenarkan aduan aktif', () => {
+    const dialog = {};
+    const alerts = [];
+    const Swal = { fire: (options) => alerts.push(options) };
+    const button = {
+        dataset: { complaintFilter: '12', maintenanceRecords: '[{"c_ID":12,"m_status":"Selesai"}]' },
+        closest: () => dialog,
+    };
+    assert.equal(canEditAssetComplaint(button, '12', Swal), false);
+    assert.equal(canEditAssetComplaint(button, 'all', Swal), true);
+    button.dataset.maintenanceRecords = '[{"c_ID":12,"m_status":"Baru"}]';
+    assert.equal(canEditAssetComplaint(button, '12', Swal), true);
+
+    assert.equal(alerts.length, 1);
+    assert.equal(alerts[0].target, dialog);
+    assert.equal(alerts[0].text, 'Aduan sudah diurus dan penyelenggaraan telah selesai.');
+});
+
 test('kos tersembunyi tidak wajib dalam mod umum tetapi wajib apabila aduan selesai', () => {
-    const blade = readFileSync(new URL('../resources/views/asset/interactions.blade.php', import.meta.url), 'utf8');
-    const script = blade.match(/function kemasKiniKeperluanPenyelenggaraan\(\) \{[\s\S]*?\n            \}/)?.[0];
-    assert.ok(script);
     for (const category of ['main', 'network', 'server']) {
         for (const mode of [false, true]) {
             const context = {
@@ -638,16 +728,13 @@ test('kos tersembunyi tidak wajib dalam mod umum tetapi wajib apabila aduan sele
                 editEstimatedMaintenanceCost: {},
                 editMaintenanceReview: {},
             };
-            runInNewContext(`${script}\nkemasKiniKeperluanPenyelenggaraan();`, context);
+            syncMaintenanceRequirements(context);
             assert.equal(context.editMaintenanceCost.required, mode);
         }
     }
 });
 
 test('pilihan status umum hanya Dilupuskan tanpa mengubah status semasa atau mod aduan', () => {
-    const blade = readFileSync(new URL('../resources/views/asset/interactions.blade.php', import.meta.url), 'utf8');
-    const script = blade.match(/const statusPerluAduan = \['Bermasalah', 'Dalam Gantian', 'Selesai'\];[\s\S]*?\n                \}\);/)?.[0];
-    assert.ok(script);
 
     for (const complaintFilter of ['all', '12']) {
         for (const status of ['Baik', 'Bermasalah', 'Dalam Penyelenggaraan', 'Dalam Gantian', 'Selesai']) {
@@ -661,13 +748,7 @@ test('pilihan status umum hanya Dilupuskan tanpa mengubah status semasa atau mod
             });
             const editAssetStatus = makeSelect();
             const editHardwareStatus = makeSelect();
-            runInNewContext(script, {
-                editAssetStatus,
-                editHardwareStatus,
-                maintenanceRecords: [{}],
-                complaintFilter,
-                statusSemasa: status,
-            });
+            syncMaintenanceStatusOptions(editAssetStatus, editHardwareStatus, complaintFilter, 1, status);
 
             for (const select of [editAssetStatus, editHardwareStatus]) {
                 assert.equal(select.value, status);
@@ -683,27 +764,58 @@ test('pilihan status umum hanya Dilupuskan tanpa mengubah status semasa atau mod
 });
 
 test('tarikh luput hanya boleh dihantar untuk lesen yang belum mempunyai rekod', () => {
-    const blade = readFileSync(new URL('../resources/views/asset/interactions.blade.php', import.meta.url), 'utf8');
-    const script = blade.match(/function kemasKiniTarikhLuputEdit\(\) \{[\s\S]*?\n            \}/)?.[0];
-    assert.ok(script);
-
     for (const value of ['', '2026-12-31']) {
         for (const editHasLicenseRecord of [false, true]) {
             const date = { value };
             const hint = {};
-            runInNewContext(`${script}\nkemasKiniTarikhLuputEdit();`, {
-                kemasKiniLesenEdit() {},
-                editAssetCategory: { value: 'license' },
-                editHasLicenseRecord,
-                editExpirationDate: date,
-                editExpirationDateHint: hint,
-            });
+            syncAssetEditExpiration('license', editHasLicenseRecord, date, hint);
             assert.equal(date.name, editHasLicenseRecord ? '' : 'expiration_date');
             assert.equal(date.readOnly, editHasLicenseRecord);
             assert.equal(date.required, !editHasLicenseRecord);
             assert.equal(hint.hidden, !editHasLicenseRecord);
         }
     }
+});
+
+test('draf pembaharuan dipulihkan hanya apabila versi lesen sepadan', (t) => {
+    const fields = new Map();
+    const listeners = [];
+    const button = { dataset: {
+        assetId: 'QA/LESEN',
+        renewalVersion: '3',
+        expirationDate: '2027-02-01',
+        renewUrl: '/aset/__ASSET_ID__/pembaharuan-lesen',
+    } };
+    const field = (id) => {
+        if (!fields.has(id)) fields.set(id, { showModal() { this.open = true; } });
+        return fields.get(id);
+    };
+    const originalDocument = globalThis.document;
+    globalThis.document = {
+        getElementById: field,
+        querySelectorAll: () => [button],
+        addEventListener: (type, callback) => {
+            assert.equal(type, 'click');
+            listeners.push(callback);
+        },
+    };
+    t.after(() => {
+        if (originalDocument === undefined) delete globalThis.document;
+        else globalThis.document = originalDocument;
+    });
+
+    const restore = initAssetLicenseRenewal();
+    assert.equal(listeners.length, 1);
+    const draft = { form_source: 'license_renewal', asset_ID: 'QA/LESEN', expiration_date: '2028-02-01', amount_paid: '100' };
+    restore({ ...draft, license_renewal_version: '3' });
+    assert.equal(field('assetLicenseRenewDialog').open, true);
+    assert.equal(field('assetLicenseRenewForm').action, '/aset/QA%2FLESEN/pembaharuan-lesen');
+    assert.equal(field('renewExpirationDate').value, draft.expiration_date);
+    assert.equal(field('renewAmountPaid').value, draft.amount_paid);
+
+    restore({ ...draft, license_renewal_version: '2' });
+    assert.equal(field('renewExpirationDate').value, button.dataset.expirationDate);
+    assert.equal(field('renewAmountPaid').value, '');
 });
 
 function submit(form) {

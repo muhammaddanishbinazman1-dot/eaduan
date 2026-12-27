@@ -9,6 +9,7 @@ use App\Queries\AssetDetailsQuery;
 use App\Queries\AssetIndexQuery;
 use App\Queries\AssetVisibility;
 use App\Queries\MaintenanceOverviewQuery;
+use App\Services\AssetDialogData;
 use App\Services\AssetOperations;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
@@ -85,6 +86,10 @@ class AssetController extends Controller
         'maintenance-light' => 'ringan',
     ];
 
+    public const INVENTORY_DIALOG = 'inventory';
+
+    public const INVENTORY_EDIT_RECORDS = 'inventory-edit-records';
+
     private const ASSET_CATEGORY_TYPES = [
         'network' => 'Rangkaian',
         'server' => 'Pelayan',
@@ -96,7 +101,8 @@ class AssetController extends Controller
         Request $request,
         AssetIndexQuery $assetIndexQuery,
         AssetDetailsQuery $assetDetailsQuery,
-        MaintenanceOverviewQuery $maintenanceOverviewQuery
+        MaintenanceOverviewQuery $maintenanceOverviewQuery,
+        AssetDialogData $assetDialogData,
     ) {
         // Semak pilihan kategori, status, aset sasaran dan kod aduan daripada URL.
         $searchQuery = $request->query('q');
@@ -105,6 +111,7 @@ class AssetController extends Controller
             'category' => ['sometimes', 'string', Rule::in(array_keys(self::ASSET_CATEGORIES))],
             'goto_license' => ['sometimes', 'string', 'max:40'],
             'open_asset' => ['sometimes', 'string', 'max:40'],
+            'detail_page' => ['sometimes', 'integer', 'min:1'],
             'open_disposal' => ['sometimes', 'string', 'max:40'],
             'complaint_id' => ['sometimes', 'array'],
             'complaint_id.*' => ['required', 'string', 'regex:/^(all|[0-9]+)$/'],
@@ -151,6 +158,13 @@ class AssetController extends Controller
         $liveListRefresh = $request->attributes->getBoolean('portalLiveListRefresh');
         $complaintSelections = $validated['complaint_id'] ?? [];
         $detailComplaintSelections = $validated['detail_complaint_id'] ?? [];
+        $detailAssetId = $validated['open_asset'] ?? null;
+        $editRecordsOnly = $request->header('X-Asset-Dialog') === self::INVENTORY_EDIT_RECORDS;
+        $inventoryDialogOnly = $editRecordsOnly || $request->header('X-Asset-Dialog') === self::INVENTORY_DIALOG;
+        $editAssetId = $inventoryDialogOnly ? null : session('edit_asset_id');
+        if ($editRecordsOnly) {
+            $this->authorizeAssetManagement();
+        }
         // Kenal pasti hak staf untuk paparan aset.
         $staffId = session('Staff_ID');
         $staffRole = auth()->user()?->role?->value ?? '—';
@@ -208,15 +222,12 @@ class AssetController extends Controller
             return redirect()->route('asset.index', $parameters);
         }
 
-        // Kira ringkasan hanya apabila senarai aset akan dipaparkan.
-        [
-            'jumlahAsetMengikutKategori' => $jumlahAsetMengikutKategori,
-            'jumlahAsetIct' => $jumlahAsetIct,
-            'jumlahKosPenyelenggaraan' => $jumlahKosPenyelenggaraan,
-            'kosAsetAsas' => $kosAsetAsas,
-            'jumlahLanggananLesen' => $jumlahLanggananLesen,
-            'jumlahKosLesenPerisian' => $jumlahKosLesenPerisian,
-        ] = $assetIndexQuery->summary(AssetOperations::ASSET_CATEGORY_DATABASE_VALUES);
+        if ($inventoryDialogOnly) {
+            $position = $assets->getCollection()->search(fn ($asset): bool => $asset->asset_ID === $detailAssetId);
+            $assets->setCollection($assets->getCollection()->whereStrict('asset_ID', $detailAssetId)->values());
+            abort_if($isMaintenanceOverview || $position === false, 404);
+            $assetRowNumber = $assets->firstItem() + $position;
+        }
 
         $licenseRenewalHistoryByAsset = $assetDetailsQuery->licenseRenewalHistory($assets);
 
@@ -234,8 +245,22 @@ class AssetController extends Controller
 
         $disposalsByAsset = $assetDetailsQuery->disposals($assets);
         $hasComplaintSelection = array_diff($complaintSelections, ['all']) !== [];
-        $includePreviousCost = $hasComplaintSelection || array_diff($detailComplaintSelections, ['all']) !== [];
-        $maintenanceRecordsByAsset = $assetDetailsQuery->maintenanceRecords($assets, $includePreviousCost);
+
+        // Senarai hanya perlukan status untuk aset dengan banyak aduan yang belum dibuka.
+        $pagedDialogs = $isMaintenanceOverview ? collect() : $assetDetailsQuery
+            ->assetsWithManyComplaints($assets, AssetDialogData::COMPLAINT_PAGE_SIZE);
+        $deferredDialogs = $pagedDialogs->diff([
+            ...array_keys($detailComplaintSelections), $detailAssetId, $editAssetId,
+        ]);
+        $statusOnlyAssets = $deferredDialogs->diff(array_keys(array_diff($complaintSelections, ['all'])));
+        $costSelections = [];
+        foreach ([$complaintSelections, $detailComplaintSelections] as $selections) {
+            foreach (array_diff($selections, ['all']) as $assetId => $complaintId) {
+                $costSelections[$assetId][] = $complaintId;
+            }
+        }
+        $maintenanceRecordsByAsset = $assetDetailsQuery->maintenanceRecords($assets, $costSelections, $statusOnlyAssets);
+        $statusRecordsByAsset = $assetDetailsQuery->maintenanceStatuses($statusOnlyAssets);
 
         // Data ringkas ini digunakan oleh borang kemaskini, bukan untuk butiran pengadu.
         $maintenanceRecordOptionsByAsset = $maintenanceRecordsByAsset->map(
@@ -255,15 +280,20 @@ class AssetController extends Controller
             )
         );
 
+        if ($editRecordsOnly) {
+            return response()->json($maintenanceRecordOptionsByAsset->get($detailAssetId, collect()));
+        }
+
         // Simpan cap keadaan semasa supaya borang lama tidak menimpa perubahan staf lain.
-        $assets->each(function ($asset) use ($maintenanceRecordOptionsByAsset): void {
+        $assets->each(function ($asset) use ($maintenanceRecordOptionsByAsset, $statusOnlyAssets): void {
+            if ($statusOnlyAssets->containsStrict($asset->asset_ID)) {
+                return;
+            }
             $asset->edit_version = $this->assetOperations->assetEditVersion(
                 $asset,
                 $maintenanceRecordOptionsByAsset->get($asset->asset_ID, collect())
             );
         });
-
-        $assetAuditHistory = $assetDetailsQuery->maintenanceHistory($assets);
 
         $complaintOptionsByAsset = $maintenanceRecordsByAsset->map(
             fn ($records) => $records
@@ -272,6 +302,13 @@ class AssetController extends Controller
                 ->unique('c_ID')
                 ->sortByDesc('c_ID')
                 ->values()
+        );
+
+        $assetAuditHistory = $assetDetailsQuery->maintenanceHistory(
+            $assets,
+            $isMaintenanceOverview ? [] : $detailComplaintSelections,
+            $deferredDialogs->all(),
+            $pagedDialogs->all(),
         );
 
         $invalidSelectionFields = $assetIndexQuery->invalidComplaintSelectionFields(
@@ -295,6 +332,8 @@ class AssetController extends Controller
             $complaintSelections,
             $detailComplaintSelections,
             $maintenanceRecordsByAsset,
+            $statusRecordsByAsset,
+            $assetDialogData,
             $category,
             $assetIdsWithComplaints
         ): void {
@@ -302,8 +341,8 @@ class AssetController extends Controller
             $asset->complaint_filter = $selectedComplaintId;
             $asset->selected_complaint_status = null;
             $asset->has_complaints = in_array($asset->asset_ID, $assetIdsWithComplaints, true);
-            $matchingRecords = $maintenanceRecordsByAsset
-                ->get($asset->asset_ID, collect());
+            $matchingRecords = $maintenanceRecordsByAsset->get($asset->asset_ID)
+                ?? $statusRecordsByAsset->get($asset->asset_ID, collect());
             $asset->staff_review = null;
             $asset->staff_review_by = null;
             $asset->staff_review_author = null;
@@ -343,7 +382,7 @@ class AssetController extends Controller
                     )
                     : $fallbackStatus));
 
-            $this->prepareAssetComplaintDetails(
+            $assetDialogData->prepareComplaintDetails(
                 $asset,
                 $detailComplaintSelections[$asset->asset_ID] ?? 'all',
                 $matchingRecords,
@@ -352,6 +391,33 @@ class AssetController extends Controller
 
             $this->prepareAssetListComplaint($asset, $selectedComplaintId, $matchingRecords, $category);
         });
+
+        $detailComplaintPages = [];
+        foreach ($pagedDialogs->diff($deferredDialogs) as $assetId) {
+            $options = $complaintOptionsByAsset->get($assetId, collect());
+            $selected = $detailComplaintSelections[$assetId] ?? 'all';
+            [$detailComplaintPages[$assetId], $pageOptions] = $assetDialogData->paginateComplaints(
+                $options,
+                $selected,
+                (string) $assetId === $detailAssetId ? (int) ($validated['detail_page'] ?? 0) : 0,
+            );
+            $complaintOptionsByAsset->put($assetId, $pageOptions);
+            // Borang yang dibuka semula selepas ralat perlu memulihkan pilihan asal.
+            if ((string) $assetId !== $editAssetId) {
+                $editRecords = $maintenanceRecordOptionsByAsset->get($assetId, collect());
+                $maintenanceRecordOptionsByAsset->put($assetId, $editRecords->where('c_ID', $selected)->values());
+            }
+        }
+
+        if ($inventoryDialogOnly) {
+            return response()->view('asset.inventory-dialog', compact(
+                'assets', 'category', 'bolehUrus', 'statusFilter', 'search', 'listOptions',
+                'disposalsByAsset', 'licenseRenewalHistoryByAsset', 'maintenanceRecordsByAsset',
+                'maintenanceRecordOptionsByAsset', 'assetAuditHistory', 'complaintOptionsByAsset',
+                'complaintSelections', 'detailComplaintSelections', 'detailComplaintPages',
+                'editAssetId', 'assetRowNumber',
+            ) + ['asset' => $assets->first()]);
+        }
 
         $newAssetStatuses = self::NEW_ASSET_STATUSES;
         $assetStatuses = self::ASSET_STATUSES;
@@ -386,6 +452,8 @@ class AssetController extends Controller
                 'complaintOptionsByAsset',
                 'complaintSelections',
                 'detailComplaintSelections',
+                'detailComplaintPages',
+                'deferredDialogs',
                 'hasComplaintSelection',
                 'search',
                 'staffRole',
@@ -397,89 +465,17 @@ class AssetController extends Controller
                 'pageSizes',
                 'pageSize',
                 'listOptions',
-                'jumlahAsetMengikutKategori',
-                'jumlahAsetIct',
-                'jumlahKosPenyelenggaraan',
-                'kosAsetAsas',
-                'jumlahLanggananLesen',
-                'jumlahKosLesenPerisian',
                 'newAssetStatuses',
                 'assetStatuses',
                 'networkHardwareStatuses',
                 'liveListRefresh'
             ),
+            $assetIndexQuery->summary(AssetOperations::ASSET_CATEGORY_DATABASE_VALUES),
             $liveListRefresh ? [] : NotificationController::forStaff($staffId)
         ))->with('categories', array_diff_key(self::ASSET_CATEGORIES, ['maintenance' => true]))
-            ->with('editAssetId', session('edit_asset_id'));
+            ->with('editAssetId', $editAssetId);
 
         return $liveListRefresh ? $view->fragments() : $view;
-    }
-
-    /**
-     * Sediakan paparan dialog aset berdasarkan aduan yang dipilih dalam dialog.
-     *
-     * @param  Collection<int, object>  $matchingRecords
-     */
-    private function prepareAssetComplaintDetails(
-        object $asset,
-        string $detailComplaintId,
-        Collection $matchingRecords,
-        string $category,
-    ): void {
-        $asset->detail_display_status = $asset->display_status;
-        $asset->detail_complaint_filter = $detailComplaintId;
-        $asset->detail_maintenance_cost = $asset->asset_m_grandtotal;
-        $asset->detail_selected_complaint_status = null;
-        $asset->detail_selected_complaint_title = null;
-        $asset->detail_selected_complaint_reporter = null;
-        $asset->detail_selected_complaint_department = null;
-        $asset->detail_selected_complaint_position = null;
-        $asset->detail_selected_complaint_damage_date = null;
-        $asset->detail_selected_complaint_description = null;
-        $asset->detail_selected_complaint_date = null;
-        $asset->detail_selected_previous_m_total = null;
-        $asset->detail_selected_estimated_m_cost = null;
-        $asset->detail_maintenance_date = null;
-        $asset->detail_scheduled_date = null;
-
-        if ($detailComplaintId !== 'all') {
-            $detailRecords = $matchingRecords
-                ->filter(fn ($record) => (string) $record->c_ID === $detailComplaintId
-                    && ($category !== 'maintenance' || $record->m_type === 'berat'));
-            $detailMaintenanceRecord = $detailRecords
-                ->sortByDesc('m_ID')
-                ->first();
-            $hasEnteredDetailMaintenanceCost = $detailRecords->contains(
-                fn ($record) => $record->m_cost !== null
-            );
-
-            $asset->detail_maintenance_cost = $hasEnteredDetailMaintenanceCost
-                ? $detailRecords->sum('m_cost')
-                : null;
-            $asset->detail_selected_complaint_status = $detailMaintenanceRecord?->m_status ?? 'Baru';
-            $asset->detail_selected_complaint_title = $detailMaintenanceRecord?->c_title;
-            $asset->detail_selected_complaint_reporter = $detailMaintenanceRecord?->complaint_reporter;
-            $asset->detail_selected_complaint_department = $detailMaintenanceRecord?->complaint_department;
-            $asset->detail_selected_complaint_position = $detailMaintenanceRecord?->complaint_position;
-            $asset->detail_selected_complaint_damage_date = $detailMaintenanceRecord?->complaint_damage_date;
-            $asset->detail_selected_complaint_description = $detailMaintenanceRecord?->complaint_description;
-            $asset->detail_selected_complaint_date = $detailMaintenanceRecord?->complaint_date;
-            $asset->detail_selected_previous_m_total = $detailMaintenanceRecord?->displayed_previous_m_total;
-            $asset->detail_selected_estimated_m_cost = $detailMaintenanceRecord?->estimated_m_cost;
-            $asset->detail_maintenance_date = $detailRecords
-                ->filter(fn ($record) => $record->m_date !== null)
-                ->sortByDesc('m_ID')
-                ->first()?->m_date;
-            $asset->detail_scheduled_date = $detailRecords
-                ->filter(fn ($record) => $record->scheduled_date !== null)
-                ->sortByDesc('m_ID')
-                ->first()?->scheduled_date;
-            if (! in_array($category, ['network', 'server'], true)) {
-                $asset->detail_display_status = $this->assetOperations->statusFromSingleComplaint(
-                    $asset->detail_selected_complaint_status
-                );
-            }
-        }
     }
 
     /**
@@ -922,6 +918,59 @@ class AssetController extends Controller
                 'nullable',
                 'date_format:Y-m-d',
             ],
+            ...$this->assetMaintenanceUpdateRules(
+                $request,
+                $assetId,
+                $requiresComplaintSelection,
+                $hasComplaints,
+                $statusForMaintenanceDetails,
+                $requestedStatus,
+            ),
+        ],
+
+            /* Mesej sekiranya ada kegagalan semasa mengurus aset untuk usser */
+            [
+                'hardware_status.in' => 'Status perkakasan yang dipilih tidak sah.',
+                'staff_review.max' => 'Gagal, pastikan ulasan tidak melebihi 400 aksara.',
+                'amount_paid.required' => 'Masukkan amaun sebenar yang dibayar untuk pendaftaran lesen.',
+                'expiration_date.required' => 'Masukkan tarikh luput lesen.',
+                'tarikh_pasang.required' => 'Masukkan tarikh langganan lesen.',
+                'm_date.required_with' => 'Tarikh penyelenggaraan wajib diisi apabila kos penyelenggaraan diisi.',
+                'm_date.required' => 'Tarikh penyelenggaraan wajib diisi apabila status aset ditukar kepada Dalam Penyelenggaraan atau Selesai.',
+                'm_cost.required_with' => 'Kos penyelenggaraan wajib diisi apabila tarikh penyelenggaraan diisi.',
+                'maintenance_record_id.required_with' => 'Pilih rekod penyelenggaraan sebelum membuat kemaskini.',
+                'm_cost.required' => 'Kos penyelenggaraan wajib diisi apabila tarikh penyelenggaraan diisi.',
+                'estimated_m_cost.required' => 'Anggaran kos penyelenggaraan wajib diisi apabila status aduan Dalam Proses Penyelenggaraan atau Selesai.',
+                'staff_review.required' => 'Ulasan dan Syor Staf wajib diisi apabila status aduan Selesai.',
+                'maintenance_record_id.exists' => 'Rekod penyelenggaraan yang dipilih tidak sah atau bukan milik aset ini.',
+                'asset_version.required_with' => 'Maklumat borang tidak lengkap. Sila muat semula halaman.',
+                'asset_version.size' => 'Maklumat borang tidak sah. Sila muat semula halaman.',
+            ]);
+
+        // Mod umum yang mengekalkan status tidak boleh mengubah rekod aduan.
+        if ($preserveAssetStatus) {
+            $validator->after(function ($validator) use ($request): void {
+                foreach (['maintenance_record_id', 'maintenance_status', 'scheduled_date', 'm_date', 'm_cost', 'estimated_m_cost', 'staff_review'] as $field) {
+                    if ($request->filled($field)) {
+                        $validator->errors()->add($field, 'Maklumat aduan tidak boleh diubah apabila status aset dikekalkan.');
+                    }
+                }
+            });
+        }
+
+        return [$validator, $preserveAssetStatus];
+    }
+
+    /** Sediakan peraturan rekod aduan, tarikh, kos dan ulasan untuk kemas kini aset. */
+    private function assetMaintenanceUpdateRules(
+        Request $request,
+        string $assetId,
+        bool $requiresComplaintSelection,
+        bool $hasComplaints,
+        mixed $statusForMaintenanceDetails,
+        mixed $requestedStatus,
+    ): array {
+        return [
             'maintenance_record_id' => [
                 'exclude_if:asset_category,license',
                 'nullable',
@@ -1003,39 +1052,7 @@ class AssetController extends Controller
                 'string',
                 'max:400',
             ],
-        ],
-
-            /* Mesej sekiranya ada kegagalan semasa mengurus aset untuk usser */
-            [
-                'hardware_status.in' => 'Status perkakasan yang dipilih tidak sah.',
-                'staff_review.max' => 'Gagal, pastikan ulasan tidak melebihi 400 aksara.',
-                'amount_paid.required' => 'Masukkan amaun sebenar yang dibayar untuk pendaftaran lesen.',
-                'expiration_date.required' => 'Masukkan tarikh luput lesen.',
-                'tarikh_pasang.required' => 'Masukkan tarikh langganan lesen.',
-                'm_date.required_with' => 'Tarikh penyelenggaraan wajib diisi apabila kos penyelenggaraan diisi.',
-                'm_date.required' => 'Tarikh penyelenggaraan wajib diisi apabila status aset ditukar kepada Dalam Penyelenggaraan atau Selesai.',
-                'm_cost.required_with' => 'Kos penyelenggaraan wajib diisi apabila tarikh penyelenggaraan diisi.',
-                'maintenance_record_id.required_with' => 'Pilih rekod penyelenggaraan sebelum membuat kemaskini.',
-                'm_cost.required' => 'Kos penyelenggaraan wajib diisi apabila tarikh penyelenggaraan diisi.',
-                'estimated_m_cost.required' => 'Anggaran kos penyelenggaraan wajib diisi apabila status aduan Dalam Proses Penyelenggaraan atau Selesai.',
-                'staff_review.required' => 'Ulasan dan Syor Staf wajib diisi apabila status aduan Selesai.',
-                'maintenance_record_id.exists' => 'Rekod penyelenggaraan yang dipilih tidak sah atau bukan milik aset ini.',
-                'asset_version.required_with' => 'Maklumat borang tidak lengkap. Sila muat semula halaman.',
-                'asset_version.size' => 'Maklumat borang tidak sah. Sila muat semula halaman.',
-            ]);
-
-        // Mod umum yang mengekalkan status tidak boleh mengubah rekod aduan.
-        if ($preserveAssetStatus) {
-            $validator->after(function ($validator) use ($request): void {
-                foreach (['maintenance_record_id', 'maintenance_status', 'scheduled_date', 'm_date', 'm_cost', 'estimated_m_cost', 'staff_review'] as $field) {
-                    if ($request->filled($field)) {
-                        $validator->errors()->add($field, 'Maklumat aduan tidak boleh diubah apabila status aset dikekalkan.');
-                    }
-                }
-            });
-        }
-
-        return [$validator, $preserveAssetStatus];
+        ];
     }
 
     /** Sediakan borang pelupusan untuk dialog atau alihkan staf ke paparan aset. */
@@ -1231,6 +1248,18 @@ class AssetController extends Controller
         ?string $assetId = null,
         ?string $category = null
     ): RedirectResponse {
+        $url = route('asset.index', $this->assetListReturnParameters($request, $category));
+
+        if ($assetId !== null) {
+            $url .= '#asset-row-'.bin2hex($assetId);
+        }
+
+        return redirect()->to($url);
+    }
+
+    /** Sahkan pilihan senarai dan bina parameter untuk kembali selepas tindakan aset. */
+    private function assetListReturnParameters(Request $request, ?string $category): array
+    {
         $context = Validator::make($request->only([
             'return_category',
             'return_q',
@@ -1279,13 +1308,7 @@ class AssetController extends Controller
             $parameters['status'] = $returnStatus;
         }
 
-        $url = route('asset.index', $parameters);
-
-        if ($assetId !== null) {
-            $url .= '#asset-row-'.bin2hex($assetId);
-        }
-
-        return redirect()->to($url);
+        return $parameters;
     }
 
     /** Tolak tindakan pengurusan aset jika peranan staf tiada kebenaran. */

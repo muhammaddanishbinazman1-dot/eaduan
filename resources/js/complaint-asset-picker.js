@@ -12,7 +12,7 @@ if (picker instanceof HTMLElement) {
     const emptyMessage = picker.querySelector('.asset-picker-empty');
     const selectionMessage = picker.querySelector('[data-asset-selection]');
     const form = input?.form;
-    const options = Array.from(picker.querySelectorAll('.asset-picker-option'));
+    let options = Array.from(picker.querySelectorAll('.asset-picker-option'));
 
     if (
         input instanceof HTMLInputElement
@@ -25,6 +25,15 @@ if (picker instanceof HTMLElement) {
         && form instanceof HTMLFormElement
     ) {
         let activeOptionIndex = -1;
+        let selectedAsset = picker.dataset.previousAsset ? JSON.parse(picker.dataset.previousAsset) : null;
+        let searchTimer;
+        let searchRequest;
+
+        const stopSearch = () => {
+            clearTimeout(searchTimer);
+            searchRequest?.abort();
+            searchRequest = null;
+        };
 
         // Ambil pilihan yang masih dipaparkan selepas carian.
         const visibleOptions = () => options.filter((option) => !option.hidden);
@@ -32,44 +41,83 @@ if (picker instanceof HTMLElement) {
         // Papar aset yang dipilih dan tunjuk butang kosongkan carian apabila medan berisi.
         const updateSelectionMessage = () => {
             reset.hidden = input.value === '';
-            const selectedOption = options.find((option) => option.dataset.assetValue === input.value.trim());
+            const code = input.value.trim();
+            const selectedOption = options.find((option) => option.dataset.assetValue === code);
+            if (selectedOption) {
+                selectedAsset = {
+                    asset_ID: code,
+                    asset_name: selectedOption.querySelector('.asset-picker-name').textContent,
+                };
+            }
 
-            if (!selectedOption) {
+            if (selectedAsset?.asset_ID !== code) {
+                selectedAsset = null;
                 selectionMessage.hidden = true;
                 selectionMessage.textContent = '';
                 options.forEach((option) => option.setAttribute('aria-selected', 'false'));
                 return;
             }
 
-            const assetName = selectedOption.querySelector('.asset-picker-name')?.textContent?.trim() ?? '';
-
-            selectionMessage.textContent = `Aset dipilih: ${selectedOption.dataset.assetValue} (${assetName})`;
+            selectionMessage.textContent = `Aset dipilih: ${selectedAsset.asset_ID} (${selectedAsset.asset_name})`;
             selectionMessage.hidden = false;
             options.forEach((option) => {
                 option.setAttribute('aria-selected', String(option === selectedOption));
             });
         };
 
-        // Tapis pilihan mengikut kod atau nama aset dan kemas kini mesej jika tiada padanan.
-        const filterOptions = (searchTerm) => {
-            const normalizedSearchTerm = searchTerm.trim().toLocaleLowerCase();
-            let visibleOptionCount = 0;
-
-            options.forEach((option) => {
-                const matches = option.textContent.toLocaleLowerCase().includes(normalizedSearchTerm);
-
-                option.hidden = !matches;
-                option.classList.remove('is-active');
-
-                if (matches) {
-                    visibleOptionCount += 1;
-                }
-            });
-
-            emptyMessage.hidden = visibleOptionCount > 0;
+        // Ambil hasil terkini tanpa menggantikan pilihan dengan respons carian terdahulu.
+        const searchAssets = (delay = 0) => {
+            stopSearch();
+            const term = input.value.trim();
+            options = [];
+            listbox.replaceChildren();
+            emptyMessage.textContent = 'Memuatkan senarai aset…';
+            emptyMessage.hidden = false;
             activeOptionIndex = -1;
             input.removeAttribute('aria-activedescendant');
-            updateSelectionMessage();
+            searchTimer = setTimeout(async () => {
+                if (panel.hidden) return;
+
+                const request = new AbortController();
+                searchRequest = request;
+                const url = new URL(picker.dataset.searchUrl, window.location.href);
+                url.searchParams.set('q', term);
+
+                try {
+                    const response = await fetch(url, {
+                        headers: { Accept: 'application/json' },
+                        signal: request.signal,
+                    });
+                    if (!response.ok) throw new Error('Carian aset gagal.');
+                    const assets = await response.json();
+                    if (searchRequest !== request || panel.hidden || input.value.trim() !== term) return;
+
+                    options = assets.map((asset, index) => {
+                        const button = document.createElement('button');
+                        button.className = 'asset-picker-option';
+                        button.id = `asset-option-${index}`;
+                        button.type = 'button';
+                        button.setAttribute('role', 'option');
+                        button.dataset.assetValue = asset.asset_ID;
+                        const code = document.createElement('span');
+                        code.className = 'asset-picker-code';
+                        code.textContent = asset.asset_ID;
+                        const name = document.createElement('span');
+                        name.className = 'asset-picker-name';
+                        name.textContent = asset.asset_name;
+                        button.append(code, name);
+                        return button;
+                    });
+                    listbox.replaceChildren(...options);
+                    emptyMessage.textContent = 'Tiada aset sepadan dengan carian.';
+                    emptyMessage.hidden = options.length > 0;
+                    updateSelectionMessage();
+                } catch {
+                    if (searchRequest === request && !request.signal.aborted) {
+                        emptyMessage.textContent = 'Carian aset gagal. Buka semula senarai atau taip untuk cuba lagi.';
+                    }
+                }
+            }, delay);
         };
 
         // Buka senarai pilihan dan maklumkan keadaannya kepada pembaca skrin.
@@ -77,11 +125,12 @@ if (picker instanceof HTMLElement) {
             panel.hidden = false;
             input.setAttribute('aria-expanded', 'true');
             toggle.setAttribute('aria-expanded', 'true');
-            filterOptions(input.value);
+            searchAssets();
         };
 
         // Tutup senarai pilihan dan kosongkan penanda pilihan aktif.
         const closePicker = () => {
+            stopSearch();
             panel.hidden = true;
             input.setAttribute('aria-expanded', 'false');
             toggle.setAttribute('aria-expanded', 'false');
@@ -118,11 +167,10 @@ if (picker instanceof HTMLElement) {
 
         input.addEventListener('input', () => {
             input.setCustomValidity('');
+            updateSelectionMessage();
             // Tapis selepas pengguna membuka senarai melalui butang anak panah.
-            if (panel.hidden) {
-                updateSelectionMessage();
-            } else {
-                filterOptions(input.value);
+            if (!panel.hidden) {
+                searchAssets(200);
             }
         });
 
@@ -161,8 +209,9 @@ if (picker instanceof HTMLElement) {
             }
         });
 
-        options.forEach((option) => {
-            option.addEventListener('click', () => selectOption(option));
+        listbox.addEventListener('click', (event) => {
+            const option = event.target.closest('.asset-picker-option');
+            if (options.includes(option)) selectOption(option);
         });
 
         document.addEventListener('pointerdown', (event) => {
@@ -171,24 +220,9 @@ if (picker instanceof HTMLElement) {
             }
         });
 
-        // Pastikan kod aset yang ingin dihantar wujud dalam senarai aset.
-        form.addEventListener('submit', (event) => {
+        // Pelayan menyemak kod yang ditaip walaupun carian belum pernah dibuka.
+        form.addEventListener('submit', () => {
             input.value = input.value.trim();
-            const selectedAssetExists = options.some((option) => option.dataset.assetValue === input.value);
-
-            input.setCustomValidity(
-                selectedAssetExists || input.value === ''
-                    ? ''
-                    : 'Sila pilih kod aset yang tersenarai.'
-            );
-
-            if (!selectedAssetExists) {
-                event.preventDefault();
-                input.reportValidity();
-                input.focus({ preventScroll: true });
-                return;
-            }
-
             closePicker();
         });
 

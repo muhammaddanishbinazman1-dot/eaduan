@@ -455,6 +455,47 @@ class ReportControllerTest extends TestCase
         $response->assertDontSee('data-report-fragment="monthlyComplaintPanel"', false);
     }
 
+    public function test_analysis_cost_filter_skips_other_panels_and_matches_the_full_page(): void
+    {
+        $this->travelTo('2026-11-04 12:00:00');
+        $this->createReportTables();
+        DB::table('staff')->insert([
+            'Staff_ID' => 2,
+            'Staff_Name' => 'Staf Semasa',
+            'Staff_Position' => 'Pentadbir',
+            'Staff_Status' => 'Aktif',
+        ]);
+        DB::table('maintenance')->insert([
+            ['m_status' => 'Selesai', 'm_date' => '2025-01-15', 'm_cost' => 125.00],
+            ['m_status' => 'Dalam Proses Penyelenggaraan', 'm_date' => '2025-07-15', 'm_cost' => 125.00],
+        ]);
+        $this->withSession(['Staff_ID' => 2, 'last_activity' => time()]);
+        $url = route('report.index', ['section' => 'analisis', 'maintenance_year' => 2025]);
+        $full = $this->get($url)->assertOk();
+        DB::enableQueryLog();
+
+        try {
+            $panel = $this->get($url, ['X-Report-Fragment' => 'maintenanceCostPanel'])->assertOk();
+            $queries = array_column(DB::getQueryLog(), 'query');
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertStringContainsString(trim($panel->getContent()), $full->getContent());
+        $this->assertLessThanOrEqual(5, count($queries));
+        $panel->assertSee('RM 250.00')->assertSee('Januari dan Julai', false);
+        $sql = strtolower(implode("\n", $queries));
+        $this->assertStringContainsString('sum(', $sql);
+        $this->assertStringNotContainsString('status_per_aduan', $sql);
+        $this->assertStringNotContainsString('latest_m', $sql);
+        $this->assertStringNotContainsString('asset_sub_unit', $sql);
+        $this->assertStringNotContainsString('group by "department"', $sql);
+        $this->get(route('report.index', ['section' => 'analisis', 'maintenance_year' => 2026]), [
+            'X-Report-Fragment' => 'maintenanceCostPanel',
+        ])->assertOk()->assertViewHas('jumlahKosTahunan', 0.0);
+    }
+
     public function test_monthly_complaint_data_remains_available_for_the_selected_year(): void
     {
         $this->travelTo('2026-11-04 12:00:00');

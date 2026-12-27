@@ -10,11 +10,59 @@ import { initReportAnalysis, initReportRows } from '../resources/js/report/index
 import { initPortalHeader } from '../resources/js/portal-header.js';
 import { initPortalNotifications } from '../resources/js/portal-notifications.js';
 
+test('borang staf bertukar daripada Tambah ke Kemaskini melalui butang senarai', () => {
+    const source = readFileSync(new URL('../resources/js/staff-page.js', import.meta.url), 'utf8');
+    const listeners = [];
+    const requiredMark = { hidden: true };
+    const form = {
+        action: '/staf',
+        dataset: { updateUrl: '/staf/__STAFF_ID__' },
+        addEventListener() {},
+        reset() {},
+        querySelectorAll: () => [requiredMark],
+    };
+    const fields = new Map([
+        ['staffForm', form],
+        ['staffDialog', { showModal() { this.open = true; } }],
+    ]);
+    const field = (id) => {
+        if (id === 'noticeAudience') return null;
+        if (!fields.has(id)) fields.set(id, {});
+        return fields.get(id);
+    };
+    runInNewContext(source.replace('export function', 'function') + '\ninitStaffPage();', {
+        document: {
+            getElementById: field,
+            addEventListener(type, callback) {
+                if (type === 'click') listeners.push(callback);
+            },
+        },
+        URLSearchParams,
+        FormData: function () { return []; },
+    });
+
+    const click = (selector, button) => {
+        for (const listener of listeners) {
+            listener({ target: { closest: (name) => name === selector ? button : null } });
+        }
+    };
+    click('[data-create-staff]', {});
+    assert.equal(field('staffDialog').open, true);
+    assert.equal(field('staffPassword').required, true);
+    assert.equal(requiredMark.hidden, false);
+
+    click('[data-edit-staff]', {
+        dataset: { id: '7', name: 'Staf ujian', ownAccount: '1', staffVersion: 'v1' },
+    });
+    assert.equal(form.action, '/staf/7');
+    assert.equal(field('staffName').value, 'Staf ujian');
+    assert.equal(field('staffRole').disabled, true);
+    assert.equal(field('staffPassword').required, false);
+    assert.equal(requiredMark.hidden, true);
+});
+
 test('complaint card opens its asset and leaves the details button and dialog to their own handlers', () => {
-    const view = readFileSync(new URL('../resources/views/complaint/index.blade.php', import.meta.url), 'utf8');
-    const start = view.lastIndexOf("document.addEventListener('click'", view.indexOf("const row = event.target.closest('.complaint-table-row')"));
-    const end = view.indexOf('        });', start);
-    assert.ok(start >= 0 && end > start);
+    const source = readFileSync(new URL('../resources/js/complaint-list.js', import.meta.url), 'utf8');
 
     let onClick;
     let width = 390;
@@ -41,8 +89,13 @@ test('complaint card opens its asset and leaves the details button and dialog to
         }
     }
 
-    runInNewContext(view.slice(start, end + '        });'.length), {
-        document: { addEventListener: (_, callback) => { onClick = callback; } },
+    runInNewContext(source.replace('export function', 'function') + '\ninitComplaintList();', {
+        document: {
+            body: { dataset: {} },
+            addEventListener(type, callback) {
+                if (type === 'click') onClick = callback;
+            },
+        },
         Element: Target,
         window: {
             matchMedia(query) {

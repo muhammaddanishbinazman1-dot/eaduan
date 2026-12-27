@@ -94,8 +94,8 @@ class NoticeOnStaffManagementTest extends TestCase
             );
         }
 
-        $this->assertMatchesRegularExpression('/function bukaTambah\(\)\s*\{[^}]*tunjukTandaWajib\(true\);/s', $html);
-        $this->assertMatchesRegularExpression('/function bukaKemaskini\(button\)\s*\{.*?tunjukTandaWajib\(false\);/s', $html);
+        $this->assertStringContainsString('data-create-staff', $html);
+        $this->assertStringContainsString('data-edit-staff', $html);
     }
 
     public function test_staff_and_notice_forms_expose_submit_loading_state_markers(): void

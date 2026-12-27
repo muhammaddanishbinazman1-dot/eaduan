@@ -101,6 +101,33 @@ export async function showAssetFeedback(showSystemAlert, document, validationErr
     }
 }
 
+// Papar hasil operasi selepas mesej validasi, mengikut susunan asal.
+export async function showAssetActionFeedback(showSystemAlert, document, assetDialogToRestore, {
+    assetSuccessMessage, assetSuccessTitle, assetDeleteError, assetDeleteErrorTitle,
+}) {
+    if (assetSuccessMessage) {
+        await showSystemAlert({
+            // Letakkan SweetAlert dalam dialog modal supaya mesej terus kelihatan.
+            target: assetDialogToRestore?.open ? assetDialogToRestore : document.body,
+            icon: 'success',
+            iconColor: '#198754',
+            title: assetSuccessTitle || 'Berjaya',
+            text: assetSuccessMessage,
+            confirmButtonText: 'OK',
+        });
+    }
+
+    if (assetDeleteError) {
+        await showSystemAlert({
+            target: assetDialogToRestore?.open ? assetDialogToRestore : document.body,
+            icon: 'error',
+            title: assetDeleteErrorTitle || 'Padam aset gagal',
+            text: assetDeleteError,
+            confirmButtonText: 'OK',
+        });
+    }
+}
+
 // Ambil nilai borang yang perlu dibandingkan untuk mengesan perubahan aset.
 export function readAssetEditValues(form) {
     return Array.from(new FormData(form).entries()).filter(([name]) => ![
@@ -184,7 +211,7 @@ function initAssetDetailComplaintFilter(Swal) {
         dialog.addEventListener('close', () => request.abort(), { once: true, signal: request.signal });
 
         const url = new URL(form.action);
-        url.search = new URLSearchParams(new FormData(form)).toString();
+        url.search = new URLSearchParams(new FormData(form, event.submitter)).toString();
         // Borang dialog lain mungkin masih mempunyai pilihan tersembunyi daripada muatan asal.
         for (const [name, value] of new URLSearchParams(window.location.search)) {
             if (name !== select.name && name.startsWith('detail_complaint_id[')) {
@@ -198,11 +225,14 @@ function initAssetDetailComplaintFilter(Swal) {
         dialog.setAttribute('aria-busy', 'true');
 
         try {
-            const response = await fetch(url, { signal: request.signal });
+            const response = await fetch(url, {
+                signal: request.signal,
+                headers: { 'X-Asset-Dialog': 'inventory', 'X-Asset-Dialog-Activity': '1' },
+            });
             if (request.signal.aborted || !dialog.open) {
                 return;
             }
-            if (response.redirected) {
+            if (response.status === 401 || response.redirected) {
                 // Benarkan Laravel mengendalikan pengalihan seperti sesi yang sudah tamat.
                 window.location.assign(url);
                 return;

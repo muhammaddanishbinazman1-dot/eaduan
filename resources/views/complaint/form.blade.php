@@ -194,7 +194,8 @@
                             <div class="col-12">
                                 <label class="form-label" for="asset_ID">Kod Aset MDM: <span class="asterisk-color" aria-hidden="true">*</span></label>
                                 {{-- Pemilih ini mencari aset melalui kod siri atau nama. --}}
-                                <div class="asset-picker" data-asset-picker>
+                                <div class="asset-picker" data-asset-picker data-search-url="{{ route('complaint.assets.search') }}"
+                                    data-previous-asset="{{ $previousAsset ? json_encode($previousAsset) : '' }}">
                                     <div class="asset-picker-control input-group">
                                         <input
                                             class="asset-picker-input form-control"

@@ -31,6 +31,36 @@ class ReportController extends Controller
         'assetIssueUnitPanel',
     ];
 
+    private const MONTH_LABELS = [
+        1 => 'Jan',
+        2 => 'Feb',
+        3 => 'Mac',
+        4 => 'Apr',
+        5 => 'Mei',
+        6 => 'Jun',
+        7 => 'Jul',
+        8 => 'Ogo',
+        9 => 'Sep',
+        10 => 'Okt',
+        11 => 'Nov',
+        12 => 'Dis',
+    ];
+
+    private const FULL_MONTH_LABELS = [
+        'Jan' => 'Januari',
+        'Feb' => 'Februari',
+        'Mac' => 'Mac',
+        'Apr' => 'April',
+        'Mei' => 'Mei',
+        'Jun' => 'Jun',
+        'Jul' => 'Julai',
+        'Ogo' => 'Ogos',
+        'Sep' => 'September',
+        'Okt' => 'Oktober',
+        'Nov' => 'November',
+        'Dis' => 'Disember',
+    ];
+
     private const ASSET_CATEGORY_VALUES = [
         'main' => ['main', 'Utama', 'Aset Utama'],
         'server' => ['server', 'Server', 'Pelayan'],
@@ -85,7 +115,7 @@ class ReportController extends Controller
         }
 
         if (in_array($requestedFragment, self::ANALYSIS_FILTER_FRAGMENTS, true)) {
-            return response(view('report.analysis', $this->analysisData($request))->fragment($requestedFragment));
+            return response()->view('report.panels.'.$requestedFragment, $this->analysisData($request, $requestedFragment));
         }
 
         // Halaman Laporan hanya memuatkan data penjana. Pautan terus ke Analisis masih memaparkan statistik.
@@ -105,7 +135,41 @@ class ReportController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function analysisData(Request $request): array
+    private function analysisData(Request $request, ?string $panel = null): array
+    {
+        $filters = $this->analysisFilters($request);
+
+        if ($panel !== null) {
+            return array_merge($filters, $this->analysisPanelData($panel, $filters));
+        }
+
+        $data = array_merge($filters, $this->inventoryAnalysisData());
+        foreach (self::ANALYSIS_FILTER_FRAGMENTS as $fragment) {
+            $data = array_merge($data, $this->analysisPanelData($fragment, $filters));
+        }
+
+        return $data;
+    }
+
+    /** Kira statistik untuk panel yang diminta sahaja. */
+    private function analysisPanelData(string $panel, array $filters): array
+    {
+        return match ($panel) {
+            'monthlyComplaintPanel' => $this->monthlyComplaintData($filters['tahunDipilih']),
+            'maintenanceCostPanel' => $this->monthlyMaintenanceCosts(
+                $this->maintenanceAnalysisScope(),
+                $filters['tahunPenyelenggaraanDipilih'],
+                self::MONTH_LABELS,
+                self::FULL_MONTH_LABELS,
+            ),
+            'agingComplaintPanel' => $this->agingComplaintData($filters['kategoriUmurDipilih']),
+            'departmentComplaintPanel' => $this->departmentComplaintData($filters['tahunJabatanDipilih'], $filters['bulanJabatanDipilih']),
+            'assetIssueUnitPanel' => $this->assetIssueUnitData($filters['tahunUnitDipilih']),
+        };
+    }
+
+    /** Sediakan pilihan dan nilai penapis yang digunakan oleh borang Analisis. */
+    private function analysisFilters(Request $request): array
     {
         // Hadkan pilihan tahun daripada aduan terawal hingga tahun semasa.
         $tahunSemasa = now()->year;
@@ -136,14 +200,7 @@ class ReportController extends Controller
         $tahunUnitDipilih = $dataTahunUnit['unit_year'] ?? 'all';
         $paparPilihanTahun = count($tahunPilihan) > 0;
 
-        /* Sediakan tahun penyelenggaraan yang boleh dipilih. */
-        $penyelenggaraanDalamSkop = DB::table('maintenance')
-            ->whereNotExists(static function ($query): void {
-                $query->selectRaw('1')->from('asset')
-                    ->whereColumn('asset.asset_ID', 'maintenance.asset_ID')
-                    ->where('asset.asset_status', AssetVisibility::DELETED_STATUS);
-            });
-        $tarikhPenyelenggaraanTerlama = (clone $penyelenggaraanDalamSkop)
+        $tarikhPenyelenggaraanTerlama = $this->maintenanceAnalysisScope()
             ->whereNotNull('m_date')
             ->min('m_date');
 
@@ -205,68 +262,33 @@ class ReportController extends Controller
             ? 'tahun '.$tahunJabatanDipilih
             : 'bulan '.$bulanJabatanPilihan[$bulanJabatanDipilih].' '.$tahunJabatanDipilih;
 
-        $tarikhMulaJabatan = Carbon::create(
-            $tahunJabatanDipilih,
-            $bulanJabatanDipilih === 0 ? 1 : $bulanJabatanDipilih,
-            1
-        )->startOfDay();
-        $tarikhAkhirJabatan = $bulanJabatanDipilih === 0
-            ? $tarikhMulaJabatan->copy()->addYear()
-            : $tarikhMulaJabatan->copy()->addMonth();
+        return compact('tahunPilihan', 'paparPilihanTahun', 'tahunDipilih', 'tahunUnitDipilih', 'kategoriUmurDipilih', 'tahunPenyelenggaraanDipilih', 'tahunPenyelenggaraanPilihan', 'tahunJabatanDipilih', 'bulanJabatanDipilih', 'bulanJabatanPilihan', 'tempohJabatanDipilih');
+    }
 
-        $aduanMentahMengikutJabatan = DB::table('complaint')
-            ->whereNotNull('c_date')
-            ->where('c_date', '>=', $tarikhMulaJabatan->toDateTimeString())
-            ->where('c_date', '<', $tarikhAkhirJabatan->toDateTimeString())
-            ->select('department')
-            ->selectRaw('COUNT(c_ID) as jumlahAduan')
-            ->groupBy('department')
-            ->get();
+    /** Semak skop yang sama untuk pilihan tahun dan jumlah kos. */
+    private function maintenanceAnalysisScope(): Builder
+    {
+        return DB::table('maintenance')
+            ->whereNotExists(static function ($query): void {
+                $query->selectRaw('1')->from('asset')
+                    ->whereColumn('asset.asset_ID', 'maintenance.asset_ID')
+                    ->where('asset.asset_status', AssetVisibility::DELETED_STATUS);
+            });
+    }
 
-        // Gabungkan kiraan bagi nama jabatan yang berbeza ruang di awal atau akhir.
-        $jumlahMengikutNamaJabatan = [];
+    /** Cari rekod penyelenggaraan terkini bagi setiap pasangan aduan dan aset. */
+    private function latestMaintenance(): Builder
+    {
+        return DB::table('maintenance')
+            ->select('c_ID', 'asset_ID')
+            ->selectRaw('MAX(m_ID) as latest_m_ID')
+            ->whereNotNull('c_ID')
+            ->groupBy('c_ID', 'asset_ID');
+    }
 
-        foreach ($aduanMentahMengikutJabatan as $aduan) {
-            $namaJabatan = trim((string) $aduan->department);
-
-            if ($namaJabatan === '') {
-                $namaJabatan = 'Tidak dinyatakan';
-            }
-
-            $kunciJabatan = 'jabatan:'.$namaJabatan;
-            $jumlahMengikutNamaJabatan[$kunciJabatan] ??= [
-                'jabatan' => $namaJabatan,
-                'jumlahAduan' => 0,
-            ];
-            $jumlahMengikutNamaJabatan[$kunciJabatan]['jumlahAduan'] += (int) $aduan->jumlahAduan;
-        }
-
-        $aduanMengikutJabatan = collect($jumlahMengikutNamaJabatan)
-            ->map(fn (array $jabatan): object => (object) $jabatan)
-            ->sort(function (object $jabatanA, object $jabatanB): int {
-                $perbezaanJumlah = $jabatanB->jumlahAduan <=> $jabatanA->jumlahAduan;
-
-                return $perbezaanJumlah !== 0
-                    ? $perbezaanJumlah
-                    : strcmp($jabatanA->jabatan, $jabatanB->jabatan);
-            })
-            ->values();
-
-        // Kenal pasti semua jabatan yang berkongsi kiraan tertinggi dan jabatan tanpa aduan.
-        $jumlahAduanJabatanTertinggi = (int) (
-            $aduanMengikutJabatan->first()->jumlahAduan ?? 0
-        );
-        $jabatanAduanTertinggi = $aduanMengikutJabatan
-            ->filter(
-                fn (object $jabatan): bool => $jumlahAduanJabatanTertinggi > 0
-                    && (int) $jabatan->jumlahAduan === $jumlahAduanJabatanTertinggi
-            )
-            ->pluck('jabatan')
-            ->values();
-        $jabatanTiadaAduan = collect(config('departments.list'))
-            ->diff($aduanMengikutJabatan->pluck('jabatan'))
-            ->values();
-
+    /** Sediakan carta inventori dan statistik yang dipaparkan pada halaman penuh. */
+    private function inventoryAnalysisData(): array
+    {
         /* Sediakan jumlah aduan ikut kategori aset. */
         $namaKategoriAset = [
             'main' => 'Aset Utama',
@@ -308,30 +330,6 @@ class ReportController extends Controller
         $lesenMengikutStatus = $this->licenseInventory();
         $statusLesenIct = array_map(fn (Collection $lesen): int => $lesen->count(), $lesenMengikutStatus);
 
-        // Ambil unit bahagian daripada daftar aset dan gabungkan variasi huruf serta ruang pada nama unit.
-        $unitAsetBermasalah = (clone $asetFizikal)
-            ->whereIn('asset_status', ['Bermasalah', 'Dalam Penyelenggaraan', 'Dalam Gantian'])
-            ->whereRaw("TRIM(asset_sub_unit) <> ''")
-            ->when($tahunUnitDipilih !== 'all', function (Builder $query) use ($tahunUnitDipilih): void {
-                // Kira aset terjejas sekali jika ia mempunyai sekurang-kurangnya satu aduan dalam tahun dipilih.
-                $query->whereExists(function (Builder $aduan) use ($tahunUnitDipilih): void {
-                    $aduan->selectRaw('1')->from('complaint as c')
-                        ->whereColumn('c.asset_ID', 'asset.asset_ID')
-                        ->where('c.c_date', '>=', $tahunUnitDipilih.'-01-01')
-                        ->where('c.c_date', '<', ((int) $tahunUnitDipilih + 1).'-01-01');
-                });
-            })
-            ->selectRaw('MIN(TRIM(asset_sub_unit)) as unit, COUNT(*) as jumlah')
-            ->groupByRaw('LOWER(TRIM(asset_sub_unit))')
-            ->orderByDesc('jumlah')
-            ->orderBy('unit')
-            // Halaman unit berasingan daripada halaman laporan dan mengekalkan penapis analisis.
-            ->paginate(10, ['*'], 'unit_page')
-            ->withQueryString()
-            ->appends(['section' => 'analisis'])
-            ->fragment('assetIssueUnitHeading')
-            ->through(fn (object $rekod): array => ['label' => $rekod->unit, 'jumlah' => (int) $rekod->jumlah]);
-
         $jumlahAduanMengikutKategori = DB::table('complaint as c')
             ->join('asset as a', 'a.asset_ID', '=', 'c.asset_ID')
             ->whereIn('a.asset_category', $nilaiKategoriAset)
@@ -360,12 +358,7 @@ class ReportController extends Controller
             'other' => ['label' => 'Lain-lain', 'color' => '#94a3b8'],
         ];
 
-        // Status dan umur aduan mesti menggunakan rekod terbaru bagi pasangan aduan dan aset yang sama.
-        $latestMaintenance = DB::table('maintenance')
-            ->select('c_ID', 'asset_ID')
-            ->selectRaw('MAX(m_ID) as latest_m_ID')
-            ->whereNotNull('c_ID')
-            ->groupBy('c_ID', 'asset_ID');
+        $latestMaintenance = $this->latestMaintenance();
 
         $statusCase = <<<'SQL'
             CASE
@@ -432,6 +425,114 @@ class ReportController extends Controller
 
         $asetUtamaPalingBanyakAduan = $aduanMengikutAsetUtama->first();
 
+        return compact('aduanMengikutKategori', 'statusMengikutKategoriAset', 'statusLesenIct', 'lesenMengikutStatus', 'asetUtamaPalingBanyakAduan', 'aduanMengikutAsetUtama', 'statusCarta', 'dataCartaStatus', 'jumlahAduanCartaStatus');
+    }
+
+    /** Kira bilangan aset terjejas dan papar mengikut unit. */
+    private function assetIssueUnitData(string $tahunUnitDipilih): array
+    {
+        $nilaiKategoriAset = collect(self::ASSET_CATEGORY_VALUES)
+            ->flatten()
+            ->all();
+        $asetFizikal = AssetVisibility::withoutDeleted(DB::table('asset'))->whereIn('asset_category', $nilaiKategoriAset);
+        // Ambil unit bahagian daripada daftar aset dan gabungkan variasi huruf serta ruang pada nama unit.
+        $unitAsetBermasalah = (clone $asetFizikal)
+            ->whereIn('asset_status', ['Bermasalah', 'Dalam Penyelenggaraan', 'Dalam Gantian'])
+            ->whereRaw("TRIM(asset_sub_unit) <> ''")
+            ->when($tahunUnitDipilih !== 'all', function (Builder $query) use ($tahunUnitDipilih): void {
+                // Kira aset terjejas sekali jika ia mempunyai sekurang-kurangnya satu aduan dalam tahun dipilih.
+                $query->whereExists(function (Builder $aduan) use ($tahunUnitDipilih): void {
+                    $aduan->selectRaw('1')->from('complaint as c')
+                        ->whereColumn('c.asset_ID', 'asset.asset_ID')
+                        ->where('c.c_date', '>=', $tahunUnitDipilih.'-01-01')
+                        ->where('c.c_date', '<', ((int) $tahunUnitDipilih + 1).'-01-01');
+                });
+            })
+            ->selectRaw('MIN(TRIM(asset_sub_unit)) as unit, COUNT(*) as jumlah')
+            ->groupByRaw('LOWER(TRIM(asset_sub_unit))')
+            ->orderByDesc('jumlah')
+            ->orderBy('unit')
+            // Halaman unit berasingan daripada halaman laporan dan mengekalkan penapis analisis.
+            ->paginate(10, ['*'], 'unit_page')
+            ->withQueryString()
+            ->appends(['section' => 'analisis'])
+            ->fragment('assetIssueUnitHeading')
+            ->through(fn (object $rekod): array => ['label' => $rekod->unit, 'jumlah' => (int) $rekod->jumlah]);
+
+        return compact('unitAsetBermasalah');
+    }
+
+    /** Kira jumlah aduan mengikut jabatan dalam tempoh dipilih. */
+    private function departmentComplaintData(int $tahunJabatanDipilih, int $bulanJabatanDipilih): array
+    {
+        $tarikhMulaJabatan = Carbon::create(
+            $tahunJabatanDipilih,
+            $bulanJabatanDipilih === 0 ? 1 : $bulanJabatanDipilih,
+            1
+        )->startOfDay();
+        $tarikhAkhirJabatan = $bulanJabatanDipilih === 0
+            ? $tarikhMulaJabatan->copy()->addYear()
+            : $tarikhMulaJabatan->copy()->addMonth();
+
+        $aduanMentahMengikutJabatan = DB::table('complaint')
+            ->whereNotNull('c_date')
+            ->where('c_date', '>=', $tarikhMulaJabatan->toDateTimeString())
+            ->where('c_date', '<', $tarikhAkhirJabatan->toDateTimeString())
+            ->select('department')
+            ->selectRaw('COUNT(c_ID) as jumlahAduan')
+            ->groupBy('department')
+            ->get();
+
+        // Gabungkan kiraan bagi nama jabatan yang berbeza ruang di awal atau akhir.
+        $jumlahMengikutNamaJabatan = [];
+
+        foreach ($aduanMentahMengikutJabatan as $aduan) {
+            $namaJabatan = trim((string) $aduan->department);
+
+            if ($namaJabatan === '') {
+                $namaJabatan = 'Tidak dinyatakan';
+            }
+
+            $kunciJabatan = 'jabatan:'.$namaJabatan;
+            $jumlahMengikutNamaJabatan[$kunciJabatan] ??= [
+                'jabatan' => $namaJabatan,
+                'jumlahAduan' => 0,
+            ];
+            $jumlahMengikutNamaJabatan[$kunciJabatan]['jumlahAduan'] += (int) $aduan->jumlahAduan;
+        }
+
+        $aduanMengikutJabatan = collect($jumlahMengikutNamaJabatan)
+            ->map(fn (array $jabatan): object => (object) $jabatan)
+            ->sort(function (object $jabatanA, object $jabatanB): int {
+                $perbezaanJumlah = $jabatanB->jumlahAduan <=> $jabatanA->jumlahAduan;
+
+                return $perbezaanJumlah !== 0
+                    ? $perbezaanJumlah
+                    : strcmp($jabatanA->jabatan, $jabatanB->jabatan);
+            })
+            ->values();
+
+        // Kenal pasti semua jabatan yang berkongsi kiraan tertinggi dan jabatan tanpa aduan.
+        $jumlahAduanJabatanTertinggi = (int) (
+            $aduanMengikutJabatan->first()->jumlahAduan ?? 0
+        );
+        $jabatanAduanTertinggi = $aduanMengikutJabatan
+            ->filter(
+                fn (object $jabatan): bool => $jumlahAduanJabatanTertinggi > 0
+                    && (int) $jabatan->jumlahAduan === $jumlahAduanJabatanTertinggi
+            )
+            ->pluck('jabatan')
+            ->values();
+        $jabatanTiadaAduan = collect(config('departments.list'))
+            ->diff($aduanMengikutJabatan->pluck('jabatan'))
+            ->values();
+
+        return compact('aduanMengikutJabatan', 'jumlahAduanJabatanTertinggi', 'jabatanAduanTertinggi', 'jabatanTiadaAduan');
+    }
+
+    /** Kira trend aduan dan bulan tertinggi untuk tahun dipilih. */
+    private function monthlyComplaintData(int $tahunDipilih): array
+    {
         /* Kumpul trend aduan bulanan untuk tahun yang dipilih. */
         $tahunMula = now()->setDate($tahunDipilih, 1, 1)->startOfDay();
         $tahunMulaBerikutnya = $tahunMula->copy()->addYear();
@@ -447,36 +548,8 @@ class ReportController extends Controller
             ->get()
             ->keyBy('bulan');
 
-        $namaBulan = [
-            1 => 'Jan',
-            2 => 'Feb',
-            3 => 'Mac',
-            4 => 'Apr',
-            5 => 'Mei',
-            6 => 'Jun',
-            7 => 'Jul',
-            8 => 'Ogo',
-            9 => 'Sep',
-            10 => 'Okt',
-            11 => 'Nov',
-            12 => 'Dis',
-        ];
-
-        // Gunakan nama bulan penuh yang sama dalam ringkasan aduan dan kos.
-        $namaBulanPenuh = [
-            'Jan' => 'Januari',
-            'Feb' => 'Februari',
-            'Mac' => 'Mac',
-            'Apr' => 'April',
-            'Mei' => 'Mei',
-            'Jun' => 'Jun',
-            'Jul' => 'Julai',
-            'Ogo' => 'Ogos',
-            'Sep' => 'September',
-            'Okt' => 'Oktober',
-            'Nov' => 'November',
-            'Dis' => 'Disember',
-        ];
+        $namaBulan = self::MONTH_LABELS;
+        $namaBulanPenuh = self::FULL_MONTH_LABELS;
 
         $trendAduan = collect(range(1, 12))->map(function (int $bulan) use ($aduanMengikutBulan, $namaBulan): object {
             return (object) ['label' => $namaBulan[$bulan],
@@ -490,19 +563,14 @@ class ReportController extends Controller
             ->where('jumlahAduan', $jumlahAduanBulananTertinggi)
             ->map(fn (object $bulan): string => $namaBulanPenuh[$bulan->label]);
 
-        [
-            'trendKosPenyelenggaraan' => $trendKosPenyelenggaraan,
-            'jumlahKosTahunan' => $jumlahKosTahunan,
-            'kosBulananMaksimum' => $kosBulananMaksimum,
-            'bulanKosTertinggi' => $bulanKosTertinggi,
-        ] = $this->monthlyMaintenanceCosts(
-            $penyelenggaraanDalamSkop,
-            $tahunPenyelenggaraanDipilih,
-            $namaBulan,
-            $namaBulanPenuh,
-        );
+        return compact('trendAduan', 'bulanAduanTertinggi', 'jumlahAduanBulananTertinggi');
+    }
 
+    /** Kumpulkan aduan terbuka mengikut tempoh menunggu. */
+    private function agingComplaintData(string $kategoriUmurDipilih): array
+    {
         /* Kira umur aduan yang masih belum selesai. */
+        $latestMaintenance = $this->latestMaintenance();
         $aduanBelumSelesai = DB::table('complaint as c')
             ->join('asset as a', 'a.asset_ID', '=', 'c.asset_ID')
             ->leftJoinSub($latestMaintenance, 'latest_m', function ($join): void {
@@ -550,41 +618,7 @@ class ReportController extends Controller
             }
         }
 
-        return [
-            'aduanMengikutKategori' => $aduanMengikutKategori,
-            'statusMengikutKategoriAset' => $statusMengikutKategoriAset,
-            'statusLesenIct' => $statusLesenIct,
-            'lesenMengikutStatus' => $lesenMengikutStatus,
-            'unitAsetBermasalah' => $unitAsetBermasalah,
-            'tahunUnitDipilih' => $tahunUnitDipilih,
-            'asetUtamaPalingBanyakAduan' => $asetUtamaPalingBanyakAduan,
-            'aduanMengikutAsetUtama' => $aduanMengikutAsetUtama,
-            'trendAduan' => $trendAduan,
-            'tahunDipilih' => $tahunDipilih,
-            'tahunPilihan' => $tahunPilihan,
-            'paparPilihanTahun' => $paparPilihanTahun,
-            'statusCarta' => $statusCarta,
-            'dataCartaStatus' => $dataCartaStatus,
-            'jumlahAduanCartaStatus' => $jumlahAduanCartaStatus,
-            'kategoriUmurDipilih' => $kategoriUmurDipilih,
-            'aduanMengikutUmur' => $aduanMengikutUmur,
-            'trendKosPenyelenggaraan' => $trendKosPenyelenggaraan,
-            'tahunPenyelenggaraanDipilih' => $tahunPenyelenggaraanDipilih,
-            'tahunPenyelenggaraanPilihan' => $tahunPenyelenggaraanPilihan,
-            'jumlahKosTahunan' => $jumlahKosTahunan,
-            'kosBulananMaksimum' => $kosBulananMaksimum,
-            'bulanKosTertinggi' => $bulanKosTertinggi,
-            'tahunJabatanDipilih' => $tahunJabatanDipilih,
-            'bulanJabatanDipilih' => $bulanJabatanDipilih,
-            'bulanJabatanPilihan' => $bulanJabatanPilihan,
-            'tempohJabatanDipilih' => $tempohJabatanDipilih,
-            'aduanMengikutJabatan' => $aduanMengikutJabatan,
-            'jumlahAduanJabatanTertinggi' => $jumlahAduanJabatanTertinggi,
-            'jabatanAduanTertinggi' => $jabatanAduanTertinggi,
-            'jabatanTiadaAduan' => $jabatanTiadaAduan,
-            'bulanAduanTertinggi' => $bulanAduanTertinggi,
-            'jumlahAduanBulananTertinggi' => $jumlahAduanBulananTertinggi,
-        ];
+        return compact('aduanMengikutUmur');
     }
 
     /**

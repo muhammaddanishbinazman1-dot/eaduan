@@ -181,10 +181,7 @@ class AssetManagementTest extends TestCase
             ->get(route('asset.index', ['category' => 'network']));
 
         $response->assertSee('data-hardware-type="Switch"', false);
-        $response->assertSee(
-            "editHardwareType.value = button.dataset.hardwareType || '';",
-            false
-        );
+        $response->assertSee('id="editHardwareType"', false);
     }
 
     public function test_network_and_server_asset_details_avoid_duplicate_type_and_acquisition_date_fields(): void
@@ -323,6 +320,67 @@ class AssetManagementTest extends TestCase
         $allComplaintsResponse->assertDontSee('<dt>Status aduan</dt>', false);
     }
 
+    public function test_asset_dialog_loads_a_thousand_complaints_in_pages_without_losing_details_or_edit_options(): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+        $this->createStaff(2, 'Pegawai Aduan');
+        $this->createAsset();
+
+        foreach (array_chunk(range(1, 1000), 100) as $batch) {
+            DB::table('complaint')->insert(array_map(fn (int $id): array => [
+                'c_ID' => $id, 'asset_ID' => 'ICT-1001', 'c_title' => "Aduan volum {$id}",
+                'c_description' => "Perihal khusus {$id}", 'c_date' => '2026-10-01 10:00:00',
+            ], $batch));
+            DB::table('maintenance')->insert(array_map(fn (int $id): array => [
+                'm_ID' => $id, 'c_ID' => $id, 'asset_ID' => 'ICT-1001', 'm_cost' => 12.50,
+                'm_status' => $id === 1 ? 'Dalam Proses Penyelenggaraan' : 'Selesai',
+                'm_date' => '2026-10-03',
+            ], $batch));
+        }
+        DB::table('asset')->where('asset_ID', 'ICT-1001')->update(['asset_m_grandtotal' => 12500]);
+        DB::table('maintenance_status_history')->insert([
+            'maintenance_id' => 1, 'change_type' => 'status', 'status_from' => 'Baru',
+            'status_to' => 'Dalam Proses Penyelenggaraan', 'Staff_ID' => 2,
+            'changed_at' => '2026-10-02 10:00:00',
+        ]);
+
+        $dialogId = 'asset-details-'.bin2hex('ICT-1001');
+        $url = route('asset.index', ['open_asset' => 'ICT-1001']);
+        $header = ['X-Asset-Dialog' => 'inventory'];
+        $this->get($url, $header)->assertUnauthorized();
+
+        $this->withSession($this->managerSession());
+        $list = $this->get(route('asset.index'))->assertOk()->assertSee('data-detail-url=', false)
+            ->assertDontSee('id="'.$dialogId.'"', false)->assertDontSee('Perihal khusus', false);
+        $this->assertSame('Dalam Penyelenggaraan', $list->viewData('assets')->first()->display_status);
+        $this->assertLessThan(400_000, strlen($list->getContent()));
+
+        $dialog = $this->get($url, $header)->assertOk()->assertSee('id="'.$dialogId.'"', false)
+            ->assertDontSee('<!DOCTYPE html>', false)
+            ->assertSee('Aduan 1 hingga 10 daripada 1000')->assertSee('AD-1000')
+            ->assertDontSee('AD-0990')->assertSee('12,500.00')->assertDontSee('Perihal khusus');
+        $this->assertLessThan(60_000, strlen($dialog->getContent()));
+
+        $lastActivity = time() - 60;
+        $this->withSession(['last_activity' => $lastActivity])
+            ->get(route('asset.index', ['open_asset' => 'ICT-1001', 'detail_page' => 2]), [
+                ...$header, 'X-Asset-Dialog-Activity' => '1',
+            ])
+            ->assertOk()->assertSee('Aduan 11 hingga 20 daripada 1000')->assertSee('AD-0990')
+            ->assertDontSee('AD-1000')->assertSessionHas('last_activity', fn (int $activity): bool => $activity > $lastActivity);
+
+        $deepLink = route('asset.index', ['open_asset' => 'ICT-1001', 'detail_complaint_id' => ['ICT-1001' => '1']]);
+        $this->get($deepLink, $header)->assertOk()->assertSee('Aduan 991 hingga 1000 daripada 1000')
+            ->assertSee('Perihal khusus 1')->assertSee('Staff 2')->assertSee('RM 12.50')
+            ->assertSee('RM 12,487.50')->assertDontSee('Perihal khusus 2');
+        $this->get($deepLink)->assertOk()->assertSee('data-open-on-load', false)->assertSee('Perihal khusus 1');
+        $this->getJson($url, ['X-Asset-Dialog' => 'inventory-edit-records'])
+            ->assertOk()->assertJsonCount(1000)->assertJsonPath('999.c_ID', 1);
+        $this->withSession(['Staff_ID' => 2, 'last_activity' => time()])
+            ->getJson($url, ['X-Asset-Dialog' => 'inventory-edit-records'])->assertForbidden();
+    }
+
     public function test_asset_details_dialog_shows_selected_complaint_and_maintenance_in_separate_pages(): void
     {
         $this->createAssetTables();
@@ -401,8 +459,7 @@ class AssetManagementTest extends TestCase
             '/<option\s+value="'.$otherComplaintId.'"\s+class=""\s*>/',
             $response->getContent()
         );
-        $response->assertSee('url.searchParams.delete(', false);
-        $response->assertSee('window.location.assign(url);', false);
+        $response->assertSee('data-detail-dialog="asset-details-'.bin2hex('ICT-1001').'"', false);
     }
 
     public function test_asset_details_can_open_on_the_asset_panel_with_a_complaint_selected(): void
@@ -551,14 +608,8 @@ class AssetManagementTest extends TestCase
             ]));
 
         $response->assertOk();
-        $response->assertSee(
-            'Aduan sudah diurus dan penyelenggaraan telah selesai.',
-            false
-        );
-        $response->assertSee('window.Swal.fire({', false);
-        $response->assertSee('target: button.closest(\'dialog\') || document.body,', false);
+        $response->assertSee('data-update-url=', false);
         $response->assertSee('&quot;m_status&quot;:&quot;Selesai&quot;', false);
-        $response->assertSee('if (selectedComplaint?.m_status === \'Selesai\')', false);
     }
 
     public function test_empty_asset_tables_span_all_visible_columns(): void
@@ -977,7 +1028,6 @@ class AssetManagementTest extends TestCase
         $response->assertSee('id="editAssetFormTitle">Kemaskini Maklumat Aset', false);
         $response->assertSee('id="editGeneralAssetFields"', false);
         $response->assertSee('id="editAssetMaintenanceFields"', false);
-        $response->assertSee('Kemaskini Maklumat Penyelenggaraan Aset', false);
         $response->assertSee('assetCreateDialog', false);
         $response->assertSee('id="editAssetStatus"', false);
         $response->assertSee('id="editSelectedComplaintStatus"', false);
@@ -1007,10 +1057,6 @@ class AssetManagementTest extends TestCase
         $response->assertSee('name="form_source" value="asset_create"', false);
         $response->assertSee('name="asset_category"', false);
         $response->assertSee('name="maintenance_record_id"', false);
-        $response->assertSee(
-            "statusSelect.add(new Option('Dilupuskan', 'Dilupuskan'));",
-            false
-        );
         $response->assertSee('name="hardware_status"', false);
         $response->assertSee('placeholder="Masukkan jenis perkakasan"', false);
         $response->assertSee('name="hardware_type"', false);
@@ -1042,11 +1088,8 @@ class AssetManagementTest extends TestCase
         $response = $this->withSession($this->managerSession())
             ->get(route('asset.index', ['category' => 'main']));
 
-        $response->assertSee(
-            'assetEditForm.dataset.originalGeneralValues = JSON.stringify(',
-            false
-        );
-        $response->assertSee("assetEditForm.dataset.editMode = editMaintenanceMode ? 'maintenance' : 'general';", false);
+        $response->assertSee('id="assetEditForm"', false);
+        $response->assertSee('data-complaint-filter="all"', false);
         $response->assertSee('data-asset-category="main"', false);
     }
 
@@ -2843,8 +2886,8 @@ class AssetManagementTest extends TestCase
             );
 
         $response->assertSee('Maklumat aset berjaya dikemaskini.');
-        $response->assertSee('const assetSuccessMessage =', false);
-        $response->assertSee('window.Swal.fire({', false);
+        $response->assertSee('id="asset-page-state"', false);
+        $response->assertSee('"assetSuccessMessage":"Maklumat aset berjaya dikemaskini."', false);
         $response->assertDontSee('id="assetSuccessMessage"', false);
         $this->assertDatabaseHas('asset', [
             'asset_ID' => 'ICT-1001',
@@ -5578,7 +5621,7 @@ class AssetManagementTest extends TestCase
                 'date_received' => '2026-10-01',
             ]);
 
-        $response->assertSee('assetCreateDialog.showModal();', false);
+        $response->assertSee('"form_source":"asset_create"', false);
         $response->assertSee('value="ICT-2003"', false);
         $this->assertDatabaseMissing('asset', ['asset_ID' => 'ICT-2003']);
     }
@@ -6607,7 +6650,7 @@ class AssetManagementTest extends TestCase
 
         $response->assertSee('id="completedStatusErrorFallback"', false);
         $response->assertSee('Status aduan yang telah selesai tidak boleh diubah.');
-        $response->assertSee('window.showAssetFeedback(window.showSystemAlert, document, assetValidationErrors)', false);
+        $response->assertSee('"assetValidationErrors":["Status aduan yang telah selesai tidak boleh diubah."]', false);
         $this->assertDatabaseHas('network', [
             'asset_ID' => 'ICT-2006',
             'hardware_status' => 'Selesai',
@@ -6938,9 +6981,8 @@ class AssetManagementTest extends TestCase
                 'asset_ID' => 'ICT-1001',
             ]);
 
-        $response->assertSee('const assetDeleteError =', false);
-        $response->assertSee('const assetDeleteErrorTitle = "Padam aset gagal";', false);
-        $response->assertSee('text: assetDeleteError', false);
+        $response->assertSee('"assetDeleteError":"Aset tidak boleh dipadam kerana sudah mempunyai rekod aduan dan penyelenggaraan."', false);
+        $response->assertSee('"assetDeleteErrorTitle":"Padam aset gagal"', false);
         $response->assertSee('Aset tidak boleh dipadam kerana sudah mempunyai rekod aduan dan penyelenggaraan.');
         $response->assertDontSee('status-message error', false);
         $this->assertDatabaseHas('asset', ['asset_ID' => 'ICT-1001']);

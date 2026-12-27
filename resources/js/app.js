@@ -10,23 +10,29 @@ import { initPortalNotifications } from './portal-notifications.js';
 import { initNoticeAttachments } from './notice-attachments.js';
 import { initPortalSearch } from './portal-search.js';
 import { initComplaintDetails } from './complaint-details.js';
+import { initComplaintList } from './complaint-list.js';
+import { initStaffPage } from './staff-page.js';
 import { initPortalSubmitLoading } from './portal-submit-loading.js';
-import { initAssetComplaintOptionLabels, initAssetInteractions, readAssetEditValues, restoreAssetListPosition, showAssetFeedback } from './asset-interactions.js';
+import { initAssetComplaintOptionLabels, initAssetInteractions } from './asset-interactions.js';
 import { initReportAnalysis, initReportRows } from './report/index.js';
 import { createSystemAlertQueue } from './system-alerts.js';
 
 const sweetAlertClasses = {
     confirmButton: 'btn btn-primary app-swal-confirm',
 };
-const Swal = SweetAlert.mixin({ customClass: sweetAlertClasses });
-const showSystemAlert = createSystemAlertQueue(Swal);
+export const Swal = SweetAlert.mixin({ customClass: sweetAlertClasses });
+export const showSystemAlert = createSystemAlertQueue(Swal);
 
 window.Swal = Swal;
 window.showSystemAlert = showSystemAlert;
-window.showAssetFeedback = showAssetFeedback;
-// Skrip dialog Blade menggunakan pembacaan borang yang sama seperti semakan sebelum penghantaran.
-window.readAssetEditValues = readAssetEditValues;
-window.restoreAssetListPosition = restoreAssetListPosition;
+
+if (document.body.classList.contains('staff-page')) {
+    initStaffPage();
+}
+
+if (document.body.classList.contains('complaint-page')) {
+    initComplaintList();
+}
 
 showLoginAlerts(Swal);
 

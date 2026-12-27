@@ -401,39 +401,7 @@ class AssetOperations
 
             // Semak semula borang di bawah kunci aset sebelum menyimpan apa-apa perubahan.
             if (isset($data['asset_version'])) {
-                $currentAsset = DB::table('asset as a')
-                    ->leftJoin('network as nw', 'nw.asset_ID', '=', 'a.asset_ID')
-                    ->leftJoin('servers as serv', 'serv.asset_ID', '=', 'a.asset_ID')
-                    ->where('a.asset_ID', $assetId)
-                    ->select('a.*', 'nw.hardware_type', 'nw.hardware_status', 'nw.ip_address',
-                        'serv.server_OS as server_os', 'serv.server_performance')
-                    ->first();
-                $license = DB::table('asset_license as al')
-                    ->join('license as l', 'l.License_ID', '=', 'al.License_ID')
-                    ->where('al.asset_ID', $assetId)
-                    ->orderByDesc('al.License_ID')
-                    ->orderByDesc('al.asset_license_ID')
-                    ->first(['al.License_ID as license_id', 'l.license_price', 'l.expiration_date', 'al.tarikh_pasang']);
-                foreach (['license_id', 'license_price', 'expiration_date', 'tarikh_pasang'] as $field) {
-                    $currentAsset->{$field} = $license?->{$field};
-                }
-                $currentRecords = DB::table('maintenance as m')
-                    ->join('complaint as c', function ($join): void {
-                        $join->on('c.c_ID', '=', 'm.c_ID')
-                            ->on('c.asset_ID', '=', 'm.asset_ID');
-                    })
-                    ->where('m.asset_ID', $assetId)
-                    ->orderByDesc('m.m_ID')
-                    ->get([
-                        'm.m_ID', 'm.c_ID', 'm.m_date', 'm.m_cost', 'm.previous_m_total',
-                        'm.estimated_m_cost', 'm.m_status', 'm.staff_review',
-                        DB::raw('(SELECT h.scheduled_date_to FROM maintenance_status_history AS h WHERE h.maintenance_id = m.m_ID AND h.scheduled_date_to IS NOT NULL ORDER BY h.id DESC LIMIT 1) AS scheduled_date'),
-                    ]);
-                if (! hash_equals($data['asset_version'], $this->assetEditVersion($currentAsset, $currentRecords))) {
-                    throw ValidationException::withMessages([
-                        'asset_version' => 'Maklumat aset telah berubah. Sila buka semula borang dan semak maklumat terkini.',
-                    ]);
-                }
+                $this->assertCurrentAssetEditVersion($assetId, $data['asset_version']);
             }
 
             $categoryChanged = $this->assetCategoryKey($lockedAsset->asset_category)
@@ -515,58 +483,7 @@ class AssetOperations
                 ]);
             }
 
-            // Semak aduan pilihan dan ulasan sebelum mengubah rekod aset.
-            $selectedMaintenance = null;
-
-            if (isset($data['maintenance_record_id'])) {
-                $selectedMaintenance = DB::table('maintenance')
-                    ->where('m_ID', $data['maintenance_record_id'])
-                    ->where('asset_ID', $assetId)
-                    ->whereNotNull('c_ID')
-                    ->whereExists(fn ($complaintQuery) => $complaintQuery
-                        ->selectRaw('1')
-                        ->from('complaint as c')
-                        ->whereColumn('c.c_ID', 'maintenance.c_ID')
-                        ->whereColumn('c.asset_ID', 'maintenance.asset_ID'))
-                    ->lockForUpdate()
-                    ->first();
-
-                if ($selectedMaintenance === null) {
-                    throw ValidationException::withMessages([
-                        'maintenance_record_id' => 'Rekod aduan yang dipilih tidak sah untuk aset ini.',
-                    ]);
-                }
-
-                // Rekod yang sudah selesai tidak boleh diubah walaupun borang lama dihantar.
-                if (($selectedMaintenance->m_status ?? 'Baru') === 'Selesai') {
-                    if ($data['asset_status'] !== $currentStatusField) {
-                        $statusField = $data['asset_category'] === 'network'
-                            ? 'hardware_status'
-                            : 'asset_status';
-
-                        throw ValidationException::withMessages([
-                            $statusField => 'Status aduan yang telah selesai tidak boleh diubah.',
-                        ]);
-                    }
-
-                    throw ValidationException::withMessages([
-                        'maintenance_record_id' => 'Aduan sudah diurus dan penyelenggaraan telah selesai.',
-                    ]);
-                }
-
-                $staffReview = trim((string) ($data['staff_review'] ?? ''));
-                $currentStaffReview = trim((string) ($selectedMaintenance->staff_review ?? ''));
-
-                if ($staffReview !== '' && $staffReview !== $currentStaffReview) {
-                    DB::table('maintenance')
-                        ->where('m_ID', $selectedMaintenance->m_ID)
-                        ->where('asset_ID', $assetId)
-                        ->update([
-                            'staff_review' => $staffReview,
-                            'staff_review_by' => (int) session('Staff_ID'),
-                        ]);
-                }
-            }
+            $selectedMaintenance = $this->prepareSelectedMaintenanceForUpdate($assetId, $data, $currentStatusField);
 
             // Kemas kini maklumat asas, kemudian maklumat ikut kategori.
             DB::table('asset')
@@ -618,6 +535,102 @@ class AssetOperations
         });
     }
 
+    /** Semak cap versi selepas aset dikunci dan sebelum rekod ditulis. */
+    private function assertCurrentAssetEditVersion(string $assetId, mixed $assetVersion): void
+    {
+        $currentAsset = DB::table('asset as a')
+            ->leftJoin('network as nw', 'nw.asset_ID', '=', 'a.asset_ID')
+            ->leftJoin('servers as serv', 'serv.asset_ID', '=', 'a.asset_ID')
+            ->where('a.asset_ID', $assetId)
+            ->select('a.*', 'nw.hardware_type', 'nw.hardware_status', 'nw.ip_address',
+                'serv.server_OS as server_os', 'serv.server_performance')
+            ->first();
+        $license = DB::table('asset_license as al')
+            ->join('license as l', 'l.License_ID', '=', 'al.License_ID')
+            ->where('al.asset_ID', $assetId)
+            ->orderByDesc('al.License_ID')
+            ->orderByDesc('al.asset_license_ID')
+            ->first(['al.License_ID as license_id', 'l.license_price', 'l.expiration_date', 'al.tarikh_pasang']);
+        foreach (['license_id', 'license_price', 'expiration_date', 'tarikh_pasang'] as $field) {
+            $currentAsset->{$field} = $license?->{$field};
+        }
+        $currentRecords = DB::table('maintenance as m')
+            ->join('complaint as c', function ($join): void {
+                $join->on('c.c_ID', '=', 'm.c_ID')
+                    ->on('c.asset_ID', '=', 'm.asset_ID');
+            })
+            ->where('m.asset_ID', $assetId)
+            ->orderByDesc('m.m_ID')
+            ->get([
+                'm.m_ID', 'm.c_ID', 'm.m_date', 'm.m_cost', 'm.previous_m_total',
+                'm.estimated_m_cost', 'm.m_status', 'm.staff_review',
+                DB::raw('(SELECT h.scheduled_date_to FROM maintenance_status_history AS h WHERE h.maintenance_id = m.m_ID AND h.scheduled_date_to IS NOT NULL ORDER BY h.id DESC LIMIT 1) AS scheduled_date'),
+            ]);
+        if (! hash_equals($assetVersion, $this->assetEditVersion($currentAsset, $currentRecords))) {
+            throw ValidationException::withMessages([
+                'asset_version' => 'Maklumat aset telah berubah. Sila buka semula borang dan semak maklumat terkini.',
+            ]);
+        }
+    }
+
+    /** Kunci rekod pilihan, semak status dan simpan ulasan sebelum maklumat aset diubah. */
+    private function prepareSelectedMaintenanceForUpdate(string $assetId, array $data, mixed $currentStatusField): ?object
+    {
+        if (! isset($data['maintenance_record_id'])) {
+            return null;
+        }
+
+        $selectedMaintenance = DB::table('maintenance')
+            ->where('m_ID', $data['maintenance_record_id'])
+            ->where('asset_ID', $assetId)
+            ->whereNotNull('c_ID')
+            ->whereExists(fn ($complaintQuery) => $complaintQuery
+                ->selectRaw('1')
+                ->from('complaint as c')
+                ->whereColumn('c.c_ID', 'maintenance.c_ID')
+                ->whereColumn('c.asset_ID', 'maintenance.asset_ID'))
+            ->lockForUpdate()
+            ->first();
+
+        if ($selectedMaintenance === null) {
+            throw ValidationException::withMessages([
+                'maintenance_record_id' => 'Rekod aduan yang dipilih tidak sah untuk aset ini.',
+            ]);
+        }
+
+        // Rekod yang sudah selesai tidak boleh diubah walaupun borang lama dihantar.
+        if (($selectedMaintenance->m_status ?? 'Baru') === 'Selesai') {
+            if ($data['asset_status'] !== $currentStatusField) {
+                $statusField = $data['asset_category'] === 'network'
+                    ? 'hardware_status'
+                    : 'asset_status';
+
+                throw ValidationException::withMessages([
+                    $statusField => 'Status aduan yang telah selesai tidak boleh diubah.',
+                ]);
+            }
+
+            throw ValidationException::withMessages([
+                'maintenance_record_id' => 'Aduan sudah diurus dan penyelenggaraan telah selesai.',
+            ]);
+        }
+
+        $staffReview = trim((string) ($data['staff_review'] ?? ''));
+        $currentStaffReview = trim((string) ($selectedMaintenance->staff_review ?? ''));
+
+        if ($staffReview !== '' && $staffReview !== $currentStaffReview) {
+            DB::table('maintenance')
+                ->where('m_ID', $selectedMaintenance->m_ID)
+                ->where('asset_ID', $assetId)
+                ->update([
+                    'staff_review' => $staffReview,
+                    'staff_review_by' => (int) session('Staff_ID'),
+                ]);
+        }
+
+        return $selectedMaintenance;
+    }
+
     /** Kemas kini rekod penyelenggaraan aset fizikal selepas rekod aset dikunci. */
     private function updateNonLicenseMaintenance(
         string $assetId,
@@ -656,131 +669,7 @@ class AssetOperations
         }
 
         if ($maintenanceStatus !== null && $hasComplaints) {
-            $maintenance = $selectedMaintenance;
-
-            if ($maintenance === null) {
-                throw ValidationException::withMessages([
-                    'maintenance_record_id' => 'Rekod aduan yang dipilih tidak sah untuk aset ini.',
-                ]);
-            }
-
-            $currentStatus = $maintenance->m_status ?? 'Baru';
-            if (
-                $currentStatus !== $maintenanceStatus
-                && ! in_array(
-                    $maintenanceStatus,
-                    self::ALLOWED_STATUS_TRANSITIONS[$currentStatus] ?? [],
-                    true
-                )
-            ) {
-                $statusField = $data['asset_category'] === 'network'
-                    ? 'hardware_status'
-                    : 'asset_status';
-
-                $allowedNextStatuses = array_values(array_filter(
-                    self::ALLOWED_STATUS_TRANSITIONS[$currentStatus] ?? [],
-                    static fn (string $status): bool => $status !== $currentStatus
-                ));
-
-                if ($maintenanceStatus === 'Selesai' && in_array('Dalam Proses Penyelenggaraan', $allowedNextStatuses, true)) {
-                    $message = "Status aset untuk aduan ini sekarang ialah '{$currentStatus}'. "
-                   ."Untuk menandakan aduan sebagai 'Selesai', kemas kini status aduan "
-                   ."kepada 'Dalam Proses Penyelenggaraan' terlebih dahulu.";
-                } else {
-                    $reason = $allowedNextStatuses === []
-                    ? 'Tiada status seterusnya yang dibenarkan.'
-                    : 'Status seterusnya yang dibenarkan ialah: '
-                     .implode(', ', $allowedNextStatuses)
-                     .'.';
-
-                    $message = "Status aduan sekarang ialah '{$currentStatus}', "
-                        ."anda tidak dibenarkan menukar terus ke '{$maintenanceStatus}'. {$reason}";
-                }
-
-                throw ValidationException::withMessages([
-                    $statusField => $message,
-                ]);
-            }
-
-            $currentScheduledDate = DB::table('maintenance_status_history')
-                ->where('maintenance_id', $maintenance->m_ID)
-                ->orderByDesc('id')
-                ->value('scheduled_date_to');
-            $newScheduledDate = $maintenanceStatus === 'Akan dijadualkan'
-                && isset($data['scheduled_date'])
-                ? $data['scheduled_date']
-                : $currentScheduledDate;
-
-            $maintenanceUpdate = [
-                'm_status' => $maintenanceStatus,
-                'Staff_ID' => $maintenance->Staff_ID ?? (int) session('Staff_ID'),
-                'm_type' => (float) ($maintenance->m_cost ?? 0) > 0
-                    ? 'berat'
-                    : 'ringan',
-            ];
-
-            if (in_array($maintenanceStatus, ['Dalam Proses Penyelenggaraan', 'Selesai'], true)) {
-                $maintenanceUpdate['m_date'] = $data['m_date'];
-            }
-
-            if (
-                isset($data['m_date'], $data['m_cost'])
-                && $data['m_date'] !== null
-                && $data['m_cost'] !== null
-            ) {
-                $maintenanceUpdate['m_date'] = $data['m_date'];
-                $maintenanceUpdate['m_cost'] = $data['m_cost'];
-                $maintenanceUpdate['m_type'] = (float) $data['m_cost'] > 0
-                    ? 'berat'
-                    : 'ringan';
-            }
-
-            $currentDate = $maintenance->m_date;
-            $currentCost = $maintenance->m_cost;
-            $newDate = $maintenanceUpdate['m_date'] ?? $currentDate;
-            $newCost = $maintenanceUpdate['m_cost'] ?? $currentCost;
-            $currentCostForComparison = $currentCost === null
-                ? null
-                : number_format((float) $currentCost, 2, '.', '');
-            $newCostForComparison = $newCost === null
-                ? null
-                : number_format((float) $newCost, 2, '.', '');
-            $statusChanged = $currentStatus !== $maintenanceStatus;
-            if ($statusChanged && $maintenanceStatus === 'Selesai') {
-                $maintenanceUpdate['previous_m_total'] = $this->maintenanceTotalBeforeComplaint($assetId, (int) $maintenance->c_ID);
-            }
-
-            $scheduleChanged = $currentScheduledDate !== $newScheduledDate;
-            $dateChanged = $currentDate !== $newDate;
-            $costChanged = $currentCostForComparison !== $newCostForComparison;
-            $detailsChanged = $dateChanged || $costChanged;
-
-            if ($statusChanged || $scheduleChanged || $detailsChanged) {
-                $changeType = ($statusChanged || $scheduleChanged) && $detailsChanged
-                    ? 'status_and_details'
-                    : (($statusChanged || $scheduleChanged) ? 'status' : 'details');
-
-                DB::table('maintenance_status_history')->insert([
-                    'maintenance_id' => $maintenance->m_ID,
-                    'change_type' => $changeType,
-                    'status_from' => $maintenance->m_status,
-                    'status_to' => $maintenanceStatus,
-                    'scheduled_date_from' => $currentScheduledDate,
-                    'scheduled_date_to' => $newScheduledDate,
-                    'm_date_from' => $currentDate,
-                    'm_date_to' => $newDate,
-                    'm_cost_from' => $currentCost,
-                    'm_cost_to' => $newCost,
-                    'Staff_ID' => (int) session('Staff_ID'),
-                    'changed_at' => now(),
-                ]);
-            }
-
-            DB::table('maintenance')
-                ->where('m_ID', $maintenance->m_ID)
-                ->where('asset_ID', $assetId)
-                ->update($maintenanceUpdate);
-
+            $this->updateComplaintMaintenance($assetId, $data, $selectedMaintenance, $maintenanceStatus);
         } elseif (
             isset($data['maintenance_record_id'], $data['m_date'], $data['m_cost'])
             && $data['m_date'] !== null
@@ -888,6 +777,139 @@ class AssetOperations
                 ]
             );
         }
+    }
+
+    /** Simpan perubahan aduan dan sejarahnya sebelum jumlah serta status aset dikira semula. */
+    private function updateComplaintMaintenance(
+        string $assetId,
+        array $data,
+        ?object $selectedMaintenance,
+        mixed $maintenanceStatus,
+    ): void {
+        $maintenance = $selectedMaintenance;
+
+        if ($maintenance === null) {
+            throw ValidationException::withMessages([
+                'maintenance_record_id' => 'Rekod aduan yang dipilih tidak sah untuk aset ini.',
+            ]);
+        }
+
+        $currentStatus = $maintenance->m_status ?? 'Baru';
+        if (
+            $currentStatus !== $maintenanceStatus
+            && ! in_array(
+                $maintenanceStatus,
+                self::ALLOWED_STATUS_TRANSITIONS[$currentStatus] ?? [],
+                true
+            )
+        ) {
+            $statusField = $data['asset_category'] === 'network'
+                ? 'hardware_status'
+                : 'asset_status';
+
+            $allowedNextStatuses = array_values(array_filter(
+                self::ALLOWED_STATUS_TRANSITIONS[$currentStatus] ?? [],
+                static fn (string $status): bool => $status !== $currentStatus
+            ));
+
+            if ($maintenanceStatus === 'Selesai' && in_array('Dalam Proses Penyelenggaraan', $allowedNextStatuses, true)) {
+                $message = "Status aset untuk aduan ini sekarang ialah '{$currentStatus}'. "
+               ."Untuk menandakan aduan sebagai 'Selesai', kemas kini status aduan "
+               ."kepada 'Dalam Proses Penyelenggaraan' terlebih dahulu.";
+            } else {
+                $reason = $allowedNextStatuses === []
+                ? 'Tiada status seterusnya yang dibenarkan.'
+                : 'Status seterusnya yang dibenarkan ialah: '
+                 .implode(', ', $allowedNextStatuses)
+                 .'.';
+
+                $message = "Status aduan sekarang ialah '{$currentStatus}', "
+                    ."anda tidak dibenarkan menukar terus ke '{$maintenanceStatus}'. {$reason}";
+            }
+
+            throw ValidationException::withMessages([
+                $statusField => $message,
+            ]);
+        }
+
+        $currentScheduledDate = DB::table('maintenance_status_history')
+            ->where('maintenance_id', $maintenance->m_ID)
+            ->orderByDesc('id')
+            ->value('scheduled_date_to');
+        $newScheduledDate = $maintenanceStatus === 'Akan dijadualkan'
+            && isset($data['scheduled_date'])
+            ? $data['scheduled_date']
+            : $currentScheduledDate;
+
+        $maintenanceUpdate = [
+            'm_status' => $maintenanceStatus,
+            'Staff_ID' => $maintenance->Staff_ID ?? (int) session('Staff_ID'),
+            'm_type' => (float) ($maintenance->m_cost ?? 0) > 0
+                ? 'berat'
+                : 'ringan',
+        ];
+
+        if (in_array($maintenanceStatus, ['Dalam Proses Penyelenggaraan', 'Selesai'], true)) {
+            $maintenanceUpdate['m_date'] = $data['m_date'];
+        }
+
+        if (
+            isset($data['m_date'], $data['m_cost'])
+            && $data['m_date'] !== null
+            && $data['m_cost'] !== null
+        ) {
+            $maintenanceUpdate['m_date'] = $data['m_date'];
+            $maintenanceUpdate['m_cost'] = $data['m_cost'];
+            $maintenanceUpdate['m_type'] = (float) $data['m_cost'] > 0
+                ? 'berat'
+                : 'ringan';
+        }
+
+        $currentDate = $maintenance->m_date;
+        $currentCost = $maintenance->m_cost;
+        $newDate = $maintenanceUpdate['m_date'] ?? $currentDate;
+        $newCost = $maintenanceUpdate['m_cost'] ?? $currentCost;
+        $currentCostForComparison = $currentCost === null
+            ? null
+            : number_format((float) $currentCost, 2, '.', '');
+        $newCostForComparison = $newCost === null
+            ? null
+            : number_format((float) $newCost, 2, '.', '');
+        $statusChanged = $currentStatus !== $maintenanceStatus;
+        if ($statusChanged && $maintenanceStatus === 'Selesai') {
+            $maintenanceUpdate['previous_m_total'] = $this->maintenanceTotalBeforeComplaint($assetId, (int) $maintenance->c_ID);
+        }
+
+        $scheduleChanged = $currentScheduledDate !== $newScheduledDate;
+        $dateChanged = $currentDate !== $newDate;
+        $costChanged = $currentCostForComparison !== $newCostForComparison;
+        $detailsChanged = $dateChanged || $costChanged;
+
+        if ($statusChanged || $scheduleChanged || $detailsChanged) {
+            $changeType = ($statusChanged || $scheduleChanged) && $detailsChanged
+                ? 'status_and_details'
+                : (($statusChanged || $scheduleChanged) ? 'status' : 'details');
+
+            DB::table('maintenance_status_history')->insert([
+                'maintenance_id' => $maintenance->m_ID,
+                'change_type' => $changeType,
+                'status_from' => $maintenance->m_status,
+                'status_to' => $maintenanceStatus,
+                'scheduled_date_from' => $currentScheduledDate,
+                'scheduled_date_to' => $newScheduledDate,
+                'm_date_from' => $currentDate,
+                'm_date_to' => $newDate,
+                'm_cost_from' => $currentCost,
+                'm_cost_to' => $newCost,
+                'Staff_ID' => (int) session('Staff_ID'),
+                'changed_at' => now(),
+            ]);
+        }
+
+        DB::table('maintenance')
+            ->where('m_ID', $maintenance->m_ID)
+            ->where('asset_ID', $assetId)
+            ->update($maintenanceUpdate);
     }
 
     /** Simpan butiran lesen semasa dan rekod bayaran awal jika diperlukan. */

@@ -7,7 +7,9 @@ namespace App\Http\Controllers;
 use App\Events\StaffNotificationUpdated;
 use App\Queries\AssetVisibility;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -17,6 +19,8 @@ use Throwable;
 class ComplaintController extends Controller
 {
     private const MAX_DESCRIPTION_LENGTH = 150;
+
+    private const ASSET_SEARCH_LIMIT = 10;
 
     /** Papar borang aduan bersama pilihan aset yang layak dilaporkan. */
     public function create(Request $request)
@@ -30,22 +34,47 @@ class ComplaintController extends Controller
             return redirect()->route('complaint.form');
         }
 
+        $previousAssetId = $request->old('asset_ID');
+
         return view('complaint.form', [
             'departments' => config('departments.list'),
             'maxDescriptionLength' => self::MAX_DESCRIPTION_LENGTH,
-            // Susun kod siri dan nama aset untuk carian di borang.
-            'assets' => AssetVisibility::withoutDeleted(DB::table('asset'))
-                ->where(function ($query): void {
-                    $query->whereNull('asset_status')
-                        ->orWhere('asset_status', '!=', 'Dilupuskan');
-                })
-                ->where(function ($query): void {
-                    $query->whereNull('asset_category')
-                        ->orWhereNotIn('asset_category', ['license', 'Lesen', 'Lesen Perisian']);
-                })
+            'assets' => $this->reportableAssets()
                 ->orderBy('asset_ID')
+                ->limit(self::ASSET_SEARCH_LIMIT)
                 ->get(['asset_ID', 'asset_name']),
+            'previousAsset' => is_string($previousAssetId) && $previousAssetId !== ''
+                ? $this->reportableAssets()->where('asset_ID', $previousAssetId)->first(['asset_ID', 'asset_name'])
+                : null,
         ]);
+    }
+
+    /** Cari sehingga sepuluh kod atau nama aset yang layak dilaporkan. */
+    public function searchAssets(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['q' => ['nullable', 'string', 'max:100']]);
+        $term = trim($validated['q'] ?? '');
+        $query = $this->reportableAssets();
+
+        if ($term !== '') {
+            $pattern = '%'.strtr($term, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+            $query->where(function (Builder $query) use ($pattern): void {
+                $query->whereRaw("LOWER(asset_ID) LIKE LOWER(?) ESCAPE '!'", [$pattern])
+                    ->orWhereRaw("LOWER(asset_name) LIKE LOWER(?) ESCAPE '!'", [$pattern]);
+            })->orderByRaw('CASE WHEN LOWER(asset_ID) = LOWER(?) THEN 0 ELSE 1 END', [$term]);
+        }
+
+        return response()->json($query->orderBy('asset_ID')->limit(self::ASSET_SEARCH_LIMIT)
+            ->get(['asset_ID', 'asset_name']))->header('Cache-Control', 'no-store');
+    }
+
+    /** Gunakan kelayakan yang sama pada borang awal dan hasil carian. */
+    private function reportableAssets(): Builder
+    {
+        return AssetVisibility::withoutDeleted(DB::table('asset'))
+            ->where(fn (Builder $query) => $query->whereNull('asset_status')->orWhere('asset_status', '!=', 'Dilupuskan'))
+            ->where(fn (Builder $query) => $query->whereNull('asset_category')
+                ->orWhereNotIn('asset_category', ['license', 'Lesen', 'Lesen Perisian']));
     }
 
     /** Cari dan tapis aduan berdasarkan rekod penyelenggaraan terkini bagi setiap aduan. */

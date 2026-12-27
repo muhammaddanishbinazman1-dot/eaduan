@@ -136,6 +136,39 @@ class ComplaintSubmissionTest extends TestCase
         );
     }
 
+    public function test_complaint_asset_search_limits_results_with_twenty_thousand_assets(): void
+    {
+        $this->createComplaintTables();
+
+        foreach (array_chunk(range(1, 20000), 200) as $batch) {
+            DB::table('asset')->insert(array_map(fn (int $number): array => [
+                'asset_ID' => sprintf('QA-%05d', $number),
+                'asset_name' => $number === 20000 ? 'Projektor 100% IT' : 'Komputer inventori',
+                'asset_status' => 'Baik',
+            ], $batch));
+        }
+        DB::table('asset')->insert([
+            ['asset_ID' => 'QA-DELETED', 'asset_name' => 'Projektor', 'asset_status' => 'Dipadam', 'asset_category' => 'main'],
+            ['asset_ID' => 'QA-DISPOSED', 'asset_name' => 'Projektor', 'asset_status' => 'Dilupuskan', 'asset_category' => 'main'],
+            ['asset_ID' => 'QA-LICENSE', 'asset_name' => 'Projektor', 'asset_status' => null, 'asset_category' => 'license'],
+        ]);
+
+        $form = $this->get(route('complaint.form'))->assertOk()->assertDontSee('QA-20000');
+        $this->assertSame(10, substr_count($form->getContent(), 'data-asset-value="'));
+        $this->assertLessThan(100_000, strlen($form->getContent()));
+        $this->getJson(route('complaint.assets.search'))->assertOk()->assertJsonCount(10);
+        $this->getJson(route('complaint.assets.search', ['q' => 'komputer']))->assertOk()->assertJsonCount(10);
+        $this->getJson(route('complaint.assets.search', ['q' => 'qa-20000']))->assertOk()
+            ->assertExactJson([['asset_ID' => 'QA-20000', 'asset_name' => 'Projektor 100% IT']]);
+        $this->getJson(route('complaint.assets.search', ['q' => 'projektor']))->assertOk()->assertJsonCount(1);
+        $this->getJson(route('complaint.assets.search', ['q' => '%']))->assertOk()->assertJsonCount(1);
+        $this->getJson(route('complaint.assets.search', ['q' => 'tidak ditemui']))->assertOk()->assertExactJson([]);
+        $this->getJson(route('complaint.assets.search', ['q' => str_repeat('a', 101)]))->assertUnprocessable();
+        $this->withSession(['_old_input' => ['asset_ID' => 'QA-20000']])
+            ->get(route('complaint.form'))->assertOk()->assertSee('value="QA-20000"', false)
+            ->assertSee('Projektor 100% IT');
+    }
+
     public function test_complaint_requires_damage_date_and_reporter_position(): void
     {
         $this->createComplaintTables();

@@ -27,7 +27,7 @@
                                             data-email="{{ $staff->Email }}"
                                             data-phone="{{ $staff->PhoneNo }}"
                                             data-status="{{ $staff->Staff_Status }}"
-                                            onclick="bukaKemaskini(this)">Kemaskini</button>
+                                            data-edit-staff>Kemaskini</button>
                                         @if ($bolehPadamStaf && (int) $staff->Staff_ID !== (int) session('Staff_ID'))
                                             {{-- Jika skrip alert gagal dimuat, pengesahan biasa masih melindungi tindakan padam. --}}
                                             <form method="POST" action="{{ route('staff.destroy', $staff->Staff_ID) }}" data-sweet-alert-staff-delete onsubmit="return window.staffDeleteConfirmationReady === true || confirm('Padam staf ini?')">

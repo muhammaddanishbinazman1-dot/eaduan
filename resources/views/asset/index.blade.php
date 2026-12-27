@@ -42,7 +42,7 @@
         });
         document.documentElement.classList.add('asset-category-filter-ready');
     </script>
-    @vite(['resources/css/entries/asset.css', 'resources/js/app.js'])
+    @vite(['resources/css/entries/asset.css', 'resources/js/asset-page.js'])
 </head>
 <body class="portal-ui portal-mobile-layout portal-records-mobile asset-page" data-notification-feed-url="{{ route('notification.feed') }}" data-staff-id="{{ session('Staff_ID') }}">
     <div class="shell">
@@ -335,6 +335,9 @@
                                         @if (in_array($category, ['main', 'network', 'server', 'license'], true))
                                             class="asset-detail-trigger"
                                             data-detail-dialog="asset-details-{{ bin2hex($asset->asset_ID) }}"
+                                            @if ($deferredDialogs->contains($asset->asset_ID))
+                                                data-detail-url="{{ route('asset.index', array_merge(request()->except(['detail_page', 'detail_tab', 'open_disposal']), ['open_asset' => $asset->asset_ID])) }}"
+                                            @endif
                                             tabindex="0"
                                             aria-label="Buka maklumat lengkap {{ $asset->asset_name }}"
                                             aria-haspopup="dialog"
@@ -555,7 +558,6 @@
                                                     data-complaint-filter="{{ $asset->complaint_filter }}"
                                                     data-has-complaints="{{ $asset->has_complaints ? '1' : '0' }}"
                                                     data-maintenance-records="{{ json_encode($maintenanceRecordOptionsByAsset->get($asset->asset_ID, collect())) }}"
-                                                    onclick="bukaKemaskiniAset(this)"
                                                 >
                                                     Kemaskini
                                                 </button>
@@ -620,43 +622,9 @@
 
                     @if (in_array($category, ['main', 'network', 'server', 'license'], true))
                         @foreach ($assets as $asset)
-                            @php
-                                $assetDetailsDialogId = 'asset-details-'.bin2hex($asset->asset_ID);
-                                $isLicenseAsset = $category === 'license';
-                                $hasSelectedComplaint = ! $isLicenseAsset && $asset->detail_complaint_filter !== 'all';
-                                $isGeneralDisposalView = ! $isLicenseAsset && ! $hasSelectedComplaint && $asset->complaint_filter === 'all';
-                                $canViewDisposal = $isGeneralDisposalView && $asset->asset_status === 'Dilupuskan';
-                                // Tetapkan panel sebelum dialog dibuka supaya paparan awal terus betul.
-                                $requestedDetailPage = request()->query('open_asset') === $asset->asset_ID ? request()->query('detail_tab') : null;
-                                $showDisposalOnLoad = $canViewDisposal && $requestedDetailPage === 'disposal';
-                                $selectedDetailPage = match (true) {
-                                    $showDisposalOnLoad => 'disposal',
-                                    $hasSelectedComplaint && $requestedDetailPage !== 'asset' => 'complaint',
-                                    default => 'asset',
-                                };
-                                $disposal = $disposalsByAsset->get($asset->asset_ID);
-                                $renewalHistoryForAsset = $licenseRenewalHistoryByAsset
-                                    ->get($asset->asset_ID, collect());
-                                $maintenanceRecordsForDetails = $maintenanceRecordsByAsset
-                                    ->get($asset->asset_ID, collect());
-                                $maintenanceReviewsForDetails = $maintenanceRecordsForDetails
-                                    ->filter(fn ($record) => $record->staff_review !== null && $record->staff_review !== '')
-                                    ->values();
-                                $historyForAsset = $assetAuditHistory->get($asset->asset_ID, collect());
-
-                                if ($hasSelectedComplaint) {
-                                    $maintenanceRecordsForDetails = $maintenanceRecordsForDetails
-                                        ->where('c_ID', (int) $asset->detail_complaint_filter)
-                                        ->values();
-                                    $maintenanceReviewsForDetails = $maintenanceReviewsForDetails
-                                        ->where('c_ID', (int) $asset->detail_complaint_filter)
-                                        ->values();
-                                    $historyForAsset = $historyForAsset
-                                        ->where('c_ID', (int) $asset->detail_complaint_filter)
-                                        ->values();
-                                }
-                            @endphp
-@include('asset.details-dialog')
+                            @unless ($deferredDialogs->contains($asset->asset_ID))
+                                @include('asset.inventory-dialog', ['assetRowNumber' => $assets->firstItem() + $loop->index])
+                            @endunless
                         @endforeach
                     @endif
 

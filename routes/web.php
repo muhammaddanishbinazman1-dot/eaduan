@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\Route;
 
 /* bahagian aduan */
 Route::get('/aduan', [ComplaintController::class, 'create'])->name('complaint.form');
+Route::get('/aduan/carian-aset', [ComplaintController::class, 'searchAssets'])
+    ->middleware('throttle:120,1')
+    ->name('complaint.assets.search');
 Route::post('/aduan', [ComplaintController::class, 'store'])->middleware('throttle:complaint')->name('complaint.store');
 
 /* Halaman utama untuk pengguna. */

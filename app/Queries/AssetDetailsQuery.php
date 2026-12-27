@@ -43,20 +43,44 @@ class AssetDetailsQuery
             ->keyBy('asset_ID');
     }
 
-    /** Ambil rekod penyelenggaraan sepadan dengan aduan, bersama kos terdahulu jika diperlukan. */
-    public function maintenanceRecords(LengthAwarePaginator $assets, bool $includePreviousCost): Collection
+    /** Cari aset yang memerlukan pagination berdasarkan bilangan aduan yang mempunyai penyelenggaraan. */
+    public function assetsWithManyComplaints(LengthAwarePaginator $assets, int $pageSize): Collection
     {
-        $maintenanceRecordsByAsset = collect();
+        return $this->recordsMatchingComplaints()
+            ->whereIn('m.asset_ID', $assets->getCollection()->pluck('asset_ID'))
+            ->groupBy('m.asset_ID')
+            ->havingRaw('COUNT(DISTINCT m.c_ID) > ?', [$pageSize])
+            ->pluck('m.asset_ID');
+    }
 
-        if ($assets->isNotEmpty()) {
+    /** Ambil rekod minimum untuk menentukan status aset yang dialognya belum dibuka. */
+    public function maintenanceStatuses(Collection $assetIds): Collection
+    {
+        return $assetIds->isEmpty() ? collect() : $this->recordsMatchingComplaints()
+            ->whereIn('m.asset_ID', $assetIds)
+            ->get(['m.asset_ID', 'm.m_ID', 'm.c_ID', 'm.m_status'])
+            ->groupBy('asset_ID');
+    }
+
+    /** Padankan rekod melalui kod aduan dan kod aset supaya pasangan yang berbeza tidak bercampur. */
+    private function recordsMatchingComplaints(): Builder
+    {
+        return DB::table('maintenance as m')
+            ->join('complaint as c', function ($join): void {
+                $join->on('c.c_ID', '=', 'm.c_ID')->on('c.asset_ID', '=', 'm.asset_ID');
+            });
+    }
+
+    /** Ambil rekod penyelenggaraan dan kira kos terdahulu bagi aduan yang dipilih. */
+    public function maintenanceRecords(LengthAwarePaginator $assets, array $selections, Collection $deferredAssets): Collection
+    {
+        $assetIds = $assets->getCollection()->pluck('asset_ID')->diff($deferredAssets);
+
+        if ($assetIds->isNotEmpty()) {
             // Ambil aduan dan rekod penyelenggaraan bagi aset di halaman ini.
-            $maintenanceRecordsByAsset = DB::table('maintenance as m')
-                ->join('complaint as c', function ($join): void {
-                    $join->on('c.c_ID', '=', 'm.c_ID')
-                        ->on('c.asset_ID', '=', 'm.asset_ID');
-                })
+            $query = $this->recordsMatchingComplaints()
                 ->leftJoin('staff as review_staff', 'review_staff.Staff_ID', '=', 'm.staff_review_by')
-                ->whereIn('m.asset_ID', $assets->getCollection()->pluck('asset_ID'))
+                ->whereIn('m.asset_ID', $assetIds)
                 ->select(
                     'm.m_ID',
                     'm.asset_ID',
@@ -78,24 +102,49 @@ class AssetDetailsQuery
                     'c.c_description as complaint_description',
                     'c.c_date as complaint_date',
                     'review_staff.Staff_Name as staff_review_author'
-                )
-                ->when($includePreviousCost, fn (Builder $query) => $query
-                    ->selectRaw(self::PREVIOUS_MAINTENANCE_COST_SQL.' AS displayed_previous_m_total'))
-                ->orderByDesc('m.m_ID')
-                ->get()
-                ->groupBy('asset_ID');
+                );
+
+            $conditions = [];
+            $bindings = [];
+            foreach ($assetIds as $assetId) {
+                foreach ($selections[$assetId] ?? [] as $complaintId) {
+                    $conditions[] = '(m.asset_ID = ? AND m.c_ID = ?)';
+                    array_push($bindings, $assetId, $complaintId);
+                }
+            }
+            if ($conditions !== []) {
+                $query->selectRaw('CASE WHEN '.implode(' OR ', $conditions)
+                    .' THEN '.self::PREVIOUS_MAINTENANCE_COST_SQL.' END AS displayed_previous_m_total', $bindings);
+            }
+
+            return $query->orderByDesc('m.m_ID')->get()->groupBy('asset_ID');
         }
 
-        return $maintenanceRecordsByAsset;
+        return collect();
     }
 
     /** Ambil sejarah perubahan penyelenggaraan dan nama staf bagi aset yang dipaparkan. */
-    public function maintenanceHistory(LengthAwarePaginator $assets): Collection
-    {
+    public function maintenanceHistory(
+        LengthAwarePaginator $assets,
+        array $selections = [],
+        array $deferredAssets = [],
+        array $pagedAssets = [],
+    ): Collection {
+        $assetIds = $assets->getCollection()->pluck('asset_ID')->diff($deferredAssets);
+        $generalAssets = $assetIds->diff(array_keys(array_diff($selections, ['all'])))->diff($pagedAssets);
+
         return DB::table('maintenance_status_history as h')
             ->join('maintenance as m', 'm.m_ID', '=', 'h.maintenance_id')
             ->leftJoin('staff as s', 's.Staff_ID', '=', 'h.Staff_ID')
-            ->whereIn('m.asset_ID', $assets->getCollection()->pluck('asset_ID'))
+            ->where(function (Builder $query) use ($generalAssets, $assetIds, $selections): void {
+                $query->whereIn('m.asset_ID', $generalAssets);
+                foreach ($assetIds as $assetId) {
+                    if (isset($selections[$assetId]) && $selections[$assetId] !== 'all') {
+                        $query->orWhere(fn (Builder $selected) => $selected
+                            ->where('m.asset_ID', $assetId)->where('m.c_ID', $selections[$assetId]));
+                    }
+                }
+            })
             ->select(
                 'm.asset_ID',
                 'h.maintenance_id',

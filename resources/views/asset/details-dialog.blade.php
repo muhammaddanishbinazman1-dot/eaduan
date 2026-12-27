@@ -146,6 +146,18 @@
                                                 </option>
                                             @endforeach
                                         </select>
+                                        @if (isset($detailComplaintPages[$asset->asset_ID]))
+                                            @php($complaintPage = $detailComplaintPages[$asset->asset_ID])
+                                            <div class="record-pagination-bar">
+                                                <p class="record-pagination-summary">
+                                                    Aduan {{ $complaintPage->firstItem() }} hingga {{ $complaintPage->lastItem() }} daripada {{ $complaintPage->total() }}
+                                                </p>
+                                                <nav class="record-pagination-nav" aria-label="Halaman kod aduan">
+                                                    <button class="record-pagination-control" type="submit" name="detail_page" value="{{ $complaintPage->currentPage() - 1 }}" @disabled($complaintPage->onFirstPage()) aria-label="Halaman aduan sebelumnya">‹</button>
+                                                    <button class="record-pagination-control" type="submit" name="detail_page" value="{{ $complaintPage->currentPage() + 1 }}" @disabled(! $complaintPage->hasMorePages()) aria-label="Halaman aduan seterusnya">›</button>
+                                                </nav>
+                                            </div>
+                                        @endif
                                     </form>
                                 </section>
                                 @endunless
@@ -161,7 +173,7 @@
                                 >
                                     @if ($isLicenseAsset)
                                         <dl class="asset-detail-grid">
-                                            <div class="dashboard-desktop-label"><dt>Bil.</dt><dd>{{ ($assets->firstItem() ?? 1) + $loop->index }}</dd></div>
+                                            <div class="dashboard-desktop-label"><dt>Bil.</dt><dd>{{ $assetRowNumber }}</dd></div>
                                             <div><dt>ID aset</dt><dd>{{ $asset->asset_ID }}</dd></div>
                                             <div><dt>ID lesen</dt><dd>{{ $asset->license_id ?? '—' }}</dd></div>
                                             <div class="dashboard-desktop-label"><dt>Nama lesen</dt><dd>{{ $asset->asset_name }}</dd></div>
@@ -180,7 +192,7 @@
                                     @else
                                     <dl class="asset-detail-grid">
                                         @if (! in_array($category, ['network', 'server'], true))
-                                            <div class="dashboard-desktop-label"><dt>Bil.</dt><dd>{{ ($assets->firstItem() ?? 1) + $loop->index }}</dd></div>
+                                            <div class="dashboard-desktop-label"><dt>Bil.</dt><dd>{{ $assetRowNumber }}</dd></div>
                                         @endif
                                         <div><dt>ID aset</dt><dd>{{ $asset->asset_ID }}</dd></div>
                                         <div class="dashboard-desktop-label"><dt>Nama aset</dt><dd>{{ $asset->asset_name }}</dd></div>
@@ -412,7 +424,9 @@
                                             data-complaint-filter="{{ $asset->detail_complaint_filter }}"
                                             data-has-complaints="{{ $asset->has_complaints ? '1' : '0' }}"
                                             data-maintenance-records="{{ json_encode($maintenanceRecordOptionsByAsset->get($asset->asset_ID, collect())) }}"
-                                            onclick="bukaKemaskiniAset(this)"
+                                            @if (isset($detailComplaintPages[$asset->asset_ID]) && ! $hasSelectedComplaint && $asset->asset_ID !== $editAssetId)
+                                                data-edit-records-url="{{ route('asset.index', array_merge(request()->except(['detail_page', 'detail_tab', 'open_disposal']), ['open_asset' => $asset->asset_ID])) }}"
+                                            @endif
                                         >Kemaskini</button>
                                         {{-- Kekalkan kedudukan Padam di sebelah Kemaskini untuk semua aset. --}}
                                         <form

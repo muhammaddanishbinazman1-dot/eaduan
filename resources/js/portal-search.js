@@ -1,5 +1,41 @@
 // Kemas kini carian, penapis dan halaman senarai portal melalui permintaan AJAX serta isyarat Reverb.
 
+// Bawa penapis semasa dan mulakan carian baharu dari halaman pertama.
+function buildSearchUrl(form, origin) {
+    const url = new URL(form.action, origin);
+    new FormData(form).forEach((value, key) => {
+        url.searchParams.set(key, value);
+    });
+    url.searchParams.delete('page');
+    return url;
+}
+
+// Kemas kini halaman aset yang sedang dipaparkan tanpa membuka semula dialog.
+function buildLiveRefreshUrl(address, resultsData) {
+    const url = new URL(address);
+    if (resultsData?.liveCategory) {
+        url.searchParams.set('category', resultsData.liveCategory);
+        if (resultsData.livePage) {
+            url.searchParams.set('page', resultsData.livePage);
+        }
+        ['open_disposal', 'open_asset', 'goto_license', 'detail_tab'].forEach((key) => url.searchParams.delete(key));
+    }
+    return url;
+}
+
+// Pulihkan fokus hanya apabila penggantian hasil mengalihkannya ke badan halaman.
+function restoreResultsFocus(results, pageSize, detailsControls, searchInput) {
+    if (pageSize && document.activeElement === document.body) {
+        pageSize.focus({ preventScroll: true });
+    }
+    if (detailsControls && document.activeElement === document.body) {
+        const detailsButton = results.querySelector(
+            `.complaint-details-toggle[aria-controls="${CSS.escape(detailsControls)}"]`
+        );
+        (detailsButton ?? searchInput)?.focus({ preventScroll: true });
+    }
+}
+
 // Pasang kawalan senarai dan pulangkan fungsi untuk meminta kemas kini latar.
 export function initPortalSearch(showSystemAlert, prepareLiveResults) {
     const asyncSearchLoaders = new Map();
@@ -76,16 +112,7 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                 liveTimer = undefined;
                 if (!searchInFlight && !searchTimer && canRefreshLive()) {
                     liveRefreshPending = false;
-                    const url = new URL(window.location.href);
-                    const assetCategory = resultsContainer.dataset?.liveCategory;
-                    if (assetCategory) {
-                        // Gunakan halaman yang sedang dipaparkan tanpa menjalankan semula pautan pembuka dialog.
-                        url.searchParams.set('category', assetCategory);
-                        if (resultsContainer.dataset.livePage) {
-                            url.searchParams.set('page', resultsContainer.dataset.livePage);
-                        }
-                        ['open_disposal', 'open_asset', 'goto_license', 'detail_tab'].forEach((key) => url.searchParams.delete(key));
-                    }
+                    const url = buildLiveRefreshUrl(window.location.href, resultsContainer.dataset);
                     loadResults(url, true);
                 }
             }, 350);
@@ -198,17 +225,7 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                     const pageSize = getPageSizeField();
                     const hadPageSizeFocus = !background && pageSize && document.activeElement === pageSize;
                     resultsContainer.innerHTML = serverMarkup;
-                    // Pulihkan fokus hanya jika kawalan yang diganti masih memegangnya.
-                    if (hadPageSizeFocus && document.activeElement === document.body) {
-                        getPageSizeField()?.focus({ preventScroll: true });
-                    }
-                    // Pulihkan fokus selepas jadual lama diganti. Guna carian jika aduan tiada lagi.
-                    if (detailsControls && document.activeElement === document.body) {
-                        const detailsButton = resultsContainer.querySelector(
-                            `.complaint-details-toggle[aria-controls="${CSS.escape(detailsControls)}"]`
-                        );
-                        (detailsButton ?? searchInput)?.focus({ preventScroll: true });
-                    }
+                    restoreResultsFocus(resultsContainer, hadPageSizeFocus ? getPageSizeField() : null, detailsControls, searchInput);
                 }
                 if (resultsContainer.dataset?.livePage && updatedResults.dataset?.livePage) {
                     resultsContainer.dataset.livePage = updatedResults.dataset.livePage;
@@ -321,13 +338,7 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
         const submitSearch = () => {
             window.clearTimeout(searchTimer);
             searchTimer = undefined;
-            const targetUrl = new URL(form.action, window.location.origin);
-            const formData = new FormData(form);
-
-            formData.forEach((value, key) => {
-                targetUrl.searchParams.set(key, value);
-            });
-            targetUrl.searchParams.delete('page');
+            const targetUrl = buildSearchUrl(form, window.location.origin);
             syncCategoryTabSearch(searchInput?.value || '');
             loadResults(targetUrl);
         };

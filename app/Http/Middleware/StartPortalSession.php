@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Controllers\AssetController;
 use App\Http\Controllers\ReportController;
 use Closure;
 use Illuminate\Broadcasting\BroadcastController;
@@ -20,11 +21,18 @@ class StartPortalSession extends StartSession
         $isLiveListRefresh = $request->isMethod('GET')
             && $request->routeIs('complaint.index', 'asset.index')
             && $request->header('X-Portal-Live-Refresh') === '1';
-        $isReadOnlyFeed = $request->routeIs('notification.feed', 'staff.session.check', 'complaint.history');
+        $isReadOnlyFeed = $request->routeIs('notification.feed', 'staff.session.check', 'complaint.history', 'complaint.assets.search');
+        // Membuka dialog ialah bacaan. Menukar pilihan aduan dikira sebagai aktiviti staf, seperti sebelumnya.
+        $isReadOnlyInventoryDialog = $request->isMethod('GET')
+            && $request->routeIs('asset.index')
+            && $request->header('X-Asset-Dialog-Activity') !== '1'
+            && in_array($request->header('X-Asset-Dialog'), [
+                AssetController::INVENTORY_DIALOG, AssetController::INVENTORY_EDIT_RECORDS,
+            ], true);
         $isBroadcastAuthorization = $request->is('broadcasting/auth')
             && ltrim((string) $request->route()?->getActionName(), '\\') === BroadcastController::class.'@authenticate';
 
-        if (! $isLiveListRefresh && ! $isReadOnlyFeed && ! $isBroadcastAuthorization && ! $this->isReportFragment($request)) {
+        if (! $isLiveListRefresh && ! $isReadOnlyFeed && ! $isReadOnlyInventoryDialog && ! $isBroadcastAuthorization && ! $this->isReportFragment($request)) {
             return parent::handleStatefulRequest($request, $session, $next);
         }
 
