@@ -320,7 +320,7 @@ class AssetManagementTest extends TestCase
         $allComplaintsResponse->assertDontSee('<dt>Status aduan</dt>', false);
     }
 
-    public function test_asset_dialog_loads_a_thousand_complaints_in_pages_without_losing_details_or_edit_options(): void
+    public function test_asset_dialog_lists_all_complaint_codes_without_pagination_or_eager_edit_records(): void
     {
         $this->createAssetTables();
         $this->createManager();
@@ -349,6 +349,8 @@ class AssetManagementTest extends TestCase
         $url = route('asset.index', ['open_asset' => 'ICT-1001']);
         $header = ['X-Asset-Dialog' => 'inventory'];
         $this->get($url, $header)->assertUnauthorized();
+        $optionsHeader = ['X-Asset-Dialog' => 'inventory-complaint-options'];
+        $this->getJson($url, $optionsHeader)->assertUnauthorized();
 
         $this->withSession($this->managerSession());
         $list = $this->get(route('asset.index'))->assertOk()->assertSee('data-detail-url=', false)
@@ -358,27 +360,82 @@ class AssetManagementTest extends TestCase
 
         $dialog = $this->get($url, $header)->assertOk()->assertSee('id="'.$dialogId.'"', false)
             ->assertDontSee('<!DOCTYPE html>', false)
-            ->assertSee('Aduan 1 hingga 10 daripada 1000')->assertSee('AD-1000')
-            ->assertDontSee('AD-0990')->assertSee('12,500.00')->assertDontSee('Perihal khusus');
-        $this->assertLessThan(60_000, strlen($dialog->getContent()));
+            ->assertDontSee('Halaman kod aduan')->assertDontSee('name="detail_page"', false)
+            ->assertSee('12,500.00')->assertDontSee('Perihal khusus')
+            ->assertSee('data-edit-records-url=', false);
+        $this->assertLessThan(300_000, strlen($dialog->getContent()));
+        $this->assertTrue($dialog->viewData('maintenanceRecordOptionsByAsset')->get('ICT-1001')->isEmpty());
+
+        $document = new \DOMDocument;
+        $document->loadHTML($dialog->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        $options = $xpath->query('//select[@id="detail_complaint_id_ICT-1001"]/option');
+        $this->assertSame(
+            ['all', ...array_map('strval', range(1000, 1))],
+            array_map(fn ($option): string => $option->getAttribute('value'), iterator_to_array($options))
+        );
+        $this->assertTrue($options->item(0)->hasAttribute('selected'));
 
         $lastActivity = time() - 60;
-        $this->withSession(['last_activity' => $lastActivity])
-            ->get(route('asset.index', ['open_asset' => 'ICT-1001', 'detail_page' => 2]), [
-                ...$header, 'X-Asset-Dialog-Activity' => '1',
-            ])
-            ->assertOk()->assertSee('Aduan 11 hingga 20 daripada 1000')->assertSee('AD-0990')
-            ->assertDontSee('AD-1000')->assertSessionHas('last_activity', fn (int $activity): bool => $activity > $lastActivity);
+        $summary = $this->withSession(['last_activity' => $lastActivity])
+            ->get($url, [...$header, 'X-Asset-Deferred-Options' => '1'])
+            ->assertOk()->assertSee('data-asset-deferred-options', false)
+            ->assertSee('12,500.00')->assertDontSee('Aduan volum')->assertDontSee('Perihal khusus')
+            ->assertSessionHas('last_activity', $lastActivity);
+        $this->assertSame($dialog->viewData('asset')->edit_version, $summary->viewData('asset')->edit_version);
+        $this->assertLessThan(strlen($dialog->getContent()), strlen($summary->getContent()));
 
+        $this->getJson($url, $optionsHeader)
+            ->assertOk()->assertJsonCount(1000)->assertJsonPath('0.c_ID', 1000)
+            ->assertJsonPath('999.c_ID', 1)->assertJsonPath('999.m_status', 'Dalam Proses Penyelenggaraan')
+            ->assertJsonPath('999.c_title', 'Aduan volum 1')
+            ->assertJsonMissingPath('999.complaint_description')
+            ->assertSessionHas('last_activity', $lastActivity);
+
+        $this->getJson(route('asset.index', ['open_asset' => 'TIADA']), $optionsHeader)->assertNotFound();
+        $this->getJson(route('asset.index', [
+            'open_asset' => 'ICT-1001', 'detail_complaint_id' => ['ICT-1001' => '9999'],
+        ]), $optionsHeader)->assertUnprocessable();
+
+        $lastActivity = time() - 60;
         $deepLink = route('asset.index', ['open_asset' => 'ICT-1001', 'detail_complaint_id' => ['ICT-1001' => '1']]);
-        $this->get($deepLink, $header)->assertOk()->assertSee('Aduan 991 hingga 1000 daripada 1000')
-            ->assertSee('Perihal khusus 1')->assertSee('Staff 2')->assertSee('RM 12.50')
-            ->assertSee('RM 12,487.50')->assertDontSee('Perihal khusus 2');
-        $this->get($deepLink)->assertOk()->assertSee('data-open-on-load', false)->assertSee('Perihal khusus 1');
+        $selected = $this->withSession(['last_activity' => $lastActivity])
+            ->get($deepLink, [...$header, 'X-Asset-Dialog-Activity' => '1'])
+            ->assertOk()->assertSee('Perihal khusus 1')->assertSee('Staff 2')->assertSee('RM 12.50')
+            ->assertSee('RM 12,487.50')->assertDontSee('Perihal khusus 2')
+            ->assertSessionHas('last_activity', fn (int $activity): bool => $activity > $lastActivity);
+        $this->assertSame([1], $selected->viewData('maintenanceRecordOptionsByAsset')->get('ICT-1001')->pluck('c_ID')->all());
+
+        $this->get($deepLink.'&detail_page=2')->assertOk()
+            ->assertSee('data-open-on-load', false)->assertSee('Perihal khusus 1')->assertDontSee('Halaman kod aduan');
         $this->getJson($url, ['X-Asset-Dialog' => 'inventory-edit-records'])
             ->assertOk()->assertJsonCount(1000)->assertJsonPath('999.c_ID', 1);
         $this->withSession(['Staff_ID' => 2, 'last_activity' => time()])
             ->getJson($url, ['X-Asset-Dialog' => 'inventory-edit-records'])->assertForbidden();
+    }
+
+    public function test_asset_complaint_options_use_latest_matching_record_and_remain_visible_to_staff(): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+        $this->createStaff(2, 'Pegawai Aduan');
+        $this->createAsset();
+        $this->createAsset('ICT-1002');
+
+        $complaintId = $this->createComplaint('ICT-1001', 'Aduan aset dipilih');
+        $otherComplaintId = $this->createComplaint('ICT-1002', 'Aduan aset lain');
+        $this->createMaintenance($complaintId, 'ICT-1001', 'Baru');
+        $this->createMaintenance($complaintId, 'ICT-1001', 'Selesai');
+        $this->createMaintenance($complaintId, 'ICT-1002', 'Dalam Proses Penyelenggaraan');
+        $this->createMaintenance($otherComplaintId, 'ICT-1002', 'Baru');
+        $this->createMaintenance($otherComplaintId, 'ICT-1001', 'Dalam Proses Penyelenggaraan');
+
+        $this->withSession($this->staffSession(2))
+            ->getJson(route('asset.index', ['open_asset' => 'ICT-1001']), [
+                'X-Asset-Dialog' => 'inventory-complaint-options',
+            ])->assertOk()->assertExactJson([
+                ['c_ID' => $complaintId, 'c_title' => 'Aduan aset dipilih', 'm_status' => 'Selesai'],
+            ]);
     }
 
     public function test_asset_details_dialog_shows_selected_complaint_and_maintenance_in_separate_pages(): void
@@ -1916,6 +1973,49 @@ class AssetManagementTest extends TestCase
             $assets->firstWhere('asset_ID', 'ICT-NET-DONE')->display_status
         );
         $response->assertSeeText('Bermasalah');
+    }
+
+    public function test_latest_complaint_status_stays_consistent_across_dashboard_and_asset_views(): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+        $this->createAsset();
+        $assetId = 'ICT-1001';
+        $completedComplaint = $this->createComplaint($assetId, 'Aduan yang sudah selesai');
+        $openComplaint = $this->createComplaint($assetId, 'Aduan dalam penyelenggaraan');
+        $this->createMaintenance($completedComplaint, $assetId, 'Dalam Proses Penyelenggaraan');
+        $this->createMaintenance($completedComplaint, $assetId, 'Selesai');
+        $this->createMaintenance($openComplaint, $assetId, 'Baru');
+        $maintenance = $this->createMaintenance($openComplaint, $assetId, 'Dalam Proses Penyelenggaraan');
+        DB::table('maintenance')->where('m_ID', $maintenance)->update([
+            'm_date' => '2026-10-11', 'm_cost' => 0, 'estimated_m_cost' => 0, 'staff_review' => 'Ujian',
+        ]);
+        DB::table('asset')->where('asset_ID', $assetId)->update(['asset_status' => 'Dalam Penyelenggaraan']);
+
+        $this->withSession($this->managerSession());
+        $this->get(route('staff.dashboard'))->assertOk()->assertViewHas('sedangDiproses', 1);
+        $processing = $this->get(route('complaint.index', ['status' => 'processing']))->assertOk()
+            ->viewData('complaints');
+        $this->assertSame([$openComplaint], $processing->pluck('c_ID')->all());
+        $asset = $this->get(route('asset.index', [
+            'status' => 'Lain-lain',
+            'open_asset' => $assetId,
+            'detail_complaint_id' => [$assetId => (string) $completedComplaint],
+        ]))->assertOk()->viewData('assets')->firstWhere('asset_ID', $assetId);
+        $this->assertSame('Dalam Penyelenggaraan', $asset->display_status);
+        $this->assertSame('Selesai', $asset->detail_display_status);
+
+        $this->post(route('asset.complaint.status.update', [$assetId, $openComplaint]), [
+            'm_status' => 'Selesai', 'm_date' => '2026-10-11',
+        ])->assertSessionHasNoErrors()->assertSessionHas('status_updated');
+
+        $this->assertDatabaseHas('asset', ['asset_ID' => $assetId, 'asset_status' => 'Baik']);
+        $this->get(route('staff.dashboard'))->assertOk()->assertViewHas('sedangDiproses', 0);
+        $this->get(route('complaint.index', ['status' => 'processing']))->assertOk()
+            ->assertViewHas('complaints', fn ($records) => $records->total() === 0);
+        $assetAfter = $this->get(route('asset.index', ['status' => 'Baik']))->assertOk()
+            ->viewData('assets')->firstWhere('asset_ID', $assetId);
+        $this->assertSame('Baik', $assetAfter->display_status);
     }
 
     public function test_all_complaints_completed_display_asset_as_good(): void

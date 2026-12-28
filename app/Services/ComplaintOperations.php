@@ -10,6 +10,7 @@ class ComplaintOperations
 {
     public function __construct(private AssetStatusQuery $assetStatusQuery) {}
 
+    /** Simpan aduan dan notifikasi, atau pulangkan sebab aset tidak boleh dilaporkan. */
     public function create(
         string $assetId,
         string $nama,
@@ -28,6 +29,7 @@ class ComplaintOperations
             $cTitle,
             $cDescription
         ): ?string {
+            // Kunci aset supaya dua aduan serentak tidak melepasi had aduan terbuka.
             $asset = DB::table('asset')
                 ->where('asset_ID', $assetId)
                 ->lockForUpdate()
@@ -45,6 +47,7 @@ class ComplaintOperations
                 return 'inactive';
             }
 
+            // Aduan tanpa rekod selesai yang terkini masih dikira terbuka.
             $openComplaintCount = DB::table('complaint as c')
                 ->where('c.asset_ID', $assetId)
                 ->whereNotExists(function ($query): void {
@@ -118,6 +121,7 @@ class ComplaintOperations
         });
     }
 
+    /** Selaraskan status aset dan butiran kategori selepas aduan disimpan. */
     private function syncAssetStatus(string $assetId): void
     {
         $asset = DB::table('asset')

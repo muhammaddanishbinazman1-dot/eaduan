@@ -50,6 +50,99 @@ export function restoreAssetListPosition(browser, panel, storageKey) {
     }
 }
 
+// Muat satu dialog mengikut niat pengguna tanpa menyimpan data lama terlalu lama.
+export function createAssetDialogLoader() {
+    let preloaded;
+    const maxPreloadAge = 5000;
+
+    async function fetchDialog(row, signal) {
+        const response = await fetch(row.dataset.detailUrl, {
+            signal,
+            headers: { 'X-Asset-Dialog': 'inventory', 'X-Asset-Deferred-Options': '1' },
+        });
+        if (!response.ok || response.redirected) {
+            throw new Error('Maklumat aset tidak dapat dimuatkan.');
+        }
+        const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const dialog = page.getElementById(row.dataset.detailDialog);
+        if (!(dialog instanceof HTMLDialogElement)) {
+            throw new Error('Dialog aset tiada dalam respons.');
+        }
+        return dialog;
+    }
+
+    function discard() {
+        if (preloaded) {
+            clearTimeout(preloaded.expiryTimer);
+            preloaded.request.abort();
+        }
+        preloaded = undefined;
+    }
+
+    function prefetch(row) {
+        if (preloaded?.row === row && Date.now() - preloaded.startedAt < maxPreloadAge) {
+            return;
+        }
+        discard();
+        const request = new AbortController();
+        const entry = { row, request, startedAt: Date.now() };
+        entry.result = fetchDialog(row, request.signal).then(
+            (dialog) => ({ dialog }),
+            (error) => {
+                if (!request.signal.aborted) {
+                    console.error('Pemuatan awal dialog aset gagal:', error);
+                }
+                return { error };
+            },
+        );
+        preloaded = entry;
+        entry.expiryTimer = setTimeout(() => {
+            if (preloaded === entry) {
+                discard();
+            }
+        }, maxPreloadAge);
+    }
+
+    async function load(row, signal) {
+        if (preloaded?.row !== row || Date.now() - preloaded.startedAt >= maxPreloadAge) {
+            discard();
+            return fetchDialog(row, signal);
+        }
+
+        // Gunakan permintaan yang sudah bermula dan ikut pembatalan selepas klik.
+        const entry = preloaded;
+        preloaded = undefined;
+        clearTimeout(entry.expiryTimer);
+        const abortPreload = () => entry.request.abort();
+        if (signal.aborted) {
+            abortPreload();
+        } else {
+            signal.addEventListener('abort', abortPreload, { once: true });
+        }
+        try {
+            const result = await entry.result;
+            if (signal.aborted) {
+                throw new DOMException('Permintaan dibatalkan.', 'AbortError');
+            }
+            // Jika muatan awal gagal, cuba semula apabila pengguna membuka aset.
+            return result.dialog ?? fetchDialog(row, signal);
+        } finally {
+            signal.removeEventListener('abort', abortPreload);
+        }
+    }
+
+    return {
+        prefetch,
+        load,
+        discardDisconnected() {
+            if (preloaded && !preloaded.row.isConnected) {
+                discard();
+            }
+        },
+        discard,
+    };
+}
+
 // Papar hasil tindakan melalui SweetAlert2 dan pulihkan mesej teks jika alert gagal.
 export async function showAssetFeedback(showSystemAlert, document, validationErrors = []) {
     const feedback = [

@@ -1581,6 +1581,30 @@ test('report pagination preserves scroll, filters and draft when navigating or r
 
     assert.equal(requests.length, 5);
     assert.equal(fullNavigations[0].searchParams.get('unit_page'), '2');
+
+    const searchField = { value: 'Pengimbas' };
+    const searchForm = {
+        dataset: { reportFragment: 'reportGenerator' },
+        elements: { namedItem: (name) => name === 'asset_search' ? searchField : null },
+    };
+    const submitSearch = (page) => events.submit({
+        target: searchForm,
+        submitter: { name: 'asset_page', value: page },
+        preventDefault() {},
+    });
+    responses.push(true, true);
+    submitSearch('1');
+    await settle();
+    submitSearch('2');
+    await settle();
+
+    assert.equal(requests[5].params.asset_search, 'Pengimbas');
+    assert.equal(requests[5].params.asset_page, undefined);
+    assert.equal(requests[6].params.asset_page, '2');
+    assert.equal(requests[6].params.reports_page, '2');
+    assert.equal(requests[6].params.complaint_id, '24');
+    assert.equal(panel.draft.name.value, 'Draf laporan');
+    assert.equal(content.scrollTop, 315);
 });
 
 test('report filter preserves the current tab when its response arrives after a tab switch', async (t) => {

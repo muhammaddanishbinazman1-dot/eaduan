@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\DB;
 
 class AssetStatusQuery
 {
+    /** Gunakan rekod terkini setiap aduan untuk menentukan status umum aset. */
     public function fromComplaints(string $assetId, bool $requireComplaintId): ?string
     {
         $openMaintenanceQuery = DB::table('maintenance as m')
@@ -36,6 +37,7 @@ class AssetStatusQuery
             ->orderByDesc('m.m_ID')
             ->first(['m.m_status']);
 
+        // Jika tiada aduan terbuka, gunakan rekod aduan terakhir yang telah selesai.
         if ($maintenance === null) {
             $latestComplaintId = DB::table('complaint')
                 ->where('asset_ID', $assetId)

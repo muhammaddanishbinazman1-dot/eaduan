@@ -336,6 +336,7 @@
                                             class="asset-detail-trigger"
                                             data-detail-dialog="asset-details-{{ bin2hex($asset->asset_ID) }}"
                                             @if ($deferredDialogs->contains($asset->asset_ID))
+                                                data-detail-code="{{ $asset->asset_ID }}"
                                                 data-detail-url="{{ route('asset.index', array_merge(request()->except(['detail_page', 'detail_tab', 'open_disposal']), ['open_asset' => $asset->asset_ID])) }}"
                                             @endif
                                             tabindex="0"
@@ -684,6 +685,19 @@
             </div>
         </main>
     </div>
+
+<template id="assetDetailLoading">
+    <dialog class="staff-dialog asset-detail-dialog" aria-busy="true">
+        <div class="asset-detail-heading">
+            <div>
+                <p class="asset-detail-eyebrow" data-asset-loading-code></p>
+                <h2 data-asset-loading-title></h2>
+            </div>
+            <button type="button" class="asset-detail-close" aria-label="Tutup maklumat aset" data-close-dialog>×</button>
+        </div>
+        <p class="asset-detail-section" role="status">Memuatkan maklumat aset…</p>
+    </dialog>
+</template>
 
 @include('asset.create-dialog')
 

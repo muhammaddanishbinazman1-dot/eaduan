@@ -442,7 +442,7 @@ class StaffController extends Controller
             return $this->noticeFormError($request, ['audience' => 'Tiada staff aktif untuk menerima notis.']);
         }
 
-        if (! $noticeOperations->send($data, $staffIds)) {
+        if (! $noticeOperations->send($data, $staffIds, (int) $request->session()->get('Staff_ID'))) {
             return $this->noticeFormError($request, ['notice' => 'Notis atau lampiran gagal disimpan. Sila cuba lagi.']);
         }
 

@@ -126,37 +126,24 @@
                                             aria-label="Kod aduan untuk {{ $asset->asset_name }}"
                                             class="{{ $hasSelectedComplaint && $asset->detail_selected_complaint_status !== 'Selesai' ? 'complaint-code-open' : '' }}"
                                             onchange="this.form.requestSubmit()"
+                                            @if ($deferComplaintOptions ?? false) disabled data-asset-deferred-options @endif
                                         >
                                             <option value="all" @selected($asset->detail_complaint_filter === 'all')>Umum</option>
+                                            {{-- Label mobile kekal boleh dibaca walaupun menu asli mengabaikan warna pilihan. --}}
                                             @foreach ($complaintOptionsByAsset->get($asset->asset_ID, collect()) as $complaintOption)
                                                 @php
                                                     $complaintCode = 'AD-'.str_pad((string) $complaintOption->c_ID, 4, '0', STR_PAD_LEFT);
+                                                    $complaintLabel = $complaintCode.' — '.$complaintOption->c_title;
                                                     $isOpenComplaint = ($complaintOption->m_status ?? 'Baru') !== 'Selesai';
+                                                    $isSelectedComplaint = $asset->detail_complaint_filter === (string) $complaintOption->c_ID;
                                                 @endphp
-                                                {{-- Label mobile kekal boleh dibaca walaupun menu asli mengabaikan warna pilihan. --}}
-                                                <option
-                                                    value="{{ $complaintOption->c_ID }}"
-                                                    @class(['complaint-code-open' => $isOpenComplaint])
-                                                    @selected($asset->detail_complaint_filter === (string) $complaintOption->c_ID)
-                                                    @if ($isOpenComplaint)
-                                                        data-mobile-complaint-label="{{ $complaintCode }} · Belum selesai — {{ $complaintOption->c_title }}"
-                                                    @endif
-                                                >
-                                                    {{ $complaintCode }} — {{ $complaintOption->c_title }}
-                                                </option>
+                                                <option value="{{ $complaintOption->c_ID }}" @class(['complaint-code-open' => $isOpenComplaint]) @selected($isSelectedComplaint)
+                                                    @if ($isOpenComplaint) data-mobile-complaint-label="{{ $complaintCode }} · Belum selesai — {{ $complaintOption->c_title }}" @endif>{{ $complaintLabel }}</option>
                                             @endforeach
                                         </select>
-                                        @if (isset($detailComplaintPages[$asset->asset_ID]))
-                                            @php($complaintPage = $detailComplaintPages[$asset->asset_ID])
-                                            <div class="record-pagination-bar">
-                                                <p class="record-pagination-summary">
-                                                    Aduan {{ $complaintPage->firstItem() }} hingga {{ $complaintPage->lastItem() }} daripada {{ $complaintPage->total() }}
-                                                </p>
-                                                <nav class="record-pagination-nav" aria-label="Halaman kod aduan">
-                                                    <button class="record-pagination-control" type="submit" name="detail_page" value="{{ $complaintPage->currentPage() - 1 }}" @disabled($complaintPage->onFirstPage()) aria-label="Halaman aduan sebelumnya">‹</button>
-                                                    <button class="record-pagination-control" type="submit" name="detail_page" value="{{ $complaintPage->currentPage() + 1 }}" @disabled(! $complaintPage->hasMorePages()) aria-label="Halaman aduan seterusnya">›</button>
-                                                </nav>
-                                            </div>
+                                        @if ($deferComplaintOptions ?? false)
+                                            <p data-asset-options-status role="status">Memuatkan kod aduan…</p>
+                                            <button type="button" class="urus-btn" data-asset-options-retry hidden>Cuba lagi</button>
                                         @endif
                                     </form>
                                 </section>
@@ -424,7 +411,7 @@
                                             data-complaint-filter="{{ $asset->detail_complaint_filter }}"
                                             data-has-complaints="{{ $asset->has_complaints ? '1' : '0' }}"
                                             data-maintenance-records="{{ json_encode($maintenanceRecordOptionsByAsset->get($asset->asset_ID, collect())) }}"
-                                            @if (isset($detailComplaintPages[$asset->asset_ID]) && ! $hasSelectedComplaint && $asset->asset_ID !== $editAssetId)
+                                            @if ($largeDialogs->containsStrict($asset->asset_ID) && ! $hasSelectedComplaint && $asset->asset_ID !== $editAssetId)
                                                 data-edit-records-url="{{ route('asset.index', array_merge(request()->except(['detail_page', 'detail_tab', 'open_disposal']), ['open_asset' => $asset->asset_ID])) }}"
                                             @endif
                                         >Kemaskini</button>

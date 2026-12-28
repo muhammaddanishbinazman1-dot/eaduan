@@ -298,6 +298,8 @@ class NoticeOnStaffManagementTest extends TestCase
                 'audience' => 'all',
             ]);
 
+        $this->assertDatabaseHas('notice', ['Notice_name' => 'Notis ujian', 'createdBy' => 1]);
+
         $cookie = $response->getCookie('staff_notice_sent', false);
         $page = $this->withSession($this->staffSession(2))
             ->withUnencryptedCookie('staff_notice_sent', $cookie->getValue())

@@ -3,7 +3,8 @@
 import { Swal, showSystemAlert } from './app.js';
 import { initAssetCreateForm } from './asset-create-form.js';
 import { initAssetForms } from './asset-forms.js';
-import { restoreAssetListPosition, showAssetActionFeedback, showAssetFeedback } from './asset-interactions.js';
+import { loadAssetComplaintOptions } from './asset-complaint-options.js';
+import { createAssetDialogLoader, restoreAssetListPosition, showAssetActionFeedback, showAssetFeedback } from './asset-interactions.js';
 
 function initAssetPage() {
     const state = document.getElementById('asset-page-state');
@@ -15,6 +16,8 @@ function initAssetPage() {
 
     const assetScrollStorageKey = 'asset-list-scroll-position';
     const assetScrollPanel = document.querySelector('.dash-content.staff-content');
+    const dialogLoader = createAssetDialogLoader();
+    let pendingInventoryDialog;
 
     // Gunakan delegasi supaya pilihan yang dirender semula oleh carian masih boleh dihantar.
     document.addEventListener('change', function (event) {
@@ -28,6 +31,10 @@ function initAssetPage() {
     const assetListResults = document.getElementById('assetResults');
     if (assetListResults) {
         new MutationObserver(() => {
+            dialogLoader.discardDisconnected();
+            if (pendingInventoryDialog && !pendingInventoryDialog.row.isConnected) {
+                pendingInventoryDialog.request.abort();
+            }
             const pageSize = assetListResults.querySelector('.asset-page-size');
             if (!pageSize) {
                 return;
@@ -82,55 +89,77 @@ function initAssetPage() {
         }
     });
 
-    let pendingInventoryDialog;
-
-    async function bukaMaklumatAset(row) {
-        if (pendingInventoryDialog?.row === row) {
+    // Paparkan nama dan kod aset dahulu, kemudian isi dialog dengan respons ringkasan.
+    async function openDeferredAssetDialog(row) {
+        const results = row.closest('#assetResults');
+        const dialog = document.getElementById('assetDetailLoading')?.content.firstElementChild.cloneNode(true);
+        if (!dialog || !results) {
+            window.location.assign(row.dataset.detailUrl);
             return;
         }
-        pendingInventoryDialog?.request.abort();
-        let dialog = document.getElementById(row.dataset.detailDialog);
 
-        // Muatkan dialog besar selepas staf memilih baris. Klik baris lain membatalkan permintaan lama.
-        if (!dialog && row.dataset.detailUrl) {
-            const request = new AbortController();
-            pendingInventoryDialog = { row, request };
-            row.setAttribute('aria-busy', 'true');
+        const title = dialog.querySelector('[data-asset-loading-title]');
+        title.id = `${row.dataset.detailDialog}-title`;
+        title.textContent = row.querySelector('[data-card-field="title"]')?.textContent.trim()
+            || row.dataset.detailCode;
+        dialog.querySelector('[data-asset-loading-code]').textContent = row.dataset.detailCode;
+        dialog.id = row.dataset.detailDialog;
+        dialog.setAttribute('aria-labelledby', title.id);
+        dialog.querySelector('[data-close-dialog]').dataset.closeDialog = dialog.id;
 
-            try {
-                const response = await fetch(row.dataset.detailUrl, {
-                    signal: request.signal,
-                    headers: { 'X-Asset-Dialog': 'inventory' },
-                });
-                if (!response.ok || response.redirected) {
-                    throw new Error('Maklumat aset tidak dapat dimuatkan.');
-                }
-                const page = new DOMParser().parseFromString(await response.text(), 'text/html');
-                dialog = page.getElementById(row.dataset.detailDialog);
-                if (!(dialog instanceof HTMLDialogElement)) {
-                    throw new Error('Dialog aset tiada dalam respons.');
-                }
-                if (request.signal.aborted || !row.isConnected || document.querySelector('dialog[open]')) {
-                    return;
-                }
-                dialog.removeAttribute('data-open-on-load');
-                row.closest('#assetResults').append(dialog);
-            } catch {
-                if (!request.signal.aborted && row.isConnected) {
-                    window.location.assign(row.dataset.detailUrl);
-                }
+        const request = new AbortController();
+        pendingInventoryDialog = { row, request };
+        dialog.addEventListener('close', () => request.abort(), { once: true, signal: request.signal });
+        row.setAttribute('aria-busy', 'true');
+        results.append(dialog);
+        dialog.showModal();
+
+        let loaded = false;
+        try {
+            const summary = await dialogLoader.load(row, request.signal);
+            if (!dialog.open || !row.isConnected || request.signal.aborted) {
                 return;
-            } finally {
-                row.removeAttribute('aria-busy');
-                if (pendingInventoryDialog?.request === request) {
-                    pendingInventoryDialog = null;
-                }
+            }
+
+            dialog.dataset.assetId = summary.dataset.assetId;
+            dialog.replaceChildren(...summary.childNodes);
+            dialog.querySelector('[data-close-dialog]')?.focus({ preventScroll: true });
+            dialog.removeAttribute('aria-busy');
+            loaded = true;
+        } catch {
+            if (dialog.open && row.isConnected && !request.signal.aborted) {
+                window.location.assign(row.dataset.detailUrl);
+            }
+        } finally {
+            row.removeAttribute('aria-busy');
+            request.abort();
+            pendingInventoryDialog = null;
+            if (!loaded) {
+                dialog.close();
+                dialog.remove();
             }
         }
 
-        if (!dialog || dialog.open) {
+        // Pilihan aduan dimuatkan selepas ringkasan supaya dialog boleh dibaca dahulu.
+        if (loaded) {
+            loadAssetComplaintOptions(dialog, row.dataset.detailUrl);
+        }
+    }
+
+    function bukaMaklumatAset(row) {
+        if (pendingInventoryDialog || document.querySelector('dialog[open]')) {
             return;
         }
+
+        const dialog = document.getElementById(row.dataset.detailDialog);
+        if (!dialog && row.dataset.detailUrl) {
+            openDeferredAssetDialog(row);
+            return;
+        }
+        if (!dialog) {
+            return;
+        }
+        dialogLoader.discard();
 
         const detailComplaintSelect = dialog.querySelector(
             'select[name^="detail_complaint_id["]'
@@ -150,6 +179,28 @@ function initAssetPage() {
 
         dialog.showModal();
     }
+
+    function prefetchInventoryDialog(event) {
+        const row = event.target.closest('tr[data-detail-url]');
+        if (
+            row
+            && !pendingInventoryDialog
+            && !document.getElementById(row.dataset.detailDialog)
+            && !document.querySelector('dialog[open]')
+        ) {
+            dialogLoader.prefetch(row);
+        }
+    }
+
+    document.addEventListener('pointerover', prefetchInventoryDialog);
+    document.addEventListener('focusin', prefetchInventoryDialog);
+    document.addEventListener('asset-inventory-refresh', dialogLoader.discard);
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') {
+            dialogLoader.discard();
+        }
+    });
+    window.addEventListener('pagehide', dialogLoader.discard);
 
     document.addEventListener('click', function (event) {
         const closeButton = event.target.closest('[data-close-dialog]');

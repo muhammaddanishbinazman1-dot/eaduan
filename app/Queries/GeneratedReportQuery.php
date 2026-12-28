@@ -4,6 +4,7 @@ namespace App\Queries;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class GeneratedReportQuery
@@ -11,6 +12,8 @@ class GeneratedReportQuery
     public const FORM_TYPE_FILLED = 'KEW.PA-10';
 
     public const FORM_TYPE_BLANK = 'KEW.PA-10(Kosong)';
+
+    private const ASSET_OPTIONS_PER_PAGE = 10;
 
     private const REPORTS_PER_PAGE = 10;
 
@@ -29,13 +32,7 @@ class GeneratedReportQuery
         $listParameters = $this->reportListParameters($listOptions);
 
         return [
-            'assets' => DB::table('asset as a')
-                ->whereExists(function ($query): void {
-                    $query->selectRaw('1')->from('complaint as c')
-                        ->whereColumn('c.asset_ID', 'a.asset_ID');
-                })
-                ->orderBy('a.asset_ID')
-                ->get(['a.asset_ID', 'a.asset_name']),
+            ...$this->assetOptions($isBlankForm, $assetId, $data),
             'complaints' => $assetId === null || $isBlankForm ? collect() : DB::table('complaint')
                 ->where('asset_ID', $assetId)
                 ->orderByDesc('c_ID')
@@ -60,6 +57,61 @@ class GeneratedReportQuery
                 ], 'reports_page')
                 ->appends(Arr::except($request->query(), ['sort', 'per_page']))
                 ->appends($listParameters),
+        ];
+    }
+
+    /**
+     * Hadkan pilihan aset dan kekalkan aset terpilih walaupun di luar halaman carian.
+     *
+     * @return array{assets: Collection, assetSearch: string, assetPage: int, hasMoreAssets: bool, hasAssetMatches: bool}
+     */
+    private function assetOptions(bool $isBlankForm, ?string $assetId, array $data): array
+    {
+        $search = $isBlankForm ? '' : trim($data['asset_search'] ?? '');
+        $page = $isBlankForm ? 1 : (int) ($data['asset_page'] ?? 1);
+        $assets = collect();
+        $hasMore = false;
+        $hasMatches = false;
+
+        if (! $isBlankForm) {
+            $eligible = DB::table('asset as a')
+                ->select('a.asset_ID', 'a.asset_name')
+                ->whereExists(function ($query): void {
+                    $query->selectRaw('1')->from('complaint as c')
+                        ->whereColumn('c.asset_ID', 'a.asset_ID');
+                });
+
+            // Ambil satu rekod tambahan untuk mengetahui sama ada halaman seterusnya ada.
+            $results = $eligible->clone()
+                ->when($search !== '', function ($query) use ($search): void {
+                    $query->where(function ($matches) use ($search): void {
+                        $matches->where('a.asset_ID', 'like', "%{$search}%")
+                            ->orWhere('a.asset_name', 'like', "%{$search}%");
+                    })->orderByRaw('CASE WHEN a.asset_ID = ? THEN 0 ELSE 1 END', [$search]);
+                })
+                ->orderBy('a.asset_ID')
+                ->offset(($page - 1) * self::ASSET_OPTIONS_PER_PAGE)
+                ->limit(self::ASSET_OPTIONS_PER_PAGE + 1)
+                ->get();
+
+            $hasMatches = $results->isNotEmpty();
+            $hasMore = $results->count() > self::ASSET_OPTIONS_PER_PAGE;
+            $assets = $results->take(self::ASSET_OPTIONS_PER_PAGE);
+
+            if ($assetId !== null && ! $assets->containsStrict('asset_ID', $assetId)) {
+                $selected = $eligible->where('a.asset_ID', $assetId)->first();
+                if ($selected !== null) {
+                    $assets->prepend($selected);
+                }
+            }
+        }
+
+        return [
+            'assets' => $assets,
+            'assetSearch' => $search,
+            'assetPage' => $page,
+            'hasMoreAssets' => $hasMore,
+            'hasAssetMatches' => $hasMatches,
         ];
     }
 

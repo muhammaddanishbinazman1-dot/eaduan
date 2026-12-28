@@ -28,6 +28,7 @@ class StartPortalSession extends StartSession
             && $request->header('X-Asset-Dialog-Activity') !== '1'
             && in_array($request->header('X-Asset-Dialog'), [
                 AssetController::INVENTORY_DIALOG, AssetController::INVENTORY_EDIT_RECORDS,
+                AssetController::INVENTORY_COMPLAINT_OPTIONS,
             ], true);
         $isBroadcastAuthorization = $request->is('broadcasting/auth')
             && ltrim((string) $request->route()?->getActionName(), '\\') === BroadcastController::class.'@authenticate';

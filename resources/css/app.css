@@ -394,6 +394,28 @@ body.portal-ui {
     }
 }
 
+.asset-page [data-asset-options-status][aria-busy="true"]:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.asset-page [data-asset-options-status][aria-busy="true"]:not([hidden])::before {
+    width: 0.9rem;
+    height: 0.9rem;
+    flex: 0 0 0.9rem;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+    content: "";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .asset-page [data-asset-options-status][aria-busy="true"]:not([hidden])::before {
+        animation: portal-inline-spinner-spin 0.75s linear infinite;
+    }
+}
+
 .portal-ui .staff-content .urus-btn,
 .portal-ui .urus-body .urus-btn,
 .portal-ui .staff-dialog .urus-btn,

@@ -8,7 +8,7 @@ use Throwable;
 
 class NoticeOperations
 {
-    public function send(array $data, array $staffIds): bool
+    public function send(array $data, array $staffIds, int $senderId): bool
     {
         $noticeType = $data['audience'] === 'all' ? 'Semua staf' : 'Spesifik';
         // Gunakan storan peribadi dan pembersihan yang sama untuk semua lampiran.
@@ -36,6 +36,7 @@ class NoticeOperations
                 $data,
                 $staffIds,
                 $noticeType,
+                $senderId,
                 $storedAttachments
             ): void {
                 $noticeId = DB::table('notice')->insertGetId([
@@ -43,7 +44,7 @@ class NoticeOperations
                     'Notice_Description' => $data['Notice_Description'],
                     'Notice_type' => $noticeType,
                     'Notice_date' => now('Asia/Kuala_Lumpur')->toDateTimeString(),
-                    'createdBy' => session('Staff_ID'),
+                    'createdBy' => $senderId,
                 ]);
 
                 $recipients = array_map(
@@ -74,6 +75,7 @@ class NoticeOperations
             });
         } catch (Throwable $exception) {
             report($exception);
+            // Fail yang sudah disimpan perlu dipadam jika notis gagal direkodkan.
             Storage::disk('local')->delete(
                 array_column($storedAttachments, 'path')
             );

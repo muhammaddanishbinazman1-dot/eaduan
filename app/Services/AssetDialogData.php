@@ -9,27 +9,9 @@ use Illuminate\Support\Collection;
 
 class AssetDialogData
 {
-    public const COMPLAINT_PAGE_SIZE = 10;
+    public const INLINE_DIALOG_COMPLAINT_LIMIT = 10;
 
     public function __construct(private AssetOperations $assetOperations) {}
-
-    /** Cari halaman aduan yang dipilih dan kekalkan pilihannya ketika melihat halaman lain. */
-    public function paginateComplaints(Collection $options, string $selected, int $requestedPage): array
-    {
-        $position = $options->search(fn ($record): bool => (string) $record->c_ID === $selected);
-        $size = self::COMPLAINT_PAGE_SIZE;
-        $page = $requestedPage > 0
-            ? max(1, min($requestedPage, (int) ceil($options->count() / $size)))
-            : ($position === false ? 1 : intdiv($position, $size) + 1);
-        $pageOptions = $options->forPage($page, $size)->values();
-        $paginator = new LengthAwarePaginator($pageOptions, $options->count(), $size, $page);
-
-        if ($position !== false && ! $pageOptions->contains('c_ID', $selected)) {
-            $pageOptions = $pageOptions->prepend($options->get($position));
-        }
-
-        return [$paginator, $pageOptions];
-    }
 
     /** Sediakan pilihan rekod penyelenggaraan yang digunakan oleh borang kemas kini aset. */
     public function maintenanceRecordOptions(Collection $maintenanceRecordsByAsset): Collection
@@ -69,6 +51,7 @@ class AssetDialogData
         );
     }
 
+    /** Sediakan status dan butiran aduan untuk senarai serta dialog aset. */
     public function prepareAssets(
         LengthAwarePaginator $assets,
         array $complaintSelections,
@@ -111,6 +94,7 @@ class AssetDialogData
                     ->filter(fn ($record) => (int) $record->c_ID === (int) $asset->latest_complaint_id)
                     ->sortByDesc('m_ID')
                     ->first();
+            // Satu aduan boleh mempunyai beberapa rekod; status ikut rekod terkini.
             $latestComplaintRecords = $matchingRecords
                 ->sortByDesc('m_ID')
                 ->unique('c_ID')
@@ -142,51 +126,25 @@ class AssetDialogData
         });
     }
 
-    /**
-     * Bahagikan pilihan aduan dalam dialog dan pulihkan pilihan asal selepas ralat.
-     *
-     * @return array{0: array<string, LengthAwarePaginator>, 1: Collection, 2: Collection}
-     */
-    public function paginateComplaintOptions(
-        Collection $complaintOptionsByAsset,
+    /** Sertakan rekod aduan terpilih sahaja, kecuali semasa memulihkan borang selepas ralat. */
+    public function keepSelectedMaintenanceOptions(
         Collection $maintenanceRecordOptionsByAsset,
-        Collection $pagedDialogs,
-        Collection $deferredDialogs,
+        Collection $loadedLargeDialogs,
         array $detailComplaintSelections,
-        ?string $detailAssetId,
         ?string $editAssetId,
-        array $validated
-    ): array {
-        $detailComplaintPages = [];
-
-        foreach ($pagedDialogs->diff($deferredDialogs) as $assetId) {
-            $options = $complaintOptionsByAsset->get($assetId, collect());
-            $selected = $detailComplaintSelections[$assetId] ?? 'all';
-
-            [$detailComplaintPages[$assetId], $pageOptions] = $this->paginateComplaints(
-                $options,
-                $selected,
-                (string) $assetId === $detailAssetId
-                    ? (int) ($validated['detail_page'] ?? 0)
-                    : 0
-            );
-
-            $complaintOptionsByAsset->put($assetId, $pageOptions);
-
-            if ((string) $assetId !== $editAssetId) {
-                $editRecords = $maintenanceRecordOptionsByAsset->get($assetId, collect());
-                $maintenanceRecordOptionsByAsset->put(
-                    $assetId,
-                    $editRecords->where('c_ID', $selected)->values()
-                );
+    ): void {
+        foreach ($loadedLargeDialogs as $assetId) {
+            if ((string) $assetId === $editAssetId) {
+                continue;
             }
-        }
 
-        return [
-            $detailComplaintPages,
-            $complaintOptionsByAsset,
-            $maintenanceRecordOptionsByAsset,
-        ];
+            $selected = $detailComplaintSelections[$assetId] ?? 'all';
+            $editRecords = $maintenanceRecordOptionsByAsset->get($assetId, collect());
+            $maintenanceRecordOptionsByAsset->put(
+                $assetId,
+                $editRecords->where('c_ID', $selected)->values()
+            );
+        }
     }
 
     /**

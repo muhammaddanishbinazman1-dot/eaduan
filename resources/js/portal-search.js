@@ -167,6 +167,7 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                     return;
                 }
 
+                // Tangguhkan kemas kini latar jika pengguna sedang menggunakan senarai.
                 if (background && (searchTimer || !canRefreshLive())) {
                     liveRefreshPending = true;
                     return;

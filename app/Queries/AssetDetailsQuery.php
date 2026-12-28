@@ -43,13 +43,13 @@ class AssetDetailsQuery
             ->keyBy('asset_ID');
     }
 
-    /** Cari aset yang memerlukan pagination berdasarkan bilangan aduan yang mempunyai penyelenggaraan. */
-    public function assetsWithManyComplaints(LengthAwarePaginator $assets, int $pageSize): Collection
+    /** Cari aset dengan banyak aduan supaya dialog besar hanya dimuatkan apabila dibuka. */
+    public function assetsWithManyComplaints(LengthAwarePaginator $assets, int $complaintLimit): Collection
     {
         return $this->recordsMatchingComplaints()
             ->whereIn('m.asset_ID', $assets->getCollection()->pluck('asset_ID'))
             ->groupBy('m.asset_ID')
-            ->havingRaw('COUNT(DISTINCT m.c_ID) > ?', [$pageSize])
+            ->havingRaw('COUNT(DISTINCT m.c_ID) > ?', [$complaintLimit])
             ->pluck('m.asset_ID');
     }
 
@@ -77,15 +77,31 @@ class AssetDetailsQuery
             ->distinct()->pluck('asset_ID')->all();
     }
 
-    /** Ambil rekod penyelenggaraan dan kira kos terdahulu bagi aduan yang dipilih. */
-    public function maintenanceRecords(LengthAwarePaginator $assets, array $selections, Collection $deferredAssets): Collection
+    /** Ambil kod, tajuk dan status terkini bagi setiap aduan aset yang dibuka. */
+    public function complaintOptions(string $assetId): Collection
     {
+        return $this->recordsMatchingComplaints()
+            ->where('m.asset_ID', $assetId)
+            ->whereIn('m.m_ID', DB::table('maintenance as latest')
+                ->where('latest.asset_ID', $assetId)
+                ->groupBy('latest.c_ID')
+                ->selectRaw('MAX(latest.m_ID)'))
+            ->orderByDesc('m.c_ID')
+            ->get(['m.c_ID', 'c.c_title', 'm.m_status']);
+    }
+
+    /** Ambil rekod penyelenggaraan dan kira kos terdahulu bagi aduan yang dipilih. */
+    public function maintenanceRecords(
+        LengthAwarePaginator $assets,
+        array $selections,
+        Collection $deferredAssets,
+        bool $editOptionsOnly = false,
+    ): Collection {
         $assetIds = $assets->getCollection()->pluck('asset_ID')->diff($deferredAssets);
 
         if ($assetIds->isNotEmpty()) {
             // Ambil aduan dan rekod penyelenggaraan bagi aset di halaman ini.
             $query = $this->recordsMatchingComplaints()
-                ->leftJoin('staff as review_staff', 'review_staff.Staff_ID', '=', 'm.staff_review_by')
                 ->whereIn('m.asset_ID', $assetIds)
                 ->select(
                     'm.m_ID',
@@ -96,20 +112,28 @@ class AssetDetailsQuery
                     'm.previous_m_total',
                     'm.estimated_m_cost',
                     'm.m_status',
-                    'm.m_type',
                     'm.staff_review',
-                    'm.staff_review_by',
                     DB::raw('(SELECT h.scheduled_date_to FROM maintenance_status_history AS h WHERE h.maintenance_id = m.m_ID AND h.scheduled_date_to IS NOT NULL ORDER BY h.id DESC LIMIT 1) AS scheduled_date'),
-                    'c.c_title',
-                    'c.nama as complaint_reporter',
-                    'c.department as complaint_department',
-                    'c.c_reporter_position as complaint_position',
-                    'c.c_damage_date as complaint_damage_date',
-                    'c.c_description as complaint_description',
-                    'c.c_date as complaint_date',
-                    'review_staff.Staff_Name as staff_review_author'
+                    'c.c_title'
                 );
 
+            // Butiran pengadu tidak diperlukan ketika hanya pilihan kemas kini diminta.
+            if (! $editOptionsOnly) {
+                $query->leftJoin('staff as review_staff', 'review_staff.Staff_ID', '=', 'm.staff_review_by')
+                    ->addSelect(
+                        'm.m_type',
+                        'm.staff_review_by',
+                        'c.nama as complaint_reporter',
+                        'c.department as complaint_department',
+                        'c.c_reporter_position as complaint_position',
+                        'c.c_damage_date as complaint_damage_date',
+                        'c.c_description as complaint_description',
+                        'c.c_date as complaint_date',
+                        'review_staff.Staff_Name as staff_review_author'
+                    );
+            }
+
+            // Kira kos terdahulu hanya untuk aduan yang dipilih dalam senarai atau dialog.
             $conditions = [];
             $bindings = [];
             foreach ($assetIds as $assetId) {
@@ -134,10 +158,11 @@ class AssetDetailsQuery
         LengthAwarePaginator $assets,
         array $selections = [],
         array $deferredAssets = [],
-        array $pagedAssets = [],
+        array $largeDialogAssets = [],
     ): Collection {
         $assetIds = $assets->getCollection()->pluck('asset_ID')->diff($deferredAssets);
-        $generalAssets = $assetIds->diff(array_keys(array_diff($selections, ['all'])))->diff($pagedAssets);
+        // Sejarah umum untuk dialog besar tidak dimuatkan sehingga aduan dipilih.
+        $generalAssets = $assetIds->diff(array_keys(array_diff($selections, ['all'])))->diff($largeDialogAssets);
 
         return DB::table('maintenance_status_history as h')
             ->join('maintenance as m', 'm.m_ID', '=', 'h.maintenance_id')

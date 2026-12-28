@@ -90,6 +90,8 @@ class AssetController extends Controller
 
     public const INVENTORY_EDIT_RECORDS = 'inventory-edit-records';
 
+    public const INVENTORY_COMPLAINT_OPTIONS = 'inventory-complaint-options';
+
     private const ASSET_CATEGORY_TYPES = [
         'network' => 'Rangkaian',
         'server' => 'Pelayan',
@@ -112,7 +114,6 @@ class AssetController extends Controller
             'category' => ['sometimes', 'string', Rule::in(array_keys(self::ASSET_CATEGORIES))],
             'goto_license' => ['sometimes', 'string', 'max:40'],
             'open_asset' => ['sometimes', 'string', 'max:40'],
-            'detail_page' => ['sometimes', 'integer', 'min:1'],
             'open_disposal' => ['sometimes', 'string', 'max:40'],
             'complaint_id' => ['sometimes', 'array'],
             'complaint_id.*' => ['required', 'string', 'regex:/^(all|[0-9]+)$/'],
@@ -160,8 +161,10 @@ class AssetController extends Controller
         $complaintSelections = $validated['complaint_id'] ?? [];
         $detailComplaintSelections = $validated['detail_complaint_id'] ?? [];
         $detailAssetId = $validated['open_asset'] ?? null;
-        $editRecordsOnly = $request->header('X-Asset-Dialog') === self::INVENTORY_EDIT_RECORDS;
-        $inventoryDialogOnly = $editRecordsOnly || $request->header('X-Asset-Dialog') === self::INVENTORY_DIALOG;
+        $dialogRequest = $request->header('X-Asset-Dialog');
+        $editRecordsOnly = $dialogRequest === self::INVENTORY_EDIT_RECORDS;
+        $complaintOptionsOnly = $dialogRequest === self::INVENTORY_COMPLAINT_OPTIONS;
+        $inventoryDialogOnly = $editRecordsOnly || $complaintOptionsOnly || $dialogRequest === self::INVENTORY_DIALOG;
         $editAssetId = $inventoryDialogOnly ? null : session('edit_asset_id');
         if ($editRecordsOnly) {
             $this->authorizeAssetManagement();
@@ -223,11 +226,21 @@ class AssetController extends Controller
             return redirect()->route('asset.index', $parameters);
         }
 
+        // Pastikan aset yang diminta berada dalam senarai dan kategori semasa.
         if ($inventoryDialogOnly) {
             $position = $assets->getCollection()->search(fn ($asset): bool => $asset->asset_ID === $detailAssetId);
             $assets->setCollection($assets->getCollection()->whereStrict('asset_ID', $detailAssetId)->values());
             abort_if($isMaintenanceOverview || $position === false, 404);
             $assetRowNumber = $assets->firstItem() + $position;
+        }
+
+        if ($complaintOptionsOnly) {
+            abort_if($category === 'license', 404);
+            $this->validateComplaintSelections(
+                $assetIndexQuery, $category, $complaintSelections, $detailComplaintSelections, $filterHeavyMaintenance,
+            );
+
+            return response()->json($assetDetailsQuery->complaintOptions($detailAssetId));
         }
 
         $licenseRenewalHistoryByAsset = $assetDetailsQuery->licenseRenewalHistory($assets);
@@ -248,9 +261,16 @@ class AssetController extends Controller
         $hasComplaintSelection = array_diff($complaintSelections, ['all']) !== [];
 
         // Senarai hanya perlukan status untuk aset dengan banyak aduan yang belum dibuka.
-        $pagedDialogs = $isMaintenanceOverview ? collect() : $assetDetailsQuery
-            ->assetsWithManyComplaints($assets, AssetDialogData::COMPLAINT_PAGE_SIZE);
-        $deferredDialogs = $pagedDialogs->diff([
+        $largeDialogs = $isMaintenanceOverview ? collect() : $assetDetailsQuery
+            ->assetsWithManyComplaints($assets, AssetDialogData::INLINE_DIALOG_COMPLAINT_LIMIT);
+        // Papar ringkasan dahulu jika dialog besar belum menapis aduan tertentu.
+        $deferComplaintOptions = $dialogRequest === self::INVENTORY_DIALOG
+            && $request->header('X-Asset-Deferred-Options') === '1'
+            && $category !== 'license'
+            && $largeDialogs->containsStrict($detailAssetId)
+            && ($complaintSelections[$detailAssetId] ?? 'all') === 'all'
+            && ($detailComplaintSelections[$detailAssetId] ?? 'all') === 'all';
+        $deferredDialogs = $largeDialogs->diff([
             ...array_keys($detailComplaintSelections), $detailAssetId, $editAssetId,
         ]);
         $statusOnlyAssets = $deferredDialogs->diff(array_keys(array_diff($complaintSelections, ['all'])));
@@ -260,7 +280,9 @@ class AssetController extends Controller
                 $costSelections[$assetId][] = $complaintId;
             }
         }
-        $maintenanceRecordsByAsset = $assetDetailsQuery->maintenanceRecords($assets, $costSelections, $statusOnlyAssets);
+        $maintenanceRecordsByAsset = $assetDetailsQuery->maintenanceRecords(
+            $assets, $costSelections, $statusOnlyAssets, editOptionsOnly: $editRecordsOnly || $deferComplaintOptions,
+        );
         $statusRecordsByAsset = $assetDetailsQuery->maintenanceStatuses($statusOnlyAssets);
 
         // Data ringkas ini digunakan oleh borang kemaskini, bukan untuk butiran pengadu.
@@ -283,31 +305,20 @@ class AssetController extends Controller
             );
         });
 
-        $complaintOptionsByAsset = $assetDialogData->complaintOptions(
-            $maintenanceRecordsByAsset,
-            $category
-        );
+        $complaintOptionsByAsset = $deferComplaintOptions
+            ? collect()
+            : $assetDialogData->complaintOptions($maintenanceRecordsByAsset, $category);
 
         $assetAuditHistory = $assetDetailsQuery->maintenanceHistory(
             $assets,
             $isMaintenanceOverview ? [] : $detailComplaintSelections,
             $deferredDialogs->all(),
-            $pagedDialogs->all(),
+            $largeDialogs->all(),
         );
 
-        $invalidSelectionFields = $assetIndexQuery->invalidComplaintSelectionFields(
-            $category,
-            ['complaint_id' => $complaintSelections, 'detail_complaint_id' => $detailComplaintSelections],
-            AssetOperations::ASSET_CATEGORY_DATABASE_VALUES,
-            $filterHeavyMaintenance
+        $this->validateComplaintSelections(
+            $assetIndexQuery, $category, $complaintSelections, $detailComplaintSelections, $filterHeavyMaintenance,
         );
-
-        if ($invalidSelectionFields !== []) {
-            throw ValidationException::withMessages(array_fill_keys(
-                $invalidSelectionFields,
-                'Kod aduan yang dipilih tidak sah untuk aset ini.'
-            ));
-        }
 
         $assetDialogData->prepareAssets(
             $assets,
@@ -319,19 +330,11 @@ class AssetController extends Controller
             $assetDetailsQuery->assetIdsWithComplaints($assets),
         );
 
-        [
-            $detailComplaintPages,
-            $complaintOptionsByAsset,
+        $assetDialogData->keepSelectedMaintenanceOptions(
             $maintenanceRecordOptionsByAsset,
-        ] = $assetDialogData->paginateComplaintOptions(
-            $complaintOptionsByAsset,
-            $maintenanceRecordOptionsByAsset,
-            $pagedDialogs,
-            $deferredDialogs,
+            $largeDialogs->diff($deferredDialogs),
             $detailComplaintSelections,
-            $detailAssetId,
             $editAssetId,
-            $validated
         );
 
         if ($inventoryDialogOnly) {
@@ -339,7 +342,7 @@ class AssetController extends Controller
                 'assets', 'category', 'bolehUrus', 'statusFilter', 'search', 'listOptions',
                 'disposalsByAsset', 'licenseRenewalHistoryByAsset', 'maintenanceRecordsByAsset',
                 'maintenanceRecordOptionsByAsset', 'assetAuditHistory', 'complaintOptionsByAsset',
-                'complaintSelections', 'detailComplaintSelections', 'detailComplaintPages',
+                'complaintSelections', 'detailComplaintSelections', 'largeDialogs', 'deferComplaintOptions',
                 'editAssetId', 'assetRowNumber',
             ) + ['asset' => $assets->first()]);
         }
@@ -377,7 +380,7 @@ class AssetController extends Controller
                 'complaintOptionsByAsset',
                 'complaintSelections',
                 'detailComplaintSelections',
-                'detailComplaintPages',
+                'largeDialogs',
                 'deferredDialogs',
                 'hasComplaintSelection',
                 'search',
@@ -401,6 +404,29 @@ class AssetController extends Controller
             ->with('editAssetId', $editAssetId);
 
         return $liveListRefresh ? $view->fragments() : $view;
+    }
+
+    /** Gunakan semakan padanan aset dan aduan yang sama untuk dialog dan senarai kod aduan. */
+    private function validateComplaintSelections(
+        AssetIndexQuery $assetIndexQuery,
+        string $category,
+        array $complaintSelections,
+        array $detailComplaintSelections,
+        \Closure $filterHeavyMaintenance,
+    ): void {
+        $invalidSelectionFields = $assetIndexQuery->invalidComplaintSelectionFields(
+            $category,
+            ['complaint_id' => $complaintSelections, 'detail_complaint_id' => $detailComplaintSelections],
+            AssetOperations::ASSET_CATEGORY_DATABASE_VALUES,
+            $filterHeavyMaintenance
+        );
+
+        if ($invalidSelectionFields !== []) {
+            throw ValidationException::withMessages(array_fill_keys(
+                $invalidSelectionFields,
+                'Kod aduan yang dipilih tidak sah untuk aset ini.'
+            ));
+        }
     }
 
     /** Semak permintaan tukar status aduan dan terangkan hasil tindakan kepada staf. */

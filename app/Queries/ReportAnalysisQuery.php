@@ -396,9 +396,14 @@ class ReportAnalysisQuery
     /** Kumpulkan aduan terbuka mengikut tempoh menunggu. */
     private function agingComplaintData(string $kategoriUmurDipilih): array
     {
-        /* Kira umur aduan yang masih belum selesai. */
+        // Had umur dikira pada awal hari, sama seperti paparan sebelum ini.
+        $hariIni = today();
+        $hadTujuhHari = $hariIni->copy()->subDays(7);
+        $hadTigaPuluhHari = $hariIni->copy()->subDays(30);
+        $esok = $hariIni->copy()->addDay();
+
         $latestMaintenance = $this->latestMaintenance();
-        $aduanBelumSelesai = DB::table('complaint as c')
+        $kiraan = DB::table('complaint as c')
             ->join('asset as a', 'a.asset_ID', '=', 'c.asset_ID')
             ->leftJoinSub($latestMaintenance, 'latest_m', function ($join): void {
                 $join->on('latest_m.c_ID', '=', 'c.c_ID')
@@ -415,35 +420,20 @@ class ReportAnalysisQuery
                     self::ASSET_CATEGORY_VALUES[$kategoriUmurDipilih]
                 );
             })
-            ->get(['c.c_ID', 'c.c_date']);
+            ->where('c.c_date', '<', $esok)
+            ->selectRaw('COUNT(CASE WHEN c.c_date >= ? THEN 1 END) AS sehingga_tujuh', [$hadTujuhHari])
+            ->selectRaw(
+                'COUNT(CASE WHEN c.c_date >= ? AND c.c_date < ? THEN 1 END) AS sehingga_tiga_puluh',
+                [$hadTigaPuluhHari, $hadTujuhHari],
+            )
+            ->selectRaw('COUNT(CASE WHEN c.c_date < ? THEN 1 END) AS lebih_tiga_puluh', [$hadTigaPuluhHari])
+            ->first();
 
         $aduanMengikutUmur = [
-            '0–7 hari' => 0,
-            '8–30 hari' => 0,
-            'Lebih 30 hari' => 0,
+            '0–7 hari' => (int) $kiraan->sehingga_tujuh,
+            '8–30 hari' => (int) $kiraan->sehingga_tiga_puluh,
+            'Lebih 30 hari' => (int) $kiraan->lebih_tiga_puluh,
         ];
-
-        foreach ($aduanBelumSelesai as $aduan) {
-            if ($aduan->c_date === null) {
-                continue;
-            }
-
-            $tarikhAduan = Carbon::parse($aduan->c_date)->startOfDay();
-
-            if ($tarikhAduan->isFuture()) {
-                continue;
-            }
-
-            $hariTerbuka = (int) $tarikhAduan->diffInDays(today());
-
-            if ($hariTerbuka <= 7) {
-                $aduanMengikutUmur['0–7 hari']++;
-            } elseif ($hariTerbuka <= 30) {
-                $aduanMengikutUmur['8–30 hari']++;
-            } else {
-                $aduanMengikutUmur['Lebih 30 hari']++;
-            }
-        }
 
         return compact('aduanMengikutUmur');
     }

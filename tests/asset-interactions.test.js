@@ -2,13 +2,222 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { initAssetComplaintOptionLabels, initAssetInteractions, initAssetSubmitLoading, restoreAssetListPosition, showAssetActionFeedback, showAssetFeedback } from '../resources/js/asset-interactions.js';
+import { createAssetDialogLoader, initAssetComplaintOptionLabels, initAssetInteractions, initAssetSubmitLoading, restoreAssetListPosition, showAssetActionFeedback, showAssetFeedback } from '../resources/js/asset-interactions.js';
 import { initPortalSearch } from '../resources/js/portal-search.js';
 import { initAssetLicenseRenewal, syncAssetEditExpiration } from '../resources/js/asset-license-form.js';
 import { canEditAssetComplaint } from '../resources/js/asset-edit-dialog.js';
 import { setEditAssetSubUnit } from '../resources/js/asset-form-fields.js';
 import { syncComplaintStatusLabels, syncComplaintStatusOptions, syncMaintenanceRequirements, syncMaintenanceStatusOptions } from '../resources/js/asset-maintenance-form.js';
 import { populateMaintenanceRecordOptions } from '../resources/js/asset-maintenance-record-options.js';
+import { loadAssetComplaintOptions } from '../resources/js/asset-complaint-options.js';
+
+function setupAssetDialogLoader(t) {
+    const originals = {
+        fetch: globalThis.fetch,
+        DOMParser: globalThis.DOMParser,
+        HTMLDialogElement: globalThis.HTMLDialogElement,
+    };
+    const requests = [];
+    globalThis.HTMLDialogElement = class {
+        constructor(id) { this.id = id; }
+    };
+    globalThis.DOMParser = class {
+        parseFromString(text) {
+            return { getElementById: (id) => text === id ? new HTMLDialogElement(id) : null };
+        }
+    };
+    globalThis.fetch = (url, options) => new Promise((resolve, reject) => {
+        const request = { url, ...options, resolve, reject };
+        requests.push(request);
+        options.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+    });
+    const loader = createAssetDialogLoader();
+    t.after(() => {
+        loader.discard();
+        Object.assign(globalThis, originals);
+    });
+
+    return { loader, requests };
+}
+
+function finishAssetDialogRequest(request, dialogId) {
+    request.resolve({ ok: true, redirected: false, text: async () => dialogId });
+}
+
+test('dialog aset menggunakan permintaan latar yang masih berjalan selepas klik', async (t) => {
+    const { loader, requests } = setupAssetDialogLoader(t);
+    const row = { dataset: { detailUrl: '/asset/1', detailDialog: 'asset-1' }, isConnected: true };
+
+    loader.prefetch(row);
+    const result = loader.load(row, new AbortController().signal);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].headers['X-Asset-Dialog'], 'inventory');
+    assert.equal(requests[0].headers['X-Asset-Deferred-Options'], '1');
+    finishAssetDialogRequest(requests[0], 'asset-1');
+
+    assert.equal((await result).id, 'asset-1');
+});
+
+test('dialog aset yang selesai dimuat dibuka tanpa permintaan kedua', async (t) => {
+    const { loader, requests } = setupAssetDialogLoader(t);
+    const row = { dataset: { detailUrl: '/asset/1', detailDialog: 'asset-1' }, isConnected: true };
+
+    loader.prefetch(row);
+    finishAssetDialogRequest(requests[0], 'asset-1');
+    await new Promise((resolve) => setImmediate(resolve));
+    const dialog = await loader.load(row, new AbortController().signal);
+
+    assert.equal(dialog.id, 'asset-1');
+    assert.equal(requests.length, 1);
+});
+
+test('dialog aset yang dimuat terlalu awal diminta semula', async (t) => {
+    const { loader, requests } = setupAssetDialogLoader(t);
+    const row = { dataset: { detailUrl: '/asset/1', detailDialog: 'asset-1' }, isConnected: true };
+    let time = 1000;
+    t.mock.method(Date, 'now', () => time);
+
+    loader.prefetch(row);
+    finishAssetDialogRequest(requests[0], 'asset-1');
+    await new Promise((resolve) => setImmediate(resolve));
+    time += 5001;
+    const result = loader.load(row, new AbortController().signal);
+    assert.equal(requests.length, 2);
+    finishAssetDialogRequest(requests[1], 'asset-1');
+
+    assert.equal((await result).id, 'asset-1');
+});
+
+test('pemuatan awal dibatalkan apabila tempoh simpanannya tamat', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { loader, requests } = setupAssetDialogLoader(t);
+    const row = { dataset: { detailUrl: '/asset/1', detailDialog: 'asset-1' }, isConnected: true };
+
+    loader.prefetch(row);
+    t.mock.timers.tick(5000);
+
+    assert.equal(requests[0].signal.aborted, true);
+});
+
+test('dialog aset membatalkan pemuatan awal apabila baris bertukar atau dikeluarkan', async (t) => {
+    const { loader, requests } = setupAssetDialogLoader(t);
+    const first = { dataset: { detailUrl: '/asset/1', detailDialog: 'asset-1' }, isConnected: true };
+    const second = { dataset: { detailUrl: '/asset/2', detailDialog: 'asset-2' }, isConnected: true };
+
+    loader.prefetch(first);
+    loader.prefetch(second);
+    assert.equal(requests[0].signal.aborted, true);
+    second.isConnected = false;
+    loader.discardDisconnected();
+    assert.equal(requests[1].signal.aborted, true);
+    await new Promise((resolve) => setImmediate(resolve));
+});
+
+test('dialog aset mencuba semula apabila pemuatan awal gagal', async (t) => {
+    const { loader, requests } = setupAssetDialogLoader(t);
+    const errors = [];
+    t.mock.method(console, 'error', (...args) => errors.push(args));
+    const row = { dataset: { detailUrl: '/asset/1', detailDialog: 'asset-1' }, isConnected: true };
+
+    loader.prefetch(row);
+    requests[0].reject(new Error('Rangkaian gagal'));
+    await new Promise((resolve) => setImmediate(resolve));
+    const result = loader.load(row, new AbortController().signal);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(requests.length, 2);
+    finishAssetDialogRequest(requests[1], 'asset-1');
+
+    assert.equal((await result).id, 'asset-1');
+    assert.equal(errors.length, 1);
+});
+
+test('dialog aset tidak meneruskan permintaan selepas klik dibatalkan', async (t) => {
+    const { loader, requests } = setupAssetDialogLoader(t);
+    const row = { dataset: { detailUrl: '/asset/1', detailDialog: 'asset-1' }, isConnected: true };
+    const request = new AbortController();
+
+    loader.prefetch(row);
+    const result = loader.load(row, request.signal);
+    request.abort();
+
+    await assert.rejects(result, { name: 'AbortError' });
+    assert.equal(requests[0].signal.aborted, true);
+    assert.equal(requests.length, 1);
+});
+
+test('dropdown aduan kekal terkunci jika carian gagal dan diisi selepas cuba lagi', async (t) => {
+    const original = { document: globalThis.document, Option: globalThis.Option, fetch: globalThis.fetch };
+    t.after(() => Object.assign(globalThis, original));
+
+    const classes = [];
+    const items = [];
+    const status = { hidden: false, attributes: {}, setAttribute(name, value) {
+        this.attributes[name] = value;
+    }, removeAttribute(name) {
+        delete this.attributes[name];
+    }, 
+  };
+    let retryClick;
+    const retry = { hidden: true, addEventListener: (name, listener) => { retryClick = listener; } };
+    const select = {
+        disabled: true,
+        isConnected: true,
+        append: (fragment) => items.push(...fragment.items),
+        removeAttribute: t.mock.fn(),
+    };
+    const dialog = {
+        open: true,
+        querySelector: (selector) => ({
+            '[data-asset-deferred-options]': select,
+            '[data-asset-options-status]': status,
+            '[data-asset-options-retry]': retry,
+        })[selector],
+    };
+    globalThis.document = {
+        createDocumentFragment: () => ({ items: [], append(option) { this.items.push(option); } }),
+    };
+    globalThis.Option = class {
+        constructor(text, value) {
+            this.text = text;
+            this.value = value;
+            this.classList = { add: (name) => classes.push(name) };
+            this.dataset = {};
+        }
+    };
+    const url = '/aset?open_asset=ICT-1001';
+    let attempts = 0;
+    globalThis.fetch = async (requestedUrl, { headers }) => {
+        assert.equal(requestedUrl, url);
+        assert.equal(headers['X-Asset-Dialog'], 'inventory-complaint-options');
+        assert.equal(status.attributes['aria-busy'], 'true');
+        attempts++;
+        return attempts === 1 ? { ok: false, status: 503 } : {
+            ok: true,
+            json: async () => [
+                { c_ID: 20, c_title: 'Monitor <Ujian>', m_status: 'Baru' },
+                { c_ID: 1, c_title: 'Pencetak', m_status: 'Selesai' },
+            ],
+        };
+    };
+
+    await loadAssetComplaintOptions(dialog, url);
+    assert.equal(select.disabled, true);
+    assert.equal(retry.hidden, false);
+    assert.equal(status.textContent, 'Kod aduan tidak dapat dimuatkan.');
+    assert.equal(status.attributes['aria-busy'], undefined);
+
+    await retryClick();
+    assert.equal(select.disabled, false);
+    assert.equal(status.hidden, true);
+    assert.equal(status.attributes['aria-busy'], undefined);
+    assert.deepEqual(items.map(({ text, value }) => [text, value]), [
+        ['AD-0020 — Monitor <Ujian>', 20],
+        ['AD-0001 — Pencetak', 1],
+    ]);
+    assert.deepEqual(classes, ['complaint-code-open']);
+    assert.equal(items[0].dataset.mobileComplaintLabel, 'AD-0020 · Belum selesai — Monitor <Ujian>');
+    assert.equal(select.removeAttribute.mock.calls[0].arguments[0], 'data-asset-deferred-options');
+});
 
 test('pilihan rekod penyelenggaraan mengekalkan maklumat aduan dan keadaan kosong', (t) => {
     const originalDocument = globalThis.document;

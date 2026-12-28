@@ -158,12 +158,16 @@ initPortalHeader();
 initPortalDeleteConfirmations(Swal);
 
 const refreshLiveSearch = initPortalSearch(showSystemAlert, syncAssetComplaintLabels);
+const refreshAssetList = () => {
+    document.dispatchEvent(new Event('asset-inventory-refresh'));
+    refreshLiveSearch?.();
+};
 if (document.body.classList.contains('complaint-page')) {
     initComplaintDetails();
 }
 initPortalNotifications(
-    refreshLiveSearch,
-    document.body.classList.contains('asset-page') ? refreshLiveSearch : undefined,
+    document.body.classList.contains('asset-page') ? refreshAssetList : refreshLiveSearch,
+    document.body.classList.contains('asset-page') ? refreshAssetList : undefined,
     Swal,
 );
 

@@ -204,6 +204,20 @@
     gap: 12px;
 }
 
+.report-asset-search {
+    margin-block-start: 0.75rem;
+}
+
+.report-asset-search > summary {
+    width: fit-content;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.report-asset-search .report-fields {
+    margin-block-start: 0.5rem;
+}
+
 .report-fields label {
     display: grid;
     /* Elakkan pilihan panjang melebarkan borang pada mobile device. */

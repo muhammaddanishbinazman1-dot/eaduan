@@ -989,6 +989,28 @@ class ReportControllerTest extends TestCase
         ]);
     }
 
+    public function test_complaint_age_uses_calendar_day_boundaries_and_ignores_future_or_missing_dates(): void
+    {
+        $this->travelTo('2026-11-04 12:00:00');
+        $this->createReportTables();
+        DB::table('staff')->insert([
+            'Staff_ID' => 2, 'Staff_Name' => 'Staf Semasa', 'Staff_Position' => 'Pentadbir', 'Staff_Status' => 'Aktif',
+        ]);
+        DB::table('asset')->insert(['asset_ID' => 'M1', 'asset_name' => 'Komputer', 'asset_category' => 'main']);
+
+        foreach ([
+            '2026-11-04 23:59:59', '2026-10-28 00:00:00', '2026-10-27 23:59:59',
+            '2026-10-05 00:00:00', '2026-10-04 23:59:59', '2026-11-05 00:00:00', null,
+        ] as $date) {
+            DB::table('complaint')->insert(['asset_ID' => 'M1', 'c_date' => $date]);
+        }
+
+        $this->withSession(['Staff_ID' => 2, 'last_activity' => time()])
+            ->get(route('report.index', ['section' => 'analisis']), ['X-Report-Fragment' => 'agingComplaintPanel'])
+            ->assertOk()
+            ->assertViewHas('aduanMengikutUmur', ['0–7 hari' => 2, '8–30 hari' => 2, 'Lebih 30 hari' => 1]);
+    }
+
     public function test_report_counts_complaints_by_latest_maintenance_status(): void
     {
         $this->createReportTables();
