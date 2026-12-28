@@ -101,12 +101,19 @@ class ComplaintController extends Controller
         $statusData = $request->validate(['status' => ['sometimes', 'string', 'in:all,new,processing,completed']]);
         $statusFilter = $statusData['status'] ?? 'all';
         $sortDirection = $request->query('sort') === 'desc' ? 'desc' : 'asc';
+
+        // Hanya terima "all" atau tahun yang ada dalam senarai pilihan.
+        $tahunPilihan = $complaintIndexQuery->availableYears();
+        $tahunData = $request->validate(['year' => ['sometimes', 'string', Rule::in(['all', ...$tahunPilihan])]]);
+        $tahunDipilih = $tahunData['year'] ?? 'all';
+
         // Cari halaman aduan bila pengguna datang daripada pautan notifikasi.
         $goto = (int) $request->query('goto', 0);
 
         if ($goto > 0) {
             $carian = '';
             $statusFilter = 'all';
+            $tahunDipilih = 'all';
         }
 
         // Hadkan saiz halaman kepada pilihan tetap untuk mengehadkan rekod dan sejarah yang dimuatkan.
@@ -120,6 +127,7 @@ class ComplaintController extends Controller
             $sortDirection,
             $rekodSetiapMuka,
             $goto,
+            $tahunDipilih,
         );
 
         $view = view('complaint.index', array_merge(
@@ -130,6 +138,8 @@ class ComplaintController extends Controller
                 'goto',
                 'statusFilter',
                 'sortDirection',
+                'tahunDipilih',
+                'tahunPilihan',
                 'pilihanRekodSetiapMuka',
                 'liveListRefresh',
             ),

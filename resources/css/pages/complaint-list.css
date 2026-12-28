@@ -127,7 +127,7 @@ body {
 }
 
 @media (width > 700px) {
-    .complaint-page .urus-search select:is([name="status"], [name="sort"]),
+    .complaint-page .urus-search select:is([name="status"], [name="sort"], [name="year"]),
     .complaint-page-size {
         width: 9rem;
     }

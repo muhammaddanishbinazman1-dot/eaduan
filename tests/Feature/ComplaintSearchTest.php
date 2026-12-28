@@ -738,6 +738,56 @@ class ComplaintSearchTest extends TestCase
         });
     }
 
+    public function test_complaint_year_filter_lists_new_years_and_keeps_year_in_page_links(): void
+    {
+        $this->createSearchTables();
+        $this->createSearchData();
+        $this->travelTo('2027-03-01 10:00:00');
+        // Sebelas aduan pada saat terakhir 2026 supaya sempadan tahun dan halaman kedua diuji.
+        DB::table('complaint')->insert(array_map(fn (int $id): array => [
+            'c_ID' => $id,
+            'nama' => 'Pengadu tahun',
+            'department' => 'Jabatan tahun',
+            'c_title' => 'Aduan tahun',
+            'c_description' => 'Rekod untuk penapis tahun.',
+            'c_date' => '2026-12-31 23:59:59',
+            'asset_ID' => 'ASET-CARI-UNIK',
+        ], range(101, 111)));
+        $session = ['Staff_ID' => 1, 'last_activity' => now()->timestamp];
+
+        $response = $this->withSession($session)
+            ->get(route('complaint.index', ['year' => '2026']))
+            ->assertOk()
+            ->assertSee('href="'.e(route('complaint.index', ['q' => '', 'status' => 'all', 'year' => '2026', 'page' => 2])).'"', false);
+
+        $this->assertSame([2025, 2026, 2027], $response->viewData('tahunPilihan'));
+        $this->assertSame(12, $response->viewData('complaints')->total());
+        $this->assertSame(0, $this->withSession($session)
+            ->get(route('complaint.index', ['year' => '2027']))->viewData('complaints')->total());
+        $this->assertSame(13, $this->withSession($session)
+            ->get(route('complaint.index', ['year' => 'all']))->viewData('complaints')->total());
+
+        // Pautan notifikasi mesti mengabaikan tahun yang dipilih.
+        $notification = $this->withSession($session)
+            ->get(route('complaint.index', ['goto' => 43, 'year' => '2026']))
+            ->assertOk();
+        $this->assertSame('all', $notification->viewData('tahunDipilih'));
+        $this->assertSame(13, $notification->viewData('complaints')->total());
+    }
+
+    #[TestWith(['1999'])]
+    #[TestWith(['abc'])]
+    #[TestWith([['2026']])]
+    public function test_complaint_year_filter_rejects_unlisted_values(string|array $year): void
+    {
+        $this->createSearchTables();
+        $this->createSearchData();
+
+        $this->withSession(['Staff_ID' => 1, 'last_activity' => time()])
+            ->get(route('complaint.index', ['year' => $year]))
+            ->assertSessionHasErrors('year');
+    }
+
     private function createSearchData(): void
     {
         DB::table('staff')->insert([

@@ -14,6 +14,7 @@ class ComplaintIndexQuery
         string $sortDirection,
         int $rekodSetiapMuka,
         int $goto,
+        string $tahunDipilih = 'all',
     ): LengthAwarePaginator {
         $driver = DB::connection()->getDriverName();
         $tarikhFormatSearch = $driver === 'sqlite'
@@ -74,6 +75,13 @@ class ComplaintIndexQuery
         } elseif ($statusFilter === 'completed') {
             $complaintQuery->where('m.m_status', 'Selesai');
         }
+
+        // Tapis ikut julat tarikh satu tahun. "all" memaparkan semua, termasuk aduan tanpa tarikh.
+        if ($tahunDipilih !== 'all') {
+            $complaintQuery
+                ->where('c.c_date', '>=', $tahunDipilih.'-01-01')
+                ->where('c.c_date', '<', ((int) $tahunDipilih + 1).'-01-01');
+        }
         $muka = null;
 
         // Kira baris sebelum aduan sasaran mengikut susunan nombor yang sama dengan jadual.
@@ -88,7 +96,25 @@ class ComplaintIndexQuery
             ->paginate($rekodSetiapMuka, ['*'], 'page', $muka)
             ->appends(['q' => $carian, 'status' => $statusFilter])
             ->appends($sortDirection === 'desc' ? ['sort' => 'desc'] : [])
+            ->appends($tahunDipilih !== 'all' ? ['year' => $tahunDipilih] : [])
             ->appends($rekodSetiapMuka !== 10 ? ['per_page' => $rekodSetiapMuka] : []);
 
+    }
+
+    /**
+     * Senarai tahun dari aduan terawal hingga tahun semasa.
+     * Tahun baharu ditambah sendiri apabila kalendar bertukar.
+     *
+     * @return list<int>
+     */
+    public function availableYears(): array
+    {
+        $tahunSemasa = now()->year;
+        $tarikhTerlama = DB::table('complaint')->min('c_date');
+        $tahunPertama = $tarikhTerlama !== null
+            ? min((int) date('Y', strtotime($tarikhTerlama)), $tahunSemasa)
+            : $tahunSemasa;
+
+        return range($tahunPertama, $tahunSemasa);
     }
 }

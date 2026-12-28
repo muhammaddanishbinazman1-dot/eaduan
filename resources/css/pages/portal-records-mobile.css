@@ -81,7 +81,7 @@
     }
 
     .portal-records-mobile:is(.complaint-page, .asset-page) .urus-search[data-auto-submit-search]
-    > :is(select[name="status"], .auto-search-status, .asset-search-status) {
+     > :is(select[name="status"], select[name="year"], .auto-search-status, .asset-search-status) {
         grid-column: 1 / -1;
     }
 

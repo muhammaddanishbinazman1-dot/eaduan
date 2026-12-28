@@ -101,6 +101,13 @@
                             <option value="asc" @selected($sortDirection === 'asc')>Menaik</option>
                             <option value="desc" @selected($sortDirection === 'desc')>Menurun</option>
                         </select>
+                           {{-- Penapis tahun: senarai dijana oleh backend, hantar automatik bila ditukar. --}}
+                        <select name="year" aria-label="Tapis mengikut tahun" data-auto-submit-filter>
+                            <option value="all" @selected($tahunDipilih === 'all')>Semua tahun</option>
+                            @foreach ($tahunPilihan as $tahun)
+                                <option value="{{ $tahun }}" @selected($tahunDipilih === (string) $tahun)>{{ $tahun }}</option>
+                            @endforeach
+                        </select>
                         <p id="complaintSearchStatus" class="auto-search-status" role="status" aria-live="polite"></p>
                     </form>
 
