@@ -214,12 +214,14 @@
 
                         {{-- Penapis tahun aset diterima, untuk tab inventori sahaja. --}}
                         @if (! $isMaintenanceOverview)
+                            @fragment('assetYearOptions')
                             <select name="year" aria-label="Tapis mengikut tahun aset diterima" data-auto-submit-filter>
                                 <option value="all" @selected($tahunDipilih === 'all')>Semua tahun</option>
                                 @foreach ($tahunPilihan as $tahun)
-                                    <option value="{{ $tahun }}" @selected($tahunDipilih === (string) $tahun)>{{ $tahun }}</option>
+                                    <option id="assetYearCount-{{ $tahun }}" data-live-search-value value="{{ $tahun }}" @selected($tahunDipilih === (string) $tahun)>{{ $tahun }} ({{ $jumlahAsetMengikutTahun[$tahun] ?? 0 }})</option>
                                 @endforeach
                             </select>
+                            @endfragment
                         @endif
 
                         @if (! $isMaintenanceOverview)

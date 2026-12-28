@@ -359,6 +359,11 @@ class AssetController extends Controller
         $assetStatuses = self::ASSET_STATUSES;
         $networkHardwareStatuses = self::NETWORK_HARDWARE_STATUSES;
 
+        // Kiraan ini untuk pilihan tahun, bukan kad ringkasan.
+        $jumlahAsetMengikutTahun = $isMaintenanceOverview
+            ? []
+            : $assetIndexQuery->yearlyCounts(AssetOperations::ASSET_CATEGORY_DATABASE_VALUES);
+
         // Pautan lama masih membuka kedua-dua senarai. Tab baharu hanya memuatkan jenis terpilih.
         $maintenanceGroups = $isMaintenanceOverview
             ? $maintenanceOverviewQuery->get(
@@ -400,6 +405,7 @@ class AssetController extends Controller
                 'sortDirection',
                 'tahunDipilih',
                 'tahunPilihan',
+                'jumlahAsetMengikutTahun',
                 'pageSizes',
                 'pageSize',
                 'listOptions',
@@ -408,7 +414,7 @@ class AssetController extends Controller
                 'networkHardwareStatuses',
                 'liveListRefresh'
             ),
-            $assetIndexQuery->summary(AssetOperations::ASSET_CATEGORY_DATABASE_VALUES),
+            $assetIndexQuery->summary(AssetOperations::ASSET_CATEGORY_DATABASE_VALUES, $tahunDipilih),
             $liveListRefresh ? [] : $notificationPanelQuery->forStaff($staffId)
         ))->with('categories', array_diff_key(self::ASSET_CATEGORIES, ['maintenance' => true]))
             ->with('editAssetId', $editAssetId);

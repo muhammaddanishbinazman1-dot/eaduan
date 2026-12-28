@@ -90,6 +90,10 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
         }
 
         const sortField = Array.from(filters).find((filter) => filter.name === 'sort');
+        const assetYearField = resultsContainer.id === 'assetResults'
+            ? Array.from(filters).find((filter) => filter.name === 'year')
+            : undefined;
+        let appliedAssetYear = assetYearField?.value;
         // Cari pilihan saiz halaman dalam hasil semasa kerana elemen ini boleh diganti.
         const getPageSizeField = () => resultsContainer.querySelector?.('select[name="per_page"]');
         let appliedSort = sortField?.value;
@@ -218,6 +222,15 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                 }
 
                 const serverMarkup = updatedResults.innerHTML;
+                if (background || resultsContainer.id === 'assetResults') {
+                    // Kiraan kategori dan tahun juga perlu berubah selepas penapisan biasa.
+                    document.querySelectorAll('[data-live-search-value]').forEach((value) => {
+                        const updatedValue = responseDocument.getElementById(value.id);
+                        if (updatedValue) {
+                            value.textContent = updatedValue.textContent;
+                        }
+                    });
+                }
                 if (background) {
                     // Bandingkan label dalam paparan yang sama supaya Reverb tidak menggantikan senarai yang serupa.
                     prepareLiveResults?.(updatedResults);
@@ -246,13 +259,6 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                         }
                         window.history.replaceState(window.history.state, '', currentUrl);
                     }
-                    // Salin nilai ringkasan tanpa menggantikan kawalan kategori aset.
-                    document.querySelectorAll('[data-live-search-value]').forEach((value) => {
-                        const updatedValue = responseDocument.getElementById(value.id);
-                        if (updatedValue) {
-                            value.textContent = updatedValue.textContent;
-                        }
-                    });
                     return;
                 }
                 // Simpan tapisan yang benar-benar dipaparkan sebelum menerima perubahan seterusnya.
@@ -262,6 +268,9 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                     sortField.value = appliedSort;
                 }
                 appliedPageSize = getPageSizeField()?.value;
+                if (assetYearField) {
+                    appliedAssetYear = targetUrl.searchParams.get('year') ?? 'all';
+                }
                 syncCategoryTabSearch(targetUrl.searchParams.get('q') || '');
                 window.history.replaceState(window.history.state, '', targetUrl);
                 if (searchStatus) {
@@ -281,6 +290,10 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                 // Kekalkan pilihan sepadan dengan hasil terakhir apabila permintaan semasa gagal.
                 if (sortField) {
                     sortField.value = appliedSort;
+                }
+                if (assetYearField) {
+                    assetYearField.value = appliedAssetYear;
+                    assetYearField.dispatchEvent(new Event('asset-year-sync'));
                 }
                 const pageSize = getPageSizeField();
                 if (pageSize && appliedPageSize !== undefined) {

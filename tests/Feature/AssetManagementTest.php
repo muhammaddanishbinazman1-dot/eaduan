@@ -7126,6 +7126,72 @@ class AssetManagementTest extends TestCase
         $this->assertDatabaseHas('maintenance', ['asset_ID' => 'ICT-1001', 'm_status' => 'Baru']);
     }
 
+    public function test_asset_year_counts_and_category_counts_follow_the_selected_year(): void
+    {
+        $this->travelTo('2026-12-28');
+        $this->createAssetTables();
+        $this->createManager();
+
+        foreach (['M-1', 'M-2', 'M-3'] as $id) {
+            $this->createCategorizedAsset($id);
+        }
+
+        $this->createCategorizedAsset('N-1', 'network');
+        $this->createCategorizedAsset('L-1', 'license');
+        $this->createCategorizedAsset('OLD-DELETED');
+
+        DB::table('asset')
+            ->where('asset_ID', 'OLD-DELETED')
+            ->update(['asset_status' => 'Dipadam']);
+
+        $this->createCategorizedAsset('NEW-MAIN');
+
+        DB::table('asset')
+            ->where('asset_ID', 'NEW-MAIN')
+            ->update(['date_received' => '2026-01-01']);
+
+        $response = $this->withSession($this->managerSession())
+            ->get(route('asset.index', ['year' => '2025']), [
+                'X-Requested-With' => 'XMLHttpRequest',
+            ]);
+
+        $response->assertOk()
+            ->assertViewHas('jumlahAsetMengikutKategori', [
+                'main' => 3,
+                'network' => 1,
+                'server' => 0,
+                'license' => 1,
+            ])
+            ->assertViewHas(
+                'jumlahAsetMengikutTahun',
+                fn (array $counts): bool => (int) $counts[2025] === 5
+                    && (int) $counts[2026] === 1
+            )
+            ->assertSee('>2025 (5)</option>', false)
+            ->assertSee(
+                'id="assetCategoryCount-main" class="asset-tab-count" data-live-search-value>(3)',
+                false
+            );
+
+        $this->withSession($this->managerSession())
+            ->get(route('asset.index'))
+            ->assertViewHas('jumlahAsetMengikutKategori', [
+                'main' => 4,
+                'network' => 1,
+                'server' => 0,
+                'license' => 1,
+            ]);
+
+        $this->withSession($this->managerSession())
+            ->get(route('asset.index', ['year' => '2025']), [
+                'X-Requested-With' => 'XMLHttpRequest',
+                'X-Portal-Live-Refresh' => '1',
+            ])
+            ->assertOk()
+            ->assertSee('id="assetYearCount-2025"', false)
+            ->assertSee('id="assetCategoryCount-main"', false);
+    }
+
     public function test_asset_year_options_start_at_oldest_asset_and_include_new_year(): void
     {
         $this->travelTo('2026-12-31 12:00:00');

@@ -433,6 +433,47 @@ test('list filters roll back only the latest failed request and preserve page-si
     assert.equal(document.activeElement, sort);
 });
 
+test('asset year updates category counts and rolls back after a failed request', async (t) => {
+    const globals = { document: globalThis.document, window: globalThis.window, fetch: globalThis.fetch, FormData: globalThis.FormData, DOMParser: globalThis.DOMParser };
+    t.after(() => Object.assign(globalThis, globals));
+    t.mock.method(console, 'error', () => {});
+
+    let change;
+    const year = { name: 'year', value: 'all', addEventListener: (_, fn) => { change = fn; }, dispatchEvent: (event) => { year.lastEvent = event.type; } };
+    const count = { id: 'assetCategoryCount-main', textContent: '(11)' };
+    const results = { id: 'assetResults', innerHTML: '', querySelector: () => null };
+    const form = {
+        id: 'asset-list-search', action: 'http://localhost/aset', dataset: {}, querySelector: () => null,
+        querySelectorAll: () => [year], addEventListener() {},
+    };
+    globalThis.document = {
+        body: {}, activeElement: {}, addEventListener() {},
+        querySelectorAll: (selector) => selector === '[data-auto-submit-search]' ? [form] : selector === '[data-live-search-value]' ? [count] : [],
+        getElementById: () => results,
+    };
+    globalThis.window = { location: { origin: 'http://localhost' }, clearTimeout() {}, history: { replaceState() {} } };
+    globalThis.FormData = class { forEach(callback) { callback(year.value, 'year'); } };
+    globalThis.DOMParser = class {
+        parseFromString() { return { getElementById: (id) => id === 'assetResults' ? { innerHTML: 'updated' } : id === count.id ? { textContent: '(3)' } : null }; }
+    };
+    let fails = false;
+    globalThis.fetch = async () => fails ? { ok: false, status: 500 } : { ok: true, text: async () => '' };
+    initPortalSearch(async () => {});
+
+    year.value = '2025';
+    change();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(count.textContent, '(3)');
+
+    fails = true;
+    year.value = '2026';
+    change();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(year.value, '2025');
+    assert.equal(year.lastEvent, 'asset-year-sync');
+    assert.equal(count.textContent, '(3)');
+});
+
 test('pagination arrows update results and history while preserving the search query', async (t) => {
     const originals = {
         document: globalThis.document,

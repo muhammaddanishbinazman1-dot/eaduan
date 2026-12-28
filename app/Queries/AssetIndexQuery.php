@@ -29,12 +29,18 @@ class AssetIndexQuery
     }
 
     /** Kira bilangan aset dan jumlah kos yang digunakan dalam kad box ringkasan. */
-    public function summary(array $categoryValues): array
+    public function summary(array $categoryValues, string $tahunDipilih = 'all'): array
     {
         $jumlahAsetMengikutNilaiKategori = AssetVisibility::withoutDeleted(DB::table('asset'))
             ->select('asset_category')
             ->selectRaw('COUNT(*) as total')
             ->whereIn('asset_category', array_merge(...array_values($categoryValues)))
+            ->when($tahunDipilih !== 'all', function (Builder $query) use ($tahunDipilih): void {
+
+                // Kiraan tab mengikut tahun, tetapi kad ringkasan kekal seperti biasa.
+                $query->where('date_received', '>=', $tahunDipilih.'-01-01')
+                    ->where('date_received', '<', ((int) $tahunDipilih + 1).'-01-01');
+            })
             ->groupBy('asset_category')
             ->pluck('total', 'asset_category');
         $jumlahAsetMengikutKategori = [];
@@ -71,6 +77,18 @@ class AssetIndexQuery
             'jumlahLanggananLesen',
             'jumlahKosLesenPerisian'
         );
+    }
+
+    /** Kira aset setiap tahun bagi semua kategori inventori, termasuk lesen. */
+    public function yearlyCounts(array $categoryValues): array
+    {
+        return AssetVisibility::withoutDeleted(DB::table('asset'))
+            ->whereIn('asset_category', array_merge(...array_values($categoryValues)))
+            ->whereNotNull('date_received')
+            ->selectRaw('SUBSTR(date_received, 1, 4) as tahun, COUNT(*) as jumlah')
+            ->groupByRaw('SUBSTR(date_received, 1, 4)')
+            ->pluck('jumlah', 'tahun')
+            ->all();
     }
 
     /**

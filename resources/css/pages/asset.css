@@ -70,6 +70,94 @@
     font-size: 13px;
 }
 
+/* Papar empat pilihan tahun dan benarkan pilihan lain ditatal. */
+.asset-page .asset-year-picker {
+    position: relative;
+    flex: 0 0 9rem;
+    min-width: 0;
+    color: #000;
+    font-family: Arial, sans-serif;
+    font-size: 13px;
+}
+
+.asset-page .asset-year-picker summary {
+    box-sizing: border-box;
+    position: relative;
+    min-height: 44px;
+    padding: 12px;
+    padding-inline-end: 32px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    cursor: pointer;
+    font-size: 13px;
+    list-style: none;
+}
+
+.asset-page .asset-year-picker summary:is(:hover, :focus) {
+    outline: 2px solid #000;
+    outline-offset: -2px;
+}
+
+.asset-page .asset-year-picker summary::-webkit-details-marker {
+    display: none;
+}
+
+.asset-page .asset-year-picker summary::after {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: 15px;
+    width: 7px;
+    height: 7px;
+    border: solid #000;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-75%) rotate(45deg);
+    content: '';
+}
+
+.asset-page .asset-year-options {
+    position: absolute;
+    z-index: 20;
+    inset-inline: 0;
+    top: 100%;
+    max-height: calc(10rem + 2px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: #fff;
+    border: 1px solid var(--line);
+}
+
+.asset-page .asset-year-options button {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    height: 2.5rem;
+    padding: 0 12px;
+    border: 0;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.asset-page .asset-year-options button:hover,
+.asset-page .asset-year-options button:focus-visible,
+.asset-page .asset-year-options button[aria-pressed="true"] {
+    background: #e7eef8;
+}
+
+@media (max-width: 700px) {
+    .portal-records-mobile.asset-page .asset-year-picker {
+        grid-column: 1 / -1;
+        font-size: 1rem;
+    }
+
+    .portal-records-mobile.asset-page .asset-year-picker summary {
+        font-size: 1rem;
+    }
+}
+
 /* Tab kategori aset. */
 .asset-tabs {
     justify-content: center;
