@@ -182,7 +182,9 @@
                                             <div class="dashboard-desktop-label"><dt>Bil.</dt><dd>{{ $assetRowNumber }}</dd></div>
                                         @endif
                                         <div><dt>ID aset</dt><dd>{{ $asset->asset_ID }}</dd></div>
-                                        <div class="dashboard-desktop-label"><dt>Nama aset</dt><dd>{{ $asset->asset_name }}</dd></div>
+                                        @if ($category !== 'server')
+                                            <div class="dashboard-desktop-label"><dt>Nama aset</dt><dd>{{ $asset->asset_name }}</dd></div>
+                                        @endif
                                         <div><dt>Nama pemilik aset</dt><dd>{{ $asset->asset_owner ?: '—' }}</dd></div>
                                         <div><dt>Unit bahagian</dt><dd>{{ $asset->asset_sub_unit ?: '—' }}</dd></div>
                                         {{-- Jenis umum hanya membezakan aset dalam kategori Perkakasan dan Aksesori. --}}
@@ -190,17 +192,17 @@
                                             <div><dt>Jenis</dt><dd>{{ $asset->asset_type ?: '—' }}</dd></div>
                                             <div><dt>Jenama</dt><dd>{{ $asset->brand ?: '—' }}</dd></div>
                                         @endif
-                                        <div><dt>Kos asal</dt><dd>{{ $asset->asset_cost !== null ? 'RM '.number_format((float) $asset->asset_cost, 2) : '—' }}</dd></div>
+                                        @php($kosAsal = $asset->asset_cost ?? ($category === 'network' ? $asset->hardware_price : null))
+                                        <div><dt>Kos asal</dt><dd>{{ $kosAsal !== null ? 'RM '.number_format((float) $kosAsal, 2) : '—' }}</dd></div>
                                         @if ($category === 'network')
                                             <div><dt>ID rangkaian</dt><dd>{{ $asset->network_ID ?? '—' }}</dd></div>
                                             <div><dt>Alamat IP</dt><dd>{{ $asset->ip_address ?: '—' }}</dd></div>
                                             <div><dt>Jenis perkakasan</dt><dd>{{ $asset->hardware_type ?: '—' }}</dd></div>
                                             <div><dt>Jenama perkakasan/rangkaian</dt><dd>{{ $asset->brand ?: '—' }}</dd></div>
                                             <div><dt>Status perkakasan</dt><dd>{{ $asset->display_status ?? '—' }}</dd></div>
-                                            <div><dt>Kos rangkaian</dt><dd>{{ ($asset->hardware_price ?? $asset->asset_cost) !== null ? 'RM '.number_format((float) ($asset->hardware_price ?? $asset->asset_cost), 2) : '—' }}</dd></div>
                                         @elseif ($category === 'server')
                                             <div><dt>ID pelayan</dt><dd>{{ $asset->server_ID ?? '—' }}</dd></div>
-                                            <div><dt>Nama pelayan</dt><dd>{{ $asset->server_name ?: '—' }}</dd></div>
+                                            <div><dt>Nama pelayan</dt><dd>{{ $asset->server_name ?: ($asset->asset_name ?: '—') }}</dd></div>
                                             <div><dt>Status pelayan</dt><dd>{{ $asset->display_status ?? '—' }}</dd></div>
                                             <div><dt>Sistem operasi</dt><dd>{{ $asset->server_os ?: '—' }}</dd></div>
                                             <div><dt>Prestasi pelayan</dt><dd>{{ $asset->server_performance ?: '—' }}</dd></div>

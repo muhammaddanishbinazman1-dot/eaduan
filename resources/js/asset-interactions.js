@@ -2,6 +2,81 @@
 
 import { scheduleSubmitRecovery } from './submit-recovery.js';
 
+// Hadkan paparan pilihan tahun tanpa membuang tahun lama.
+export function initAssetYearPicker(yearSelect) {
+    if (!yearSelect) {
+        return;
+    }
+
+    const picker = document.createElement('details');
+    const heading = document.createElement('summary');
+    const list = document.createElement('div');
+    picker.className = 'asset-year-picker';
+    list.className = 'asset-year-options';
+    list.setAttribute('aria-label', 'Pilihan tahun aset diterima');
+
+    function syncYearPicker() {
+        const options = Array.from(yearSelect.options);
+        if (list.children.length !== options.length
+            || options.some((option, index) => list.children[index].dataset.year !== option.value)) {
+            list.replaceChildren(...options.map((option) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.dataset.year = option.value;
+                button.addEventListener('click', () => {
+                    picker.open = false;
+                    heading.focus({ preventScroll: true });
+                    if (yearSelect.value !== option.value) {
+                        yearSelect.value = option.value;
+                        syncYearPicker();
+                        yearSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                });
+                return button;
+            }));
+        }
+        heading.textContent = options[yearSelect.selectedIndex]?.textContent.trim() ?? 'Semua tahun';
+        heading.setAttribute('aria-label', `Tapis mengikut tahun aset diterima: ${heading.textContent}`);
+        Array.from(list.children).forEach((button, index) => {
+            button.textContent = options[index].textContent.trim();
+            button.setAttribute('aria-pressed', String(options[index].selected));
+        });
+    }
+
+    picker.append(heading, list);
+    yearSelect.after(picker);
+    yearSelect.hidden = true;
+    yearSelect.addEventListener('change', syncYearPicker);
+    yearSelect.addEventListener('asset-year-sync', syncYearPicker);
+    new MutationObserver(syncYearPicker).observe(yearSelect, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+    });
+
+    picker.addEventListener('toggle', () => {
+        if (picker.open) {
+            const selected = list.children[yearSelect.selectedIndex];
+            if (selected) {
+                list.scrollTop = selected.offsetTop;
+            }
+        }
+    });
+    picker.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && picker.open) {
+            event.preventDefault();
+            picker.open = false;
+            heading.focus({ preventScroll: true });
+        }
+    });
+    document.addEventListener('click', (event) => {
+        if (!picker.contains(event.target)) {
+            picker.open = false;
+        }
+    });
+    syncYearPicker();
+}
+
 // Samakan pilihan default senarai supaya URL yang setara dianggap halaman yang sama.
 function normalizeAssetListPositionUrl(value, origin) {
     const url = new URL(value, origin);

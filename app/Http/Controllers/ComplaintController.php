@@ -104,7 +104,13 @@ class ComplaintController extends Controller
 
         // Hanya terima "all" atau tahun yang ada dalam senarai pilihan.
         $tahunPilihan = $complaintIndexQuery->availableYears();
-        $tahunData = $request->validate(['year' => ['sometimes', 'string', Rule::in(['all', ...$tahunPilihan])]]);
+        $tahunDiminta = $request->query('year');
+        if ($liveListRefresh && is_string($tahunDiminta) && preg_match('/^\d{4}$/D', $tahunDiminta)
+            && (int) $tahunDiminta < $tahunPilihan[0]) {
+            $tahunData = ['year' => 'all'];
+        } else {
+            $tahunData = $request->validate(['year' => ['sometimes', 'string', Rule::in(['all', ...$tahunPilihan])]]);
+        }
         $tahunDipilih = $tahunData['year'] ?? 'all';
 
         // Cari halaman aduan bila pengguna datang daripada pautan notifikasi.

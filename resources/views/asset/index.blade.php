@@ -215,7 +215,7 @@
                         {{-- Penapis tahun aset diterima, untuk tab inventori sahaja. --}}
                         @if (! $isMaintenanceOverview)
                             @fragment('assetYearOptions')
-                            <select name="year" aria-label="Tapis mengikut tahun aset diterima" data-auto-submit-filter>
+                            <select id="asset-year-filter" name="year" aria-label="Tapis mengikut tahun aset diterima" data-auto-submit-filter>
                                 <option value="all" @selected($tahunDipilih === 'all')>Semua tahun</option>
                                 @foreach ($tahunPilihan as $tahun)
                                     <option id="assetYearCount-{{ $tahun }}" data-live-search-value value="{{ $tahun }}" @selected($tahunDipilih === (string) $tahun)>{{ $tahun }} ({{ $jumlahAsetMengikutTahun[$tahun] ?? 0 }})</option>
@@ -286,7 +286,7 @@
                                         <th>Nama:</th>
                                         <th>Jenama Perkakasan/Rangkaian:</th>
                                         <th>Alamat IP:</th>
-                                        <th>Kos Aset:</th>
+                                        <th>Kos Asal:</th>
                                         <th>Jumlah Kos Penyelenggaraan:</th>
                                         <th>Status Perkakasan:</th>
                                     @elseif ($category === 'license')
@@ -380,7 +380,7 @@
                                             <td role="cell" data-label="Nama aset" data-card-field="title">{{ $asset->asset_name }}</td>
                                             <td role="cell" data-label="Jenama">{{ $asset->brand ?? '—' }}</td>
                                             <td role="cell" data-label="Alamat IP">{{ $asset->ip_address ?? '—' }}</td>
-                                            <td role="cell" data-label="Kos aset">{{ $asset->asset_cost !== null ? 'RM '.number_format((float) $asset->asset_cost, 2) : '—' }}</td>
+                                            <td role="cell" data-label="Kos asal">{{ $asset->asset_cost !== null ? 'RM '.number_format((float) $asset->asset_cost, 2) : '—' }}</td>
                                             <td role="cell" data-label="Jumlah kos penyelenggaraan">{{ $asset->maintenance_cost !== null ? 'RM '.number_format((float) $asset->maintenance_cost, 2) : '—' }}</td>
                                             <td role="cell" data-label="Status perkakasan" data-card-field="status">
                                                 @include('asset.status-badge', ['labelStatus' => $asset->display_status ?? '—'])

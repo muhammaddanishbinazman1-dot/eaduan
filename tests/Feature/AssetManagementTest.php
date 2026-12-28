@@ -713,13 +713,57 @@ class AssetManagementTest extends TestCase
 
         $response->assertOk();
         $response->assertSeeText('Jenama Perkakasan/Rangkaian:');
-        $response->assertSeeText('Kos Aset:');
+        $response->assertSee('<th>Kos Asal:</th>', false);
+        $response->assertSee('data-label="Kos asal">RM 2,500.00</td>', false);
+        $response->assertDontSee('data-label="Kos aset"', false);
         $response->assertSeeText('Jumlah Kos Penyelenggaraan:');
         $response->assertSeeText('Status Perkakasan:');
         $response->assertSeeText('Cisco');
         $response->assertSeeText('RM 2,500.00');
         $response->assertSeeText('RM 475.50');
         $response->assertDontSeeText('Status:');
+    }
+
+    #[TestWith([2500, 2500, 'RM 2,500.00'])]
+    #[TestWith([0, 2500, 'RM 0.00'])]
+    #[TestWith([null, 1600, 'RM 1,600.00'])]
+    #[TestWith([null, null, '—'])]
+    public function test_network_details_show_one_original_cost(?int $assetCost, ?int $hardwarePrice, string $displayCost): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+        $this->createCategorizedAsset('ICT-NET-COST', 'network');
+        DB::table('asset')->where('asset_ID', 'ICT-NET-COST')->update(['asset_cost' => $assetCost]);
+        DB::table('network')->insert(['asset_ID' => 'ICT-NET-COST', 'hardware_price' => $hardwarePrice]);
+
+        $url = route('asset.index', ['category' => 'network', 'open_asset' => 'ICT-NET-COST']);
+        foreach ([[], ['X-Asset-Dialog' => 'inventory']] as $headers) {
+            $response = $this->withSession($this->managerSession())->get($url, $headers);
+            $response->assertOk()
+                ->assertSee('<dt>Kos asal</dt><dd>'.$displayCost.'</dd>', false)
+                ->assertDontSee('<dt>Kos rangkaian</dt>', false);
+            $this->assertSame(1, substr_count($response->getContent(), '<dt>Kos asal</dt>'));
+        }
+    }
+
+    #[TestWith(['Pelayan Utama', 'Pelayan Utama'])]
+    #[TestWith([null, 'Aset ICT-SERVER-NAME'])]
+    public function test_server_details_show_one_labelled_name(?string $serverName, string $displayName): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+        $this->createCategorizedAsset('ICT-SERVER-NAME', 'server');
+        DB::table('servers')->insert(['asset_ID' => 'ICT-SERVER-NAME', 'server_name' => $serverName]);
+
+        $url = route('asset.index', ['category' => 'server', 'open_asset' => 'ICT-SERVER-NAME']);
+        foreach ([[], ['X-Asset-Dialog' => 'inventory']] as $headers) {
+            $response = $this->withSession($this->managerSession())->get($url, $headers);
+            $response->assertOk()
+                ->assertSee('<dt>Nama pelayan</dt><dd>'.$displayName.'</dd>', false)
+                ->assertDontSee('<dt>Nama aset</dt>', false)
+                ->assertSee('data-asset-name="Aset ICT-SERVER-NAME"', false);
+            $this->assertSame(1, substr_count($response->getContent(), '<dt>Nama pelayan</dt>'));
+        }
     }
 
     public function test_asset_list_displays_ten_records_per_page_and_pagination_position(): void

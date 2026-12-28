@@ -439,7 +439,7 @@ test('asset year updates category counts and rolls back after a failed request',
     t.mock.method(console, 'error', () => {});
 
     let change;
-    const year = { name: 'year', value: 'all', addEventListener: (_, fn) => { change = fn; }, dispatchEvent: (event) => { year.lastEvent = event.type; } };
+    const year = { id: 'asset-year-filter', name: 'year', value: 'all', addEventListener: (_, fn) => { change = fn; }, dispatchEvent: (event) => { year.lastEvent = event.type; } };
     const count = { id: 'assetCategoryCount-main', textContent: '(11)' };
     const results = { id: 'assetResults', innerHTML: '', querySelector: () => null };
     const form = {
@@ -454,7 +454,7 @@ test('asset year updates category counts and rolls back after a failed request',
     globalThis.window = { location: { origin: 'http://localhost' }, clearTimeout() {}, history: { replaceState() {} } };
     globalThis.FormData = class { forEach(callback) { callback(year.value, 'year'); } };
     globalThis.DOMParser = class {
-        parseFromString() { return { getElementById: (id) => id === 'assetResults' ? { innerHTML: 'updated' } : id === count.id ? { textContent: '(3)' } : null }; }
+        parseFromString() { return { getElementById: (id) => id === 'assetResults' ? { innerHTML: 'updated' } : id === year.id ? { value: '2025' } : id === count.id ? { textContent: '(3)' } : null }; }
     };
     let fails = false;
     globalThis.fetch = async () => fails ? { ok: false, status: 500 } : { ok: true, text: async () => '' };
@@ -472,6 +472,174 @@ test('asset year updates category counts and rolls back after a failed request',
     assert.equal(year.value, '2025');
     assert.equal(year.lastEvent, 'asset-year-sync');
     assert.equal(count.textContent, '(3)');
+});
+
+for (const resultId of ['assetResults', 'complaintResults']) {
+    test(`${resultId} keeps the last successful year and status after a failed request`, async (t) => {
+        const globals = { document: globalThis.document, window: globalThis.window, fetch: globalThis.fetch, FormData: globalThis.FormData, DOMParser: globalThis.DOMParser };
+        t.after(() => Object.assign(globalThis, globals));
+        t.mock.method(console, 'error', () => {});
+
+        const changes = {};
+        const year = { id: `${resultId === 'assetResults' ? 'asset' : 'complaint'}-year-filter`, name: 'year', value: '2024', innerHTML: 'old options', addEventListener: (_, fn) => { changes.year = fn; }, dispatchEvent() {} };
+        const status = { name: 'status', value: 'all', addEventListener: (_, fn) => { changes.status = fn; } };
+        const tab = { href: 'http://localhost/aset?category=network&year=2024' };
+        const results = { id: resultId, innerHTML: 'old results', querySelector: () => null };
+        const form = {
+            id: 'filters', action: 'http://localhost/aset', dataset: { resultsTarget: resultId },
+            querySelector: () => null, querySelectorAll: () => [year, status], addEventListener() {},
+        };
+        globalThis.document = {
+            body: {}, activeElement: {}, addEventListener() {},
+            querySelectorAll: (selector) => selector === '[data-auto-submit-search]' ? [form] : selector === '[data-asset-category-tab]' && resultId === 'assetResults' ? [tab] : [],
+            getElementById: () => results,
+        };
+        const history = [];
+        globalThis.window = {
+            location: new URL('http://localhost/aset?year=2024'),
+            clearTimeout() {}, history: { replaceState: (_, __, url) => history.push(new URL(url)) },
+        };
+        globalThis.FormData = class { forEach(fn) { fn(year.value, 'year'); fn(status.value, 'status'); } };
+        const requests = [];
+        globalThis.fetch = (_, { signal }) => new Promise((resolve) => requests.push({ signal, resolve }));
+        let responseDocument;
+        globalThis.DOMParser = class { parseFromString() { return responseDocument; } };
+        const alerts = [];
+        initPortalSearch(async ({ title }) => { alerts.push(title); });
+        const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+        year.value = '2025';
+        status.value = resultId === 'assetResults' ? 'Baik' : 'completed';
+        changes.year();
+        responseDocument = { getElementById: (id) => id === resultId ? { innerHTML: '2025 results' } : id === year.id ? { innerHTML: '2025 options', value: '2025' } : null };
+        requests[0].resolve({ ok: true, text: async () => '' });
+        await flush();
+        assert.equal(results.innerHTML, '2025 results');
+        if (resultId === 'assetResults') {
+            assert.equal(new URL(tab.href, 'http://localhost').searchParams.get('year'), '2025');
+        }
+
+        year.value = '2026';
+        changes.year();
+        status.value = resultId === 'assetResults' ? 'Bermasalah' : 'new';
+        changes.status();
+        assert.equal(requests[1].signal.aborted, true);
+        requests[1].resolve({ ok: false, status: 503 });
+        requests[2].resolve({ ok: false, status: 503 });
+        await flush();
+        assert.equal(year.value, '2025');
+        assert.equal(status.value, resultId === 'assetResults' ? 'Baik' : 'completed');
+        assert.equal(results.innerHTML, '2025 results');
+        assert.equal(history.length, 1);
+        assert.deepEqual(alerts, ['Carian gagal']);
+
+        year.value = '2024';
+        changes.year();
+        responseDocument = { getElementById: (id) => id === resultId ? { innerHTML: 'all-year results' } : id === year.id ? { innerHTML: 'new options', value: 'all' } : null };
+        requests[3].resolve({ ok: true, text: async () => '' });
+        await flush();
+        assert.equal(year.value, 'all');
+        assert.equal(results.innerHTML, 'all-year results');
+        assert.equal(history[1].searchParams.has('year'), false);
+        if (resultId === 'assetResults') {
+            assert.equal(new URL(tab.href, 'http://localhost').searchParams.has('year'), false);
+        }
+    });
+
+    test(`${resultId} synchronizes year options after a live refresh`, async (t) => {
+        const globals = { document: globalThis.document, window: globalThis.window, fetch: globalThis.fetch, DOMParser: globalThis.DOMParser };
+        t.after(() => Object.assign(globalThis, globals));
+        const year = { id: `${resultId === 'assetResults' ? 'asset' : 'complaint'}-year-filter`, name: 'year', value: '2024', innerHTML: '2024 options', addEventListener() {}, dispatchEvent(event) { this.lastEvent = event.type; } };
+        const tab = { href: 'http://localhost/aset?category=network&year=2024' };
+        const results = { id: resultId, innerHTML: 'old results', dataset: { liveCategory: 'main', livePage: '1' }, querySelector: () => null, contains: () => false, addEventListener() {} };
+        const form = {
+            id: 'filters', dataset: { resultsTarget: resultId }, hasAttribute: (name) => name === 'data-live-search',
+            querySelector: () => null, querySelectorAll: () => [year], contains: () => false, addEventListener() {},
+        };
+        globalThis.document = {
+            visibilityState: 'visible', activeElement: null, body: {}, querySelector: () => null, addEventListener() {},
+            querySelectorAll: (selector) => selector === '[data-auto-submit-search]' ? [form] : selector === '[data-asset-category-tab]' && resultId === 'assetResults' ? [tab] : [],
+            getElementById: () => results,
+        };
+        const timers = [];
+        const history = [];
+        globalThis.window = {
+            location: new URL('http://localhost/aset?year=2024&status=all'),
+            setTimeout: (callback) => { timers.push(callback); return timers.length; },
+            history: { replaceState: (_, __, url) => { history.push(new URL(url)); window.location = new URL(url); } },
+        };
+        let responseDocument;
+        globalThis.DOMParser = class { parseFromString() { return responseDocument; } };
+        globalThis.fetch = async () => ({ ok: true, text: async () => '' });
+        const refresh = initPortalSearch(() => assert.fail('Live refresh must not show an alert'));
+        const respond = async (options) => {
+            responseDocument = { getElementById: (id) => id === resultId
+                ? { innerHTML: 'all-year results', dataset: { livePage: '1', liveLastPage: '1' } }
+                : id === year.id ? { innerHTML: options, value: 'all' } : null };
+            refresh();
+            timers.shift()();
+            await new Promise((resolve) => setImmediate(resolve));
+        };
+
+        await respond('2025 and 2026 options');
+        assert.equal(results.innerHTML, 'all-year results');
+        assert.equal(year.value, 'all');
+        assert.equal(year.innerHTML, '2025 and 2026 options');
+        assert.equal(history[0].searchParams.has('year'), false);
+        assert.equal(history[0].searchParams.get('status'), 'all');
+        if (resultId === 'assetResults') {
+            assert.equal(new URL(tab.href, 'http://localhost').searchParams.has('year'), false);
+            assert.equal(year.lastEvent, 'asset-year-sync');
+        }
+
+        await respond('2025, 2026 and 2027 options');
+        assert.equal(year.innerHTML, '2025, 2026 and 2027 options');
+        assert.equal(history.length, 1);
+    });
+}
+
+test('failed asset search restores the applied query without overwriting newer typing', async (t) => {
+    const globals = { document: globalThis.document, window: globalThis.window, fetch: globalThis.fetch, FormData: globalThis.FormData };
+    t.after(() => Object.assign(globalThis, globals));
+    t.mock.method(console, 'error', () => {});
+    const searchEvents = {};
+    const formEvents = {};
+    const search = { value: 'lama', addEventListener: (name, callback) => { searchEvents[name] = callback; } };
+    const results = { id: 'assetResults', innerHTML: 'hasil lama', querySelector: () => null };
+    const tab = { href: 'http://localhost/aset?category=network&q=lama' };
+    const form = {
+        action: 'http://localhost/aset', dataset: {}, querySelector: () => search, querySelectorAll: () => [],
+        addEventListener: (name, callback) => { formEvents[name] = callback; },
+    };
+    globalThis.document = {
+        querySelectorAll: (selector) => selector === '[data-auto-submit-search]' ? [form] : selector === '[data-asset-category-tab]' ? [tab] : [],
+        getElementById: () => results, addEventListener() {},
+    };
+    globalThis.window = { location: new URL('http://localhost/aset?q=lama'), clearTimeout() {}, setTimeout: () => 1 };
+    globalThis.FormData = class { forEach(fn) { fn(search.value, 'q'); } };
+    const requests = [];
+    globalThis.fetch = () => new Promise((resolve) => requests.push(resolve));
+    initPortalSearch(async () => {});
+    const submit = () => formEvents.submit({ preventDefault() {} });
+    const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+    search.value = 'gagal';
+    searchEvents.input();
+    submit();
+    requests[0]({ ok: false, status: 503 });
+    await flush();
+    assert.equal(search.value, 'lama');
+    assert.equal(new URL(tab.href, 'http://localhost').searchParams.get('q'), 'lama');
+    assert.equal(results.innerHTML, 'hasil lama');
+
+    search.value = 'menunggu';
+    submit();
+    search.value = 'lebih baharu';
+    searchEvents.input();
+    requests[1]({ ok: false, status: 503 });
+    await flush();
+    assert.equal(search.value, 'lebih baharu');
+    assert.equal(new URL(tab.href, 'http://localhost').searchParams.get('q'), 'lebih baharu');
 });
 
 test('pagination arrows update results and history while preserving the search query', async (t) => {

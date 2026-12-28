@@ -146,7 +146,8 @@ export function initAssetForms({ oldInput, editAssetId }, Swal) {
             editInitialLicensePaymentField.hidden = !requiresInitialPayment;
             editInitialAmountPaid.disabled = !requiresInitialPayment;
             editInitialAmountPaid.required = requiresInitialPayment;
-            editAssetCostLabel.textContent = isLicense ? 'Kos semasa lesen (RM)' : 'Kos aset (RM)';
+            const assetCostLabel = editAssetCategory.value === 'network' ? 'Kos asal (RM)' : 'Kos aset (RM)';
+            editAssetCostLabel.textContent = isLicense ? 'Kos semasa lesen (RM)' : assetCostLabel;
             document.getElementById('editAssetNameLabel').textContent =
                 isLicense ? 'Nama lesen' : 'Nama aset';
         }

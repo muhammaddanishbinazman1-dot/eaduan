@@ -788,6 +788,30 @@ class ComplaintSearchTest extends TestCase
             ->assertSessionHasErrors('year');
     }
 
+    public function test_live_complaint_refresh_recovers_when_the_oldest_year_disappears(): void
+    {
+        $this->travelTo('2026-12-28');
+        $this->createSearchTables();
+        $this->createSearchData();
+        DB::table('complaint')->where('c_ID', 43)->update(['c_date' => '2026-01-01 08:00:00']);
+        $session = ['Staff_ID' => 1, 'last_activity' => time()];
+        $headers = ['X-Requested-With' => 'XMLHttpRequest', 'X-Portal-Live-Refresh' => '1'];
+
+        $this->withSession($session)
+            ->get(route('complaint.index', ['year' => '2025']), $headers)
+            ->assertOk()
+            ->assertSee('id="complaint-year-filter"', false)
+            ->assertSee('value="all" selected', false)
+            ->assertDontSee('value="2025"', false)
+            ->assertSeeText('TajukCariUnik')
+            ->assertSeeText('TajukStatusDefault');
+
+        $this->withSession($session)
+            ->getJson(route('complaint.index', ['year' => 'abc']), $headers)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('year');
+    }
+
     private function createSearchData(): void
     {
         DB::table('staff')->insert([

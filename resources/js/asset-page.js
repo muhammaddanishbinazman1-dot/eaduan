@@ -4,7 +4,7 @@ import { Swal, showSystemAlert } from './app.js';
 import { initAssetCreateForm } from './asset-create-form.js';
 import { initAssetForms } from './asset-forms.js';
 import { loadAssetComplaintOptions } from './asset-complaint-options.js';
-import { createAssetDialogLoader, restoreAssetListPosition, showAssetActionFeedback, showAssetFeedback } from './asset-interactions.js';
+import { createAssetDialogLoader, initAssetYearPicker, restoreAssetListPosition, showAssetActionFeedback, showAssetFeedback } from './asset-interactions.js';
 
 function initAssetPage() {
     const state = document.getElementById('asset-page-state');
@@ -14,74 +14,7 @@ function initAssetPage() {
     const pageState = JSON.parse(state.textContent);
     const { assetValidationErrors } = pageState;
 
-    // Hadkan paparan pilihan tahun tanpa membuang tahun lama.
-    const yearSelect = document.querySelector('#asset-list-search select[name="year"]');
-    if (yearSelect) {
-        const picker = document.createElement('details');
-        const heading = document.createElement('summary');
-        const list = document.createElement('div');
-        picker.className = 'asset-year-picker';
-        list.className = 'asset-year-options';
-        list.setAttribute('aria-label', 'Pilihan tahun aset diterima');
-
-        Array.from(yearSelect.options).forEach((option, index) => {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.addEventListener('click', () => {
-                picker.open = false;
-                heading.focus({ preventScroll: true });
-                if (yearSelect.selectedIndex !== index) {
-                    yearSelect.selectedIndex = index;
-                    syncYearPicker();
-                    yearSelect.dispatchEvent(new Event('change', { bubbles: true }));
-                }
-            });
-            list.append(button);
-        });
-
-        function syncYearPicker() {
-            const options = Array.from(yearSelect.options);
-            heading.textContent = options[yearSelect.selectedIndex]?.textContent.trim() ?? 'Semua tahun';
-            heading.setAttribute('aria-label', `Tapis mengikut tahun aset diterima: ${heading.textContent}`);
-            Array.from(list.children).forEach((button, index) => {
-                button.textContent = options[index].textContent.trim();
-                button.setAttribute('aria-pressed', String(options[index].selected));
-            });
-        }
-
-        picker.append(heading, list);
-        yearSelect.after(picker);
-        yearSelect.hidden = true;
-        yearSelect.addEventListener('change', syncYearPicker);
-        yearSelect.addEventListener('asset-year-sync', syncYearPicker);
-        new MutationObserver(syncYearPicker).observe(yearSelect, {
-            childList: true,
-            subtree: true,
-            characterData: true,
-        });
-
-        picker.addEventListener('toggle', () => {
-            if (picker.open) {
-                const selected = list.children[yearSelect.selectedIndex];
-                if (selected) {
-                    list.scrollTop = selected.offsetTop;
-                }
-            }
-        });
-        picker.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && picker.open) {
-                event.preventDefault();
-                picker.open = false;
-                heading.focus({ preventScroll: true });
-            }
-        });
-        document.addEventListener('click', (event) => {
-            if (!picker.contains(event.target)) {
-                picker.open = false;
-            }
-        });
-        syncYearPicker();
-    }
+    initAssetYearPicker(document.querySelector('#asset-list-search select[name="year"]'));
 
     const assetScrollStorageKey = 'asset-list-scroll-position';
     const assetScrollPanel = document.querySelector('.dash-content.staff-content');

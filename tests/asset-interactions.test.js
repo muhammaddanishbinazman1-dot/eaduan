@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { createAssetDialogLoader, initAssetComplaintOptionLabels, initAssetInteractions, initAssetSubmitLoading, restoreAssetListPosition, showAssetActionFeedback, showAssetFeedback } from '../resources/js/asset-interactions.js';
+import { createAssetDialogLoader, initAssetComplaintOptionLabels, initAssetInteractions, initAssetSubmitLoading, initAssetYearPicker, restoreAssetListPosition, showAssetActionFeedback, showAssetFeedback } from '../resources/js/asset-interactions.js';
 import { initPortalSearch } from '../resources/js/portal-search.js';
 import { initAssetLicenseRenewal, syncAssetEditExpiration } from '../resources/js/asset-license-form.js';
 import { canEditAssetComplaint } from '../resources/js/asset-edit-dialog.js';
@@ -461,6 +461,56 @@ test('asset scroll compares equivalent list options without crossing pages or fi
         assert.deepEqual(scrollCalls, expected ? [[0, 240]] : []);
         assert.deepEqual(removedKeys, ['qa']);
     }
+});
+
+test('dropdown tahun aset mengikuti pilihan yang ditambah dan dibuang', (t) => {
+    const globals = { document: globalThis.document, MutationObserver: globalThis.MutationObserver };
+    t.after(() => Object.assign(globalThis, globals));
+    class Element {
+        children = [];
+        dataset = {};
+        listeners = {};
+        attributes = {};
+        addEventListener(name, callback) { (this.listeners[name] ??= []).push(callback); }
+        dispatchEvent(event) { (this.listeners[event.type] ?? []).forEach((callback) => callback(event)); }
+        append(...elements) { this.children.push(...elements); }
+        replaceChildren(...elements) { this.children = elements; }
+        setAttribute(name, value) { this.attributes[name] = value; }
+        focus() {}
+        contains() { return false; }
+    }
+    let observeChanges;
+    globalThis.document = { createElement: () => new Element(), addEventListener() {} };
+    globalThis.MutationObserver = class {
+        constructor(callback) { observeChanges = callback; }
+        observe() {}
+    };
+    const year = new Element();
+    year.value = '2024';
+    year.after = (picker) => { year.picker = picker; };
+    Object.defineProperty(year, 'selectedIndex', { get() { return this.options.findIndex((option) => option.value === this.value); } });
+    const setOptions = (values) => {
+        year.options = values.map(([value, textContent]) => ({
+            value, textContent, get selected() { return year.value === value; },
+        }));
+    };
+    setOptions([['all', 'Semua tahun'], ['2024', '2024 (1)'], ['2025', '2025 (2)']]);
+    let changes = 0;
+    year.addEventListener('change', () => { changes++; });
+    initAssetYearPicker(year);
+    const [heading, list] = year.picker.children;
+
+    year.value = 'all';
+    setOptions([['all', 'Semua tahun'], ['2025', '2025 (2)'], ['2026', '2026 (1)']]);
+    observeChanges();
+    assert.equal(heading.textContent, 'Semua tahun');
+    assert.deepEqual(list.children.map((button) => button.textContent), ['Semua tahun', '2025 (2)', '2026 (1)']);
+    assert.deepEqual(list.children.map((button) => button.attributes['aria-pressed']), ['true', 'false', 'false']);
+
+    list.children[2].dispatchEvent(new Event('click'));
+    assert.equal(year.value, '2026');
+    assert.equal(heading.textContent, '2026 (1)');
+    assert.equal(changes, 1);
 });
 
 for (const outcome of ['valid-page', 'still-out-of-range', 'new-search']) {

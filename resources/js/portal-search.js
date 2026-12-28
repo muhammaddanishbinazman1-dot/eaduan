@@ -90,10 +90,16 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
         }
 
         const sortField = Array.from(filters).find((filter) => filter.name === 'sort');
-        const assetYearField = resultsContainer.id === 'assetResults'
+        const isYearFilteredList = ['assetResults', 'complaintResults'].includes(resultsContainer.id);
+        const yearField = isYearFilteredList
             ? Array.from(filters).find((filter) => filter.name === 'year')
             : undefined;
-        let appliedAssetYear = assetYearField?.value;
+        const statusField = isYearFilteredList
+            ? Array.from(filters).find((filter) => filter.name === 'status')
+            : undefined;
+        let appliedYear = yearField?.value;
+        let appliedStatus = statusField?.value;
+        let appliedSearch = isYearFilteredList ? searchInput?.value : undefined;
         // Cari pilihan saiz halaman dalam hasil semasa kerana elemen ini boleh diganti.
         const getPageSizeField = () => resultsContainer.querySelector?.('select[name="per_page"]');
         let appliedSort = sortField?.value;
@@ -196,6 +202,13 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                     }
                 }
 
+                const updatedYear = yearField
+                    ? responseDocument.getElementById(yearField.id)
+                    : null;
+                if (yearField && (!updatedYear || !updatedYear.value)) {
+                    throw new Error('Pilihan tahun tidak ditemui dalam respons.');
+                }
+
                 let detailsControls;
                 if (!background && resultsContainer.id === 'complaintResults') {
                     // Simpan respons yang sudah diterima sehingga staf selesai membaca butiran aduan.
@@ -222,6 +235,29 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                 }
 
                 const serverMarkup = updatedResults.innerHTML;
+                if (background) {
+                    // Bandingkan label dalam paparan yang sama supaya Reverb tidak menggantikan senarai yang serupa.
+                    prepareLiveResults?.(updatedResults);
+                }
+                if (updatedYear) {
+                    if (yearField.innerHTML !== updatedYear.innerHTML) {
+                        yearField.innerHTML = updatedYear.innerHTML;
+                    }
+                    appliedYear = updatedYear.value;
+                    yearField.value = appliedYear;
+                    if (resultsContainer.id === 'assetResults') {
+                        yearField.dispatchEvent(new Event('asset-year-sync'));
+                        categoryTabs.forEach((tab) => {
+                            const tabUrl = new URL(tab.href, window.location.origin);
+                            if (appliedYear === 'all') {
+                                tabUrl.searchParams.delete('year');
+                            } else {
+                                tabUrl.searchParams.set('year', appliedYear);
+                            }
+                            tab.href = `${tabUrl.pathname}${tabUrl.search}${tabUrl.hash}`;
+                        });
+                    }
+                }
                 if (background || resultsContainer.id === 'assetResults') {
                     // Kiraan kategori dan tahun juga perlu berubah selepas penapisan biasa.
                     document.querySelectorAll('[data-live-search-value]').forEach((value) => {
@@ -230,10 +266,6 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                             value.textContent = updatedValue.textContent;
                         }
                     });
-                }
-                if (background) {
-                    // Bandingkan label dalam paparan yang sama supaya Reverb tidak menggantikan senarai yang serupa.
-                    prepareLiveResults?.(updatedResults);
                 }
                 if (!background || resultsContainer.innerHTML !== updatedResults.innerHTML) {
                     const pageSize = getPageSizeField();
@@ -248,14 +280,24 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                     summaryTarget.textContent = updatedSummary.textContent;
                 }
                 if (background) {
-                    if (correctedAssetPage) {
-                        // Ubah nombor halaman sahaja selepas hasil pengganti berjaya dipaparkan.
+                    const yearChanged = updatedYear
+                        && (targetUrl.searchParams.get('year') ?? 'all') !== appliedYear;
+                    if (correctedAssetPage || yearChanged) {
                         const currentUrl = new URL(window.location.href);
-                        const page = updatedResults.dataset.livePage;
-                        if (page === '1') {
-                            currentUrl.searchParams.delete('page');
-                        } else {
-                            currentUrl.searchParams.set('page', page);
+                        if (correctedAssetPage) {
+                            const page = updatedResults.dataset.livePage;
+                            if (page === '1') {
+                                currentUrl.searchParams.delete('page');
+                            } else {
+                                currentUrl.searchParams.set('page', page);
+                            }
+                        }
+                        if (yearChanged) {
+                            if (appliedYear === 'all') {
+                                currentUrl.searchParams.delete('year');
+                            } else {
+                                currentUrl.searchParams.set('year', appliedYear);
+                            }
                         }
                         window.history.replaceState(window.history.state, '', currentUrl);
                     }
@@ -268,8 +310,21 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                     sortField.value = appliedSort;
                 }
                 appliedPageSize = getPageSizeField()?.value;
-                if (assetYearField) {
-                    appliedAssetYear = targetUrl.searchParams.get('year') ?? 'all';
+                if (statusField) {
+                    const renderedStatus = responseDocument.getElementById(form.id)?.querySelector?.('select[name="status"]');
+                    appliedStatus = renderedStatus?.value ?? targetUrl.searchParams.get('status') ?? 'all';
+                    statusField.value = appliedStatus;
+                }
+                if (isYearFilteredList && searchInput) {
+                    const renderedSearch = responseDocument.getElementById(form.id)?.querySelector?.('[data-auto-submit-query]');
+                    appliedSearch = renderedSearch?.value ?? targetUrl.searchParams.get('q') ?? '';
+                }
+                if (updatedYear && (targetUrl.searchParams.get('year') ?? 'all') !== appliedYear) {
+                    if (appliedYear === 'all') {
+                        targetUrl.searchParams.delete('year');
+                    } else {
+                        targetUrl.searchParams.set('year', appliedYear);
+                    }
                 }
                 syncCategoryTabSearch(targetUrl.searchParams.get('q') || '');
                 window.history.replaceState(window.history.state, '', targetUrl);
@@ -291,9 +346,19 @@ export function initPortalSearch(showSystemAlert, prepareLiveResults) {
                 if (sortField) {
                     sortField.value = appliedSort;
                 }
-                if (assetYearField) {
-                    assetYearField.value = appliedAssetYear;
-                    assetYearField.dispatchEvent(new Event('asset-year-sync'));
+                if (statusField) {
+                    statusField.value = appliedStatus;
+                }
+                if (yearField) {
+                    yearField.value = appliedYear;
+                    if (resultsContainer.id === 'assetResults') {
+                        yearField.dispatchEvent(new Event('asset-year-sync'));
+                    }
+                }
+                if (isYearFilteredList && searchInput
+                    && searchInput.value === (targetUrl.searchParams.get('q') ?? '')) {
+                    searchInput.value = appliedSearch;
+                    syncCategoryTabSearch(appliedSearch);
                 }
                 const pageSize = getPageSizeField();
                 if (pageSize && appliedPageSize !== undefined) {
