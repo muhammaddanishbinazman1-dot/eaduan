@@ -72,7 +72,7 @@ class AssetController extends Controller
 
     /* Nama kategori pada skrin dan padanannya dalam pangkalan data. */
     private const ASSET_CATEGORIES = [
-        'main' => 'Aset Utama',
+        'main' => 'Perkakasan dan Aksesori',
         'network' => 'Rangkaian',
         'server' => 'Pelayan',
         'license' => 'Lesen Perisian',
@@ -147,9 +147,16 @@ class AssetController extends Controller
         $pageSizes = self::ASSET_LIST_PAGE_SIZES;
         $requestedPageSize = filter_var($request->query('per_page'), FILTER_VALIDATE_INT);
         $pageSize = in_array($requestedPageSize, $pageSizes, true) ? $requestedPageSize : $pageSizes[0];
+
+        // Tahun hanya untuk tab inventori. Nilai di luar senarai dianggap "all" (sama seperti sort),
+        // supaya tiada ralat jika aset terakhir bagi tahun itu dipadam atau diubah.
+        $tahunPilihan = $isMaintenanceOverview ? [] : $assetIndexQuery->availableYears();
+        $tahunDiminta = $request->query('year');
+        $tahunDipilih = in_array($tahunDiminta, array_map('strval', $tahunPilihan), true) ? $tahunDiminta : 'all';
         $listOptions = array_filter([
             'sort' => $sortDirection !== $defaultSort ? $sortDirection : null,
             'per_page' => $pageSize !== $pageSizes[0] ? $pageSize : null,
+            'year' => $tahunDipilih !== 'all' ? $tahunDipilih : null,
         ]);
 
         $statusOptions = self::ASSET_STATUS_FILTERS[$isMaintenanceOverview ? 'maintenance' : $category] ?? [];
@@ -191,7 +198,8 @@ class AssetController extends Controller
             // Pilihan penyelenggaraan hanya dikenakan pada dua senarai yang dipaparkan.
             $category === 'maintenance' ? $defaultSort : $sortDirection,
             $category === 'maintenance' ? $pageSizes[0] : $pageSize,
-            $category === 'maintenance' ? [] : $listOptions
+            $category === 'maintenance' ? [] : $listOptions,
+            $tahunDipilih
         );
 
         // Guna halaman terakhir daripada hasil penapis walaupun tab lain sudah membaca sesi sementara.
@@ -202,7 +210,7 @@ class AssetController extends Controller
             && ! isset($validated['open_asset'])
             && ! isset($validated['open_disposal'])
             && ! isset($validated['goto_license'])
-            && $statusFilter !== 'all'
+            && ($statusFilter !== 'all' || $tahunDipilih !== 'all')
             && $assets->currentPage() > $assets->lastPage()
         ) {
             $parameters = $request->query();
@@ -390,6 +398,8 @@ class AssetController extends Controller
                 'statusOptions',
                 'statusFilter',
                 'sortDirection',
+                'tahunDipilih',
+                'tahunPilihan',
                 'pageSizes',
                 'pageSize',
                 'listOptions',
@@ -949,6 +959,12 @@ class AssetController extends Controller
         $returnPageSize = filter_var($request->input('return_per_page'), FILTER_VALIDATE_INT);
         if ($returnPageSize !== self::ASSET_LIST_PAGE_SIZES[0] && in_array($returnPageSize, self::ASSET_LIST_PAGE_SIZES, true)) {
             $parameters['per_page'] = $returnPageSize;
+        }
+
+        // Kekalkan penapis tahun selepas simpan atau padam. index() akan semak semula nilainya.
+        $returnYear = $request->input('return_year');
+        if (is_string($returnYear) && preg_match('/^\d{4}$/', $returnYear) === 1) {
+            $parameters['year'] = $returnYear;
         }
 
         // Semak penapis menggunakan kategori destinasi kerana kategori aset boleh berubah.

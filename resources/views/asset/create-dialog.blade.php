@@ -60,7 +60,7 @@
                 <label for="asset_category">Kategori aset:</label>
                 <select id="asset_category" name="asset_category" required>
                     <option value="main" @selected(old('asset_category', 'main') === 'main')>
-                        Lain-lain[Aset Utama]
+                        Lain-lain[Perkakasan dan Aksesori]
                     </option>
                     <option value="network" @selected(old('asset_category') === 'network')>
                         Rangkaian
@@ -78,7 +78,7 @@
             </div>
 
             <div id="assetTypeField" class="asset-create-field" @if (old('asset_category', 'main') !== 'main') hidden @endif>
-                <label for="asset_type">Jenis aset utama: <span class="asterisk-color" aria-hidden="true">*</span></label>
+                <label for="asset_type">Jenis Perkakasan dan Aksesori: <span class="asterisk-color" aria-hidden="true">*</span></label>
                 <input
                     id="asset_type"
                     name="asset_type"

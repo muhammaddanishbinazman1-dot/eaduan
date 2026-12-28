@@ -32,26 +32,6 @@
                     </select>
                 </label>
             </div>
-            @if (! $panel['isBlankForm'] && ($panel['hasMoreAssets'] || $panel['assetPage'] > 1 || $panel['assetSearch'] !== ''))
-                <details class="report-asset-search" data-report-asset-search @if ($panel['assetPage'] > 1 || $panel['assetSearch'] !== '') open @endif>
-                    <summary>Cari aset lain</summary>
-                    <div class="report-fields">
-                        <label>Kod atau nama aset
-                            <input type="search" name="asset_search" maxlength="150" value="{{ $panel['assetSearch'] }}">
-                        </label>
-                        <button type="submit" name="asset_page" value="1" class="report-year-button">Cari</button>
-                        @if ($panel['assetPage'] > 1)
-                            <button type="submit" name="asset_page" value="{{ $panel['assetPage'] - 1 }}" class="report-year-button" aria-label="Halaman pilihan aset sebelumnya">Sebelum</button>
-                        @endif
-                        @if ($panel['hasMoreAssets'])
-                            <button type="submit" name="asset_page" value="{{ $panel['assetPage'] + 1 }}" class="report-year-button" aria-label="Halaman pilihan aset seterusnya">Seterusnya</button>
-                        @endif
-                    </div>
-                    @if (! $panel['hasAssetMatches'])
-                        <p>Tiada aset sepadan dengan carian.</p>
-                    @endif
-                </details>
-            @endif
             <noscript><button type="submit" class="report-year-button">Papar</button></noscript>
         </form>
 
@@ -96,12 +76,6 @@
                 data-report-fragment="reportGenerator" data-report-list-filters data-report-reset-page="reports_page">
                 <input type="hidden" name="section" value="laporan">
                 <input type="hidden" name="form_type" value="{{ $panel['formType'] }}">
-                @if ($panel['assetSearch'] !== '')
-                    <input type="hidden" name="asset_search" value="{{ $panel['assetSearch'] }}">
-                @endif
-                @if ($panel['assetPage'] > 1)
-                    <input type="hidden" name="asset_page" value="{{ $panel['assetPage'] }}">
-                @endif
                 @if ($panel['assetId'] !== null)
                     <input type="hidden" name="asset_id" value="{{ $panel['assetId'] }}">
                 @endif

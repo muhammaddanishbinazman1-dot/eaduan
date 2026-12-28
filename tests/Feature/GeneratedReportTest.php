@@ -466,10 +466,11 @@ class GeneratedReportTest extends TestCase
         $this->assertNull($panel['assetId']);
         $this->assertNull($panel['complaintId']);
         $this->assertNull($panel['details']);
+        $this->assertTrue($panel['assets']->isEmpty());
         $this->assertTrue($panel['complaints']->isEmpty());
     }
 
-    public function test_generator_pages_and_searches_eligible_assets_without_losing_the_selection(): void
+    public function test_generator_lists_all_eligible_assets_in_the_dropdown(): void
     {
         $this->createTables();
         $this->seedData();
@@ -489,27 +490,25 @@ class GeneratedReportTest extends TestCase
 
         $fragment = ['X-Report-Fragment' => 'reportGenerator'];
         $this->withSession(['Staff_ID' => 1, 'last_activity' => time()]);
-        $first = $this->get(route('report.index'), $fragment)->assertOk()
-            ->assertSee('Cari aset lain')->assertDontSee('Pengimbas Unit IT')->viewData('panel');
-        $this->assertCount(10, $first['assets']);
-        $this->assertTrue($first['hasMoreAssets']);
+        $panel = $this->get(route('report.index'), $fragment)->assertOk()
+            ->assertSee('name="asset_id"', false)
+            ->assertSee('value="QA-12"', false)
+            ->assertDontSee('Cari aset lain')
+            ->assertDontSee('Pengimbas tanpa aduan')
+            ->viewData('panel');
 
-        $second = $this->get(route('report.index', ['asset_page' => 2]), $fragment)
-            ->assertOk()->viewData('panel');
-        $this->assertSame(['QA-10', 'QA-11', 'QA-12'], $second['assets']->pluck('asset_ID')->all());
+        $expected = ['PC1', ...array_map(static fn (int $number): string => sprintf('QA-%02d', $number), range(1, 12))];
+        $this->assertSame($expected, $panel['assets']->pluck('asset_ID')->all());
 
-        $searched = $this->get(route('report.index', [
-            'asset_search' => 'Pengimbas', 'asset_id' => 'PC1', 'complaint_id' => 1,
-        ]), $fragment)->assertOk()->assertDontSee('Pengimbas tanpa aduan')->viewData('panel');
-        $this->assertSame(['PC1', 'QA-12'], $searched['assets']->pluck('asset_ID')->all());
-        $this->assertSame(1, $searched['details']->c_ID);
-        $this->assertFalse($searched['hasMoreAssets']);
+        $complaintId = DB::table('complaint')->where('asset_ID', 'QA-12')->value('c_ID');
+        $selected = $this->get(route('report.index', [
+            'asset_search' => 'tiada hasil', 'asset_page' => 2,
+            'asset_id' => 'QA-12', 'complaint_id' => $complaintId,
+        ]), $fragment)->assertOk()->viewData('panel');
 
-        $this->get(route('report.index', ['asset_search' => 'tiada hasil']), $fragment)
-            ->assertOk()->assertSee('Tiada aset sepadan dengan carian.');
-        $exact = $this->get(route('report.index', ['asset_search' => 'QA-12']), $fragment)
-            ->assertOk()->viewData('panel');
-        $this->assertSame(['QA-12'], $exact['assets']->pluck('asset_ID')->all());
+        $this->assertSame($expected, $selected['assets']->pluck('asset_ID')->all());
+        $this->assertSame([$complaintId], $selected['complaints']->pluck('c_ID')->all());
+        $this->assertSame($complaintId, $selected['details']->c_ID);
     }
 
     public function test_report_list_sorts_and_limits_records_without_changing_the_generator_selection(): void

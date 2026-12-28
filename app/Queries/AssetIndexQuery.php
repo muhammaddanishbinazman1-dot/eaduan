@@ -11,6 +11,23 @@ use Illuminate\Support\Facades\DB;
 
 class AssetIndexQuery
 {
+    /**
+     * Senarai tahun dari aset terawal diterima hingga tahun semasa.
+     * Tahun baharu ditambah sendiri apabila kalendar bertukar.
+     *
+     * @return list<int>
+     */
+    public function availableYears(): array
+    {
+        $tahunSemasa = now()->year;
+        $tarikhTerlama = AssetVisibility::withoutDeleted(DB::table('asset'))->min('date_received');
+        $tahunPertama = $tarikhTerlama !== null
+            ? min((int) date('Y', strtotime($tarikhTerlama)), $tahunSemasa)
+            : $tahunSemasa;
+
+        return range($tahunPertama, $tahunSemasa);
+    }
+
     /** Kira bilangan aset dan jumlah kos yang digunakan dalam kad box ringkasan. */
     public function summary(array $categoryValues): array
     {
@@ -137,7 +154,8 @@ class AssetIndexQuery
         Closure $filterHeavyMaintenance,
         string $sortDirection,
         int $assetsPerPage,
-        array $listOptions
+        array $listOptions,
+        string $tahunDipilih = 'all'
     ): LengthAwarePaginator {
         $latestComplaintExistsSql = 'EXISTS (
             SELECT 1
@@ -424,6 +442,13 @@ class AssetIndexQuery
                 fn (Builder $query) => $query->orderBy('nw.network_ID', $sortDirection)
             )
             ->orderBy('a.asset_ID', $sortDirection);
+
+        // Tapis mengikut tahun aset diterima. "all" memaparkan semua, termasuk aset tanpa tarikh.
+        if ($tahunDipilih !== 'all') {
+            $assetQuery
+                ->where('a.date_received', '>=', $tahunDipilih.'-01-01')
+                ->where('a.date_received', '<', ((int) $tahunDipilih + 1).'-01-01');
+        }
 
         $targetPage = $this->targetPage(
             $assetQuery,

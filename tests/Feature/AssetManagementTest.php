@@ -118,7 +118,7 @@ class AssetManagementTest extends TestCase
         $response = $this->withSession($this->managerSession())
             ->get(route('asset.index', ['category' => 'main']));
 
-        $response->assertSeeText('Aset Utama (2)');
+        $response->assertSeeText('Perkakasan dan Aksesori (2)');
         $response->assertSeeText('Rangkaian (2)');
         $response->assertSeeText('Pelayan (2)');
         $response->assertSeeText('Lesen Perisian (2)');
@@ -2407,11 +2407,11 @@ class AssetManagementTest extends TestCase
             'server_OS' => 'Ubuntu Server',
             'server_cost' => 2500,
         ]);
-        $mainComplaintId = $this->createComplaint('ICT-1001', 'Penyelenggaraan aset utama');
+        $mainComplaintId = $this->createComplaint('ICT-1001', 'Penyelenggaraan Perkakasan dan Aksesori');
         $networkComplaintId = $this->createComplaint('ICT-1002', 'Penyelenggaraan rangkaian');
         $serverComplaintId = $this->createComplaint('ICT-1003', 'Penyelenggaraan server');
-        $previousMainComplaintId = $this->createComplaint('ICT-1001', 'Penyelenggaraan lama aset utama');
-        $otherMainComplaintId = $this->createComplaint('ICT-1005', 'Penyelenggaraan aset utama lain');
+        $previousMainComplaintId = $this->createComplaint('ICT-1001', 'Penyelenggaraan lama Perkakasan dan Aksesori');
+        $otherMainComplaintId = $this->createComplaint('ICT-1005', 'Penyelenggaraan Perkakasan dan Aksesori lain');
         $previousNetworkComplaintId = $this->createComplaint('ICT-1002', 'Penyelenggaraan lama rangkaian');
         $licenseComplaintId = $this->createComplaint('ICT-1004', 'Penyelenggaraan lesen ujian');
         $licenseId = DB::table('license')->insertGetId([
@@ -2653,7 +2653,7 @@ class AssetManagementTest extends TestCase
             $table = '//table[contains(concat(" ", normalize-space(@class), " "), " asset-table-main ")]';
 
             $this->assertSame(1, $xpath->query($table)->length);
-            // Medan lesen kekal tersedia dalam dialog tambah aset dan berada di luar jadual Aset Utama.
+            // Medan lesen kekal tersedia dalam dialog tambah aset dan berada di luar jadual Perkakasan dan Aksesori.
             $this->assertSame(0, $xpath->query($table.'//*[self::th or self::td][contains(normalize-space(), "Tarikh luput lesen")]')->length);
             $this->assertSame(1, $xpath->query('//div[@id="assetLicenseFields"][@hidden]//input[@id="expiration_date"]')->length);
         }
@@ -5619,7 +5619,7 @@ class AssetManagementTest extends TestCase
         $response = $this->withSession($this->managerSession())->put(
             route('asset.update', ['assetId' => 'ICT-SERVER-1']),
             [
-                'asset_name' => 'Server sebagai aset utama',
+                'asset_name' => 'Server sebagai Perkakasan dan Aksesori',
                 'asset_category' => 'main',
                 'asset_type' => 'Pelayan',
                 'brand' => '',
@@ -7124,6 +7124,81 @@ class AssetManagementTest extends TestCase
         $this->assertDatabaseHas('asset', ['asset_ID' => 'ICT-1001']);
         $this->assertDatabaseHas('complaint', ['asset_ID' => 'ICT-1001', 'c_title' => 'Aduan baharu']);
         $this->assertDatabaseHas('maintenance', ['asset_ID' => 'ICT-1001', 'm_status' => 'Baru']);
+    }
+
+    public function test_asset_year_options_start_at_oldest_asset_and_include_new_year(): void
+    {
+        $this->travelTo('2026-12-31 12:00:00');
+        $this->createAssetTables();
+        $this->createManager();
+        $this->createAsset();
+        DB::table('asset')->update(['date_received' => '2024-03-01']);
+
+        $this->withSession($this->managerSession())
+            ->get(route('asset.index'))
+            ->assertViewHas('tahunPilihan', [2024, 2025, 2026]);
+
+        $this->travelTo('2027-01-01 00:00:01');
+
+        $this->withSession($this->managerSession())
+            ->get(route('asset.index'))
+            ->assertViewHas('tahunPilihan', [2024, 2025, 2026, 2027]);
+    }
+
+    public function test_asset_year_filter_includes_boundaries_and_keeps_year_across_pages_and_tabs(): void
+    {
+        $this->travelTo('2027-06-01');
+        $this->createAssetTables();
+        $this->createManager();
+
+        foreach (range(1, 9) as $number) {
+            $this->createAsset('IN-'.$number);
+        }
+        DB::table('asset')->update(['date_received' => '2026-01-01']);
+        DB::table('asset')->where('asset_ID', 'IN-9')->update(['date_received' => '2026-12-31']);
+        $this->createAsset('OUT-BEFORE');
+        $this->createAsset('OUT-AFTER');
+        DB::table('asset')->where('asset_ID', 'OUT-AFTER')->update(['date_received' => '2027-01-01']);
+
+        $response = $this->withSession($this->managerSession())
+            ->get(route('asset.index', ['year' => '2026']));
+
+        $response->assertOk()
+            ->assertViewHas('assets', fn ($assets): bool => $assets->total() === 9
+                && str_contains($assets->url(2), 'year=2026'))
+            ->assertSee('data-asset-list-year="2026"', false)
+            ->assertSee(e(route('asset.index', ['category' => 'network', 'year' => '2026'])), false);
+    }
+
+    #[TestWith(['1999'])]
+    #[TestWith(['abc'])]
+    public function test_asset_year_outside_options_shows_all_years(string $year): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+        $this->createAsset();
+
+        $this->withSession($this->managerSession())
+            ->get(route('asset.index', ['year' => $year]))
+            ->assertOk()
+            ->assertViewHas('tahunDipilih', 'all')
+            ->assertViewHas('assets', fn ($assets): bool => $assets->total() === 1);
+    }
+
+    public function test_asset_delete_returns_to_selected_year(): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+        $this->createAsset();
+
+        $this->withSession($this->managerSession())
+            ->post(route('asset.destroy'), [
+                'aksi' => 'padam_aset',
+                'asset_ID' => 'ICT-1001',
+                'return_category' => 'main',
+                'return_year' => '2025',
+            ])
+            ->assertRedirect(route('asset.index', ['year' => '2025']));
     }
 
     private function createAssetTables(): void

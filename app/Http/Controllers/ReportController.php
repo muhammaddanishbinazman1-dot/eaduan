@@ -100,8 +100,6 @@ class ReportController extends Controller
             'form_type' => ['nullable', Rule::in([GeneratedReportQuery::FORM_TYPE_FILLED, GeneratedReportQuery::FORM_TYPE_BLANK])],
             'asset_id' => ['nullable', 'string', 'max:40'],
             'complaint_id' => ['nullable', 'integer', 'min:1'],
-            'asset_search' => ['nullable', 'string', 'max:150'],
-            'asset_page' => ['nullable', 'integer', 'min:1', 'max:1000000'],
         ]);
 
         return $generatedReportQuery->panel($request, $data);

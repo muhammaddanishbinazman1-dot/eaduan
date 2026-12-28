@@ -58,7 +58,7 @@ class DashboardControllerTest extends TestCase
             'Aduan Baru' => route('complaint.index', ['status' => 'new']),
             'Aduan Sedang Diproses (Diselenggara)' => route('complaint.index', ['status' => 'processing']),
             'Aduan Selesai (Siap)' => route('complaint.index', ['status' => 'completed']),
-            'Aset Utama Dilupuskan' => route('asset.index', ['status' => 'Dilupuskan']),
+            'Perkakasan dan Aksesori Dilupuskan' => route('asset.index', ['status' => 'Dilupuskan']),
         ];
 
         $this->assertCount(count($destinations), $links);

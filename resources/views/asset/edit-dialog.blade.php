@@ -14,7 +14,7 @@
                 <input type="hidden" name="return_page" value="{{ $assets->currentPage() }}">
                 <input type="hidden" name="return_sort" value="{{ $listOptions['sort'] ?? '' }}">
                 <input type="hidden" name="return_per_page" value="{{ $listOptions['per_page'] ?? '' }}">
-
+                <input type="hidden" name="return_year" value="{{ $listOptions['year'] ?? '' }}">
                 <h2 id="editAssetFormTitle">Kemaskini Maklumat Aset</h2>
 
                 <input id="editAssetCategory" type="hidden">
@@ -51,7 +51,7 @@
                         @enderror
                     </div>
                     <div id="editAssetTypeField" class="asset-edit-field">
-                        <label for="editAssetType">Jenis aset utama</label>
+                        <label for="editAssetType">Jenis Perkakasan dan Aksesori</label>
                         <input id="editAssetType" name="asset_type" type="text" maxlength="50">
                     </div>
                     <div id="editAssetBrandField" class="asset-edit-field">

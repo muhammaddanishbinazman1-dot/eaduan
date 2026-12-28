@@ -124,6 +124,9 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
     const activeRequests = new Map();
     const failedRequests = new Map();
     let reportUrl = new URL(window.location.href);
+    // Pautan lama masih boleh membuka laporan dengan aset dan aduan yang dipilih.
+    reportUrl.searchParams.delete('asset_search');
+    reportUrl.searchParams.delete('asset_page');
     let statusTimer;
 
     enhanceReportSelects(document.getElementById('reportGenerator'));
@@ -253,9 +256,6 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
             const focusedFilter = reportFilterAtFocus(document.activeElement);
             const restoreFocus = focusedFilter && currentPanel.contains(focusedFilter);
             const restorePaginationFocus = pagination && document.activeElement === pagination.control;
-            const restoreAssetSearchFocus = panelId === 'reportGenerator'
-                && document.activeElement?.closest?.('[data-report-asset-search]')
-                && currentPanel.contains(document.activeElement);
             const scrollPosition = reportContent.scrollTop;
             if (panelId === 'reportGenerator') {
                 // Tutup pilihan yang terbuka sebelum menggantikan panel laporan.
@@ -286,10 +286,6 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
             } else if (restoreFocus) {
                 // Kembalikan fokus ke penapis tanpa mengubah posisi paparan.
                 focusReportFilter(updatedPanel.querySelector(`select[name="${CSS.escape(focusedFilter.name)}"]`));
-            } else if (restoreAssetSearchFocus) {
-                const searchControl = updatedPanel.querySelector('[data-report-asset-search][open] input')
-                    ?? updatedPanel.querySelector('[data-report-asset-search] summary');
-                searchControl?.focus({ preventScroll: true });
             } else if (restorePaginationFocus) {
                 const nextLink = pagination.linkLabel
                     ? updatedPanel.querySelector(`.record-pagination-nav a[aria-label="${CSS.escape(pagination.linkLabel)}"]`)
@@ -403,33 +399,6 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
             page: event.detail.page,
             control: event.target.querySelector('input[name="page"]'),
         });
-    });
-
-    reportContent.addEventListener('submit', (event) => {
-        const form = event.target;
-        const searchField = form.elements?.namedItem('asset_search');
-        if (form.dataset?.reportFragment !== 'reportGenerator' || !searchField
-            || event.submitter?.name !== 'asset_page') {
-            return;
-        }
-
-        event.preventDefault();
-        const search = searchField.value.trim();
-        const previousSearch = reportUrl.searchParams.get('asset_search') ?? '';
-        const page = search === previousSearch ? event.submitter.value : '1';
-        if (search) {
-            reportUrl.searchParams.set('asset_search', search);
-        } else {
-            reportUrl.searchParams.delete('asset_search');
-        }
-        if (page === '1') {
-            reportUrl.searchParams.delete('asset_page');
-        } else {
-            reportUrl.searchParams.set('asset_page', page);
-        }
-
-        // Carian pilihan tidak menukar draf laporan atau halaman senarai yang sedang dibuka.
-        loadReportPanel('reportGenerator', true);
     });
 
     reportContent.addEventListener('change', (event) => {

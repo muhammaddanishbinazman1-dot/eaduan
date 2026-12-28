@@ -212,6 +212,16 @@
                             <option value="desc" @selected($sortDirection === 'desc')>Menurun</option>
                         </select>
 
+                        {{-- Penapis tahun aset diterima, untuk tab inventori sahaja. --}}
+                        @if (! $isMaintenanceOverview)
+                            <select name="year" aria-label="Tapis mengikut tahun aset diterima" data-auto-submit-filter>
+                                <option value="all" @selected($tahunDipilih === 'all')>Semua tahun</option>
+                                @foreach ($tahunPilihan as $tahun)
+                                    <option value="{{ $tahun }}" @selected($tahunDipilih === (string) $tahun)>{{ $tahun }}</option>
+                                @endforeach
+                            </select>
+                        @endif
+
                         @if (! $isMaintenanceOverview)
                             @foreach ($complaintSelections as $selectedAssetId => $selectedComplaintId)
                                 <input type="hidden" name="complaint_id[{{ $selectedAssetId }}]" value="{{ $selectedComplaintId }}">
@@ -255,7 +265,7 @@
                             data-live-results
                         @elseif (! $isMaintenanceOverview)
                             data-live-page="{{ $assets->currentPage() }}"
-                            @if ($statusFilter !== 'all') data-live-last-page="{{ $assets->lastPage() }}" @endif
+                                                        @if ($statusFilter !== 'all' || $tahunDipilih !== 'all') data-live-last-page="{{ $assets->lastPage() }}" @endif
                         @endif>
                     @if ($isMaintenanceOverview)
                         @include('asset.maintenance-overview')

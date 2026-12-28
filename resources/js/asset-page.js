@@ -43,6 +43,7 @@ function initAssetPage() {
             const listOptions = {
                 sort: pageSize.dataset.assetListSort,
                 per_page: pageSize.value !== '10' ? pageSize.value : '',
+                year: pageSize.dataset.assetListYear,
             };
             document.querySelectorAll('[data-asset-category-tab]').forEach((tab) => {
                 const url = new URL(tab.href);
@@ -64,6 +65,13 @@ function initAssetPage() {
                 form.elements.namedItem('return_per_page').value = listOptions.per_page;
                 form.elements.namedItem('return_page').value = assetListResults.dataset.livePage ?? '1';
                 form.elements.namedItem('return_q').value = search.trim();
+
+                  // Kekalkan tahun yang dipilih apabila borang dihantar selepas senarai ditapis.
+                const returnYear = form.elements.namedItem('return_year');
+                if (returnYear) {
+                    returnYear.value = listOptions.year ?? '';
+                }
+
                 // Bawa penapis yang sedang digunakan jika borang menyimpan status pulang.
                 const returnStatus = form.elements.namedItem('return_status');
                 if (returnStatus) {

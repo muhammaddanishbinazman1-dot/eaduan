@@ -85,7 +85,7 @@
                     </a>
 
                     <a class="chip" href="{{ route('asset.index', ['status' => 'Dilupuskan']) }}">
-                        <div class="l">Aset Utama Dilupuskan</div>
+                        <div class="l">Perkakasan dan Aksesori Dilupuskan</div>
                         <div class="n">{{ $asetDilupuskan }}</div>
                     </a>
                 </div>
