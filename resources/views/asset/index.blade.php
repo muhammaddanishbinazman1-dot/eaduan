@@ -191,7 +191,8 @@
                             >
                         @endif
 
-                        @if (! $isMaintenanceOverview)
+                        {{-- Tab Semua tiada tapisan status kerana jenis status berbeza mengikut kategori. --}}
+                        @if (! $isMaintenanceOverview && $category !== 'all')
                             <select
                                 name="status"
                                 aria-label="Tapis mengikut status aset"
@@ -252,8 +253,14 @@
                                 @if ($category === $categoryKey) aria-current="page" @endif
                             >
                                 {{ $categoryLabel }}
-                                @if (isset($jumlahAsetMengikutKategori[$categoryKey]))
-                                    <span id="assetCategoryCount-{{ $categoryKey }}" class="asset-tab-count" data-live-search-value>({{ $jumlahAsetMengikutKategori[$categoryKey] }})</span>
+                                 {{-- Kiraan Semua ialah jumlah semua kategori. --}}
+                                @php
+                                    $jumlahTab = $categoryKey === 'all'
+                                        ? array_sum($jumlahAsetMengikutKategori)
+                                        : ($jumlahAsetMengikutKategori[$categoryKey] ?? null);
+                                @endphp
+                                @if ($jumlahTab !== null)
+                                    <span id="assetCategoryCount-{{ $categoryKey }}" class="asset-tab-count" data-live-search-value>({{ $jumlahTab }})</span>
                                 @endif
                             </a>
                         @endforeach
@@ -271,6 +278,10 @@
                         @endif>
                     @if ($isMaintenanceOverview)
                         @include('asset.maintenance-overview')
+                    @else
+                     
+                    @if ($category === 'all')
+                        @include('asset.all-list')
                     @else
                     <div class="staff-table-wrap">
                         {{-- Baris jadual yang sama menjadi kad pada telefon dan mengekalkan pencetus dialog. --}}
@@ -380,7 +391,11 @@
                                             <td role="cell" data-label="Nama aset" data-card-field="title">{{ $asset->asset_name }}</td>
                                             <td role="cell" data-label="Jenama">{{ $asset->brand ?? '—' }}</td>
                                             <td role="cell" data-label="Alamat IP">{{ $asset->ip_address ?? '—' }}</td>
-                                            <td role="cell" data-label="Kos asal">{{ $asset->asset_cost !== null ? 'RM '.number_format((float) $asset->asset_cost, 2) : '—' }}</td>
+                                            {{-- Guna harga perkakasan lama jika kos asal belum direkodkan. --}}
+                                            @php
+                                                $kosAsalRangkaian = $asset->asset_cost ?? $asset->hardware_price;
+                                            @endphp
+                                            <td role="cell" data-label="Kos asal">{{ $kosAsalRangkaian !== null ? 'RM '.number_format((float) $kosAsalRangkaian, 2) : '—' }}</td>
                                             <td role="cell" data-label="Jumlah kos penyelenggaraan">{{ $asset->maintenance_cost !== null ? 'RM '.number_format((float) $asset->maintenance_cost, 2) : '—' }}</td>
                                             <td role="cell" data-label="Status perkakasan" data-card-field="status">
                                                 @include('asset.status-badge', ['labelStatus' => $asset->display_status ?? '—'])
@@ -632,6 +647,7 @@
                             </tbody>
                         </table>
                     </div>
+                    @endif
 
                     @if (in_array($category, ['Hardware_Accessories', 'network', 'server', 'license'], true))
                         @foreach ($assets as $asset)

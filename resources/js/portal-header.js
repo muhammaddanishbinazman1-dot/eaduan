@@ -18,7 +18,7 @@ export function initPortalHeader() {
         const currentHeight = container.getBoundingClientRect().height;
         slide?.cancel();
 
-        const label = expanded ? 'Ringkaskan pengepala' : 'Paparkan pengepala';
+        const label = expanded ? 'Tutup header' : 'Buka header';
         toggle.setAttribute('aria-expanded', String(expanded));
         toggle.setAttribute('aria-label', label);
         toggle.title = label;

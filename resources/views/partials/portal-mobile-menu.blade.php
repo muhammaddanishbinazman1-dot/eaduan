@@ -22,7 +22,7 @@
         <nav aria-label="Bahagian portal">
             <a href="{{ route('staff.dashboard') }}" @if ($activePage === 'dashboard') aria-current="page" @endif>Utama</a>
             <a href="{{ route('complaint.index') }}" @if ($activePage === 'complaint') aria-current="page" @endif>Aduan</a>
-            <a href="{{ route('asset.index') }}" @if ($activePage === 'asset') aria-current="page" @endif>Aset</a>
+            <a href="{{ route('asset.index', ['category' => 'all']) }}" @if ($activePage === 'asset') aria-current="page" @endif>Aset</a>
             <a href="{{ route('report.index') }}" @if ($activePage === 'report') aria-current="page" @endif>Laporan dan Analisis</a>
             <a href="{{ route('staff.index') }}" @if ($activePage === 'staff') aria-current="page" @endif>Maklumat Staf</a>
             <a href="{{ route('notice.index') }}" @if ($activePage === 'notice') aria-current="page" @endif>Maklumat Notis</a>

@@ -2640,7 +2640,7 @@ class AssetManagementTest extends TestCase
         $defaultCategoryResponse->assertDontSee('ICT-1002');
         $defaultCategoryResponse->assertDontSee('ICT-1003');
         $defaultCategoryResponse->assertDontSee('ICT-1004');
-        $defaultCategoryResponse->assertSeeText('Jumlah keseluruhan aset ICT 4');
+        $defaultCategoryResponse->assertViewHas('jumlahAsetIct', 4);
         $defaultCategoryResponse->assertSeeText('Jumlah langganan lesen perisian 1');
 
         $defaultCategoryResponse->assertSee('Jumlah kos penyelenggaraan:');

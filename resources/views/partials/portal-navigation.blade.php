@@ -21,7 +21,7 @@
     @endif
     <a class="rail-link{{ $activePage === 'dashboard' ? ' active' : '' }}" href="{{ route('staff.dashboard') }}" title="Utama" @if ($activePage === 'dashboard') aria-current="page" @endif><span aria-hidden="true">⌂</span><span>Utama</span></a>
     <a class="rail-link{{ $activePage === 'complaint' ? ' active' : '' }}" href="{{ route('complaint.index') }}" title="Aduan" @if ($activePage === 'complaint') aria-current="page" @endif><span aria-hidden="true">▤</span><span>Aduan</span></a>
-    <a class="rail-link{{ $activePage === 'asset' ? ' active' : '' }}" href="{{ route('asset.index') }}" title="Aset" @if ($activePage === 'asset') aria-current="page" @endif><span aria-hidden="true">▣</span><span>Aset</span></a>
+    <a class="rail-link{{ $activePage === 'asset' ? ' active' : '' }}" href="{{ route('asset.index', ['category' => 'all']) }}" title="Aset" @if ($activePage === 'asset') aria-current="page" @endif><span aria-hidden="true">▣</span><span>Aset</span></a>
     <a class="rail-link{{ $activePage === 'report' ? ' active' : '' }}" href="{{ route('report.index') }}" title="Laporan dan Analisis" @if ($activePage === 'report') aria-current="page" @endif><span aria-hidden="true">▥</span><span class="dashboard-desktop-label">Laporan Dan Analisis</span>@if ($withMobileMenu ?? false)<span class="dashboard-mobile-only">Laporan</span>@endif</a>
     <a class="rail-link{{ $activePage === 'staff' ? ' active' : '' }}" href="{{ route('staff.index') }}" title="Maklumat Staf" @if ($activePage === 'staff') aria-current="page" @endif><span aria-hidden="true">👤</span><span class="dashboard-desktop-label">Maklumat Staf</span>@if ($withMobileMenu ?? false)<span class="dashboard-mobile-only">Staf</span>@endif</a>
     @if ($withMobileMenu ?? false)

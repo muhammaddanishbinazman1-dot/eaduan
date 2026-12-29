@@ -72,6 +72,8 @@ class AssetController extends Controller
 
     /* Nama kategori pada skrin dan padanannya dalam pangkalan data. */
     private const ASSET_CATEGORIES = [
+        
+        'all' => 'Semua',
         'Hardware_Accessories' => 'Perkakasan dan Aksesori',
         'network' => 'Rangkaian',
         'server' => 'Pelayan',

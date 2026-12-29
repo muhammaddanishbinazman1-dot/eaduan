@@ -406,6 +406,12 @@ class AssetIndexQuery
                     $categoryValues[$category]
                 )
             )
+
+             // Tab Semua: hadkan kepada kategori yang dikira pada tab dan penapis tahun.
+            ->when(
+                $category === 'all',
+                fn (Builder $query) => $query->whereIn('a.asset_category', array_merge(...array_values($categoryValues)))
+            )
             ->when($category === 'maintenance', function (Builder $query) use ($filterHeavyMaintenance, $categoryValues): void {
                 $query->whereNotIn('a.asset_category', $categoryValues['license']);
                 $query->whereExists(function (Builder $subQuery) use ($filterHeavyMaintenance): void {

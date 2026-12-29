@@ -100,7 +100,7 @@
                         <div class="s">Urus aduan staf</div>
                     </a>
 
-                    <a href="{{ route('asset.index') }}" class="tile">
+                    <a href="{{ route('asset.index', ['category' =>'all']) }}" class="tile">
                         <div class="ic">▣</div>
                         <div class="t">Aset</div>
                         <div class="s">Urus aset ICT</div>

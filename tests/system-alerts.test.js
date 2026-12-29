@@ -1321,7 +1321,7 @@ test('portal header stays expanded when a collapse is reversed and respects redu
     reducedMotion.matches = true;
     toggle.click();
     assert.equal(header.hidden, true);
-    assert.equal(attributes['aria-label'], 'Paparkan pengepala');
+    assert.equal(attributes['aria-label'], 'Buka header');
     assert.equal(classes.has('is-animating'), false);
     assert.equal(animations.length, 2);
 });
