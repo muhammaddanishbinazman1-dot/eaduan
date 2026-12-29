@@ -197,19 +197,19 @@ class ComplaintSearchTest extends TestCase
         ])->get(route('complaint.index'));
 
         $assetUrl = route('asset.index', [
-            'category' => 'main',
+            'category' => 'Hardware_Accessories',
             'open_asset' => 'ASET-CARI-UNIK',
             'detail_complaint_id' => ['ASET-CARI-UNIK' => '42'],
         ]);
         $escapedAssetUrl = e($assetUrl);
         $mobileAssetUrl = route('asset.index', [
-            'category' => 'main',
+            'category' => 'Hardware_Accessories',
             'open_asset' => 'ASET-CARI-UNIK',
             'detail_complaint_id' => ['ASET-CARI-UNIK' => '42'],
             'detail_tab' => 'asset',
         ]);
         $mobileAssetUrlWithoutMaintenance = route('asset.index', [
-            'category' => 'main',
+            'category' => 'Hardware_Accessories',
             'open_asset' => 'ASET-STATUS-DEFAULT',
             'detail_tab' => 'asset',
         ]);

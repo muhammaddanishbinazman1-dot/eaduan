@@ -25,7 +25,7 @@ class NotifyExpiringLicensesTest extends TestCase
         DB::table('asset')->insert([
             ['asset_ID' => 'ICT-2001', 'asset_category' => 'Lesen'],
             ['asset_ID' => 'ICT-2002', 'asset_category' => 'Lesen Perisian'],
-            ['asset_ID' => 'ICT-2003', 'asset_category' => 'main'],
+            ['asset_ID' => 'ICT-2003', 'asset_category' => 'Hardware_Accessories'],
             ['asset_ID' => 'ICT-2004', 'asset_category' => 'license'],
         ]);
 

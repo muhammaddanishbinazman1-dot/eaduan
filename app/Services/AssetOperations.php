@@ -44,8 +44,9 @@ class AssetOperations
         'Selesai' => [],
     ];
 
+    /* Hardware_Accessories (perkakasan dan aksesori). */
     public const ASSET_CATEGORY_DATABASE_VALUES = [
-        'main' => ['main', 'Utama', 'Aset Utama'],
+        'Hardware_Accessories' => ['Hardware_Accessories'],
         'network' => ['network', 'Rangkaian'],
         'server' => ['server', 'Server', 'Pelayan'],
         'license' => ['license', 'Lesen', 'Lesen Perisian'],
@@ -646,7 +647,7 @@ class AssetOperations
     ): void {
         $maintenanceStatus = ! $preserveAssetStatus && in_array(
             $data['asset_category'],
-            ['main', 'server', 'network'],
+            ['Hardware_Accessories', 'server', 'network'],
             true
         )
             ? match ($data['asset_status']) {
@@ -1004,7 +1005,9 @@ class AssetOperations
     {
         abort_if($asset === null || $asset->asset_status === AssetVisibility::DELETED_STATUS, 404);
         $category = $this->assetCategoryKey($asset->asset_category ?? '');
-        abort_unless(in_array($category, ['main', 'network', 'server'], true), 404);
+
+        // Aset fizikal: Perkakasan dan Aksesori (Hardware_Accessories), rangkaian dan pelayan.
+        abort_unless(in_array($category, ['Hardware_Accessories', 'network', 'server'], true), 404);
         abort_if($asset->asset_status === 'Dilupuskan', 409, 'Aset ini telah dilupuskan.');
 
         return $category;

@@ -281,7 +281,7 @@
     text-align: left;
 }
 
-/* Baris Aset Utama boleh dibuka untuk melihat maklumat penuh. */
+/* Baris Perkakasan dan Aksesori boleh dibuka untuk melihat maklumat penuh. */
 .asset-detail-trigger {
     cursor: pointer;
 }

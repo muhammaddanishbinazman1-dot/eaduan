@@ -79,7 +79,7 @@ class ReportControllerTest extends TestCase
             'Staff_ID' => 2, 'Staff_Name' => 'Staf Semasa',
             'Staff_Position' => 'Pentadbir', 'Staff_Status' => 'Aktif',
         ]);
-        DB::table('asset')->insert(['asset_ID' => 'QA-1', 'asset_name' => 'Komputer ujian', 'asset_category' => 'main']);
+        DB::table('asset')->insert(['asset_ID' => 'QA-1', 'asset_name' => 'Komputer ujian', 'asset_category' => 'Hardware_Accessories']);
         DB::table('complaint')->insert(['asset_ID' => 'QA-1', 'c_date' => '2025-02-03 09:00:00']);
         $headers = ['Accept' => 'text/html', 'X-Requested-With' => 'XMLHttpRequest', 'X-Report-Fragment' => 'analysisSection'];
         $url = route('report.index', ['section' => 'analisis', 'year' => 2025]);
@@ -258,7 +258,7 @@ class ReportControllerTest extends TestCase
             'Staff_Position' => 'Pentadbir', 'Staff_Status' => 'Aktif',
         ]);
         DB::table('asset')->insert([
-            'asset_ID' => 'PC1', 'asset_name' => 'Komputer', 'asset_category' => 'main',
+            'asset_ID' => 'PC1', 'asset_name' => 'Komputer', 'asset_category' => 'Hardware_Accessories',
         ]);
         DB::table('complaint')->insert([
             'c_ID' => 1, 'asset_ID' => 'PC1', 'c_title' => 'Rosak',
@@ -319,10 +319,10 @@ class ReportControllerTest extends TestCase
         ]);
 
         DB::table('asset')->insert([
-            ['asset_ID' => 'M02', 'asset_name' => 'Komputer', 'asset_category' => 'main'],
-            ['asset_ID' => 'M01', 'asset_name' => 'Komputer', 'asset_category' => 'main'],
-            ['asset_ID' => 'M03', 'asset_name' => 'Aset lain', 'asset_category' => 'main'],
-            ['asset_ID' => 'M04', 'asset_name' => 'Terbanyak', 'asset_category' => 'main'],
+            ['asset_ID' => 'M02', 'asset_name' => 'Komputer', 'asset_category' => 'Hardware_Accessories'],
+            ['asset_ID' => 'M01', 'asset_name' => 'Komputer', 'asset_category' => 'Hardware_Accessories'],
+            ['asset_ID' => 'M03', 'asset_name' => 'Aset lain', 'asset_category' => 'Hardware_Accessories'],
+            ['asset_ID' => 'M04', 'asset_name' => 'Terbanyak', 'asset_category' => 'Hardware_Accessories'],
         ]);
         DB::table('complaint')->insert([
             ['asset_ID' => 'M02'],
@@ -359,7 +359,7 @@ class ReportControllerTest extends TestCase
             DB::table('asset')->insert([
                 'asset_ID' => $assetId,
                 'asset_name' => 'Komputer '.str_pad((string) $number, 2, '0', STR_PAD_LEFT),
-                'asset_category' => 'main',
+                'asset_category' => 'Hardware_Accessories',
             ]);
             DB::table('complaint')->insert(['asset_ID' => $assetId]);
         }
@@ -420,7 +420,7 @@ class ReportControllerTest extends TestCase
         $fragments = [
             'monthlyComplaintPanel' => ['year' => 2026],
             'maintenanceCostPanel' => ['maintenance_year' => 2026],
-            'agingComplaintPanel' => ['aging_category' => 'main'],
+            'agingComplaintPanel' => ['aging_category' => 'Hardware_Accessories'],
             'departmentComplaintPanel' => [
                 'department_year' => 2026,
                 'department_month' => 3,
@@ -510,7 +510,7 @@ class ReportControllerTest extends TestCase
         DB::table('asset')->insert([
             'asset_ID' => 'M1',
             'asset_name' => 'Komputer',
-            'asset_category' => 'main',
+            'asset_category' => 'Hardware_Accessories',
         ]);
         DB::table('complaint')->insert([
             ['asset_ID' => 'M1', 'c_date' => '2025-03-01 10:00:00'],
@@ -550,8 +550,8 @@ class ReportControllerTest extends TestCase
         ]);
 
         DB::table('asset')->insert([
-            ['asset_ID' => 'M1', 'asset_name' => 'Komputer Makmal', 'asset_category' => 'main'],
-            ['asset_ID' => 'M2', 'asset_name' => 'Komputer Pejabat', 'asset_category' => 'main'],
+            ['asset_ID' => 'M1', 'asset_name' => 'Komputer Makmal', 'asset_category' => 'Hardware_Accessories'],
+            ['asset_ID' => 'M2', 'asset_name' => 'Komputer Pejabat', 'asset_category' => 'Hardware_Accessories'],
             ['asset_ID' => 'S1', 'asset_name' => 'Server Utama', 'asset_category' => 'server'],
             ['asset_ID' => 'N1', 'asset_name' => 'Router Utama', 'asset_category' => 'network'],
             ['asset_ID' => 'L1', 'asset_name' => 'Lesen Perisian', 'asset_category' => 'license'],
@@ -582,7 +582,7 @@ class ReportControllerTest extends TestCase
                 $category->kategoriAset,
                 (int) $category->jumlahAduan,
             ])->all() === [
-                ['Aset Utama', 5],
+                ['Perkakasan dan Aksesori', 5],
                 ['Pelayan', 3],
                 ['Rangkaian', 0],
             ];
@@ -606,7 +606,7 @@ class ReportControllerTest extends TestCase
         ]);
 
         DB::table('asset')->insert([
-            ['asset_ID' => 'M1', 'asset_name' => 'Komputer Makmal', 'asset_category' => 'Utama'],
+            ['asset_ID' => 'M1', 'asset_name' => 'Komputer Makmal', 'asset_category' => 'Hardware_Accessories'],
             ['asset_ID' => 'S1', 'asset_name' => 'Pelayan Utama', 'asset_category' => 'Server'],
             ['asset_ID' => 'N1', 'asset_name' => 'Router Utama', 'asset_category' => 'Rangkaian'],
             ['asset_ID' => 'L1', 'asset_name' => 'Lesen Perisian', 'asset_category' => 'Lesen'],
@@ -637,7 +637,7 @@ class ReportControllerTest extends TestCase
                 $category->kategoriAset,
                 (int) $category->jumlahAduan,
             ])->all() === [
-                ['Aset Utama', 2],
+                ['Perkakasan dan Aksesori', 2],
                 ['Pelayan', 1],
                 ['Rangkaian', 1],
             ];
@@ -669,7 +669,7 @@ class ReportControllerTest extends TestCase
             ['m_status' => 'Selesai', 'm_date' => null, 'm_cost' => 900.00],
         ]);
         DB::table('asset')->insert([
-            'asset_ID' => 'DEL-COST', 'asset_name' => 'Aset dipadam', 'asset_category' => 'main', 'asset_status' => 'Dipadam',
+            'asset_ID' => 'DEL-COST', 'asset_name' => 'Aset dipadam', 'asset_category' => 'Hardware_Accessories', 'asset_status' => 'Dipadam',
         ]);
         DB::table('maintenance')->insert([
             'asset_ID' => 'DEL-COST', 'm_status' => 'Selesai', 'm_date' => '2025-01-15', 'm_cost' => 9000,
@@ -899,7 +899,7 @@ class ReportControllerTest extends TestCase
         DB::table('asset')->insert([
             'asset_ID' => 'M1',
             'asset_name' => 'Komputer Makmal',
-            'asset_category' => 'main',
+            'asset_category' => 'Hardware_Accessories',
         ]);
         DB::table('complaint')->insert([
             ['asset_ID' => 'M1', 'c_date' => now()->subDay()->toDateTimeString()],
@@ -933,7 +933,7 @@ class ReportControllerTest extends TestCase
             'Staff_Status' => 'Aktif',
         ]);
         DB::table('asset')->insert([
-            ['asset_ID' => 'M1', 'asset_name' => 'Komputer Utama', 'asset_category' => 'main'],
+            ['asset_ID' => 'M1', 'asset_name' => 'Komputer Utama', 'asset_category' => 'Hardware_Accessories'],
             ['asset_ID' => 'S1', 'asset_name' => 'Pelayan Utama', 'asset_category' => 'server'],
             ['asset_ID' => 'N1', 'asset_name' => 'Rangkaian Utama', 'asset_category' => 'network'],
         ]);
@@ -979,9 +979,9 @@ class ReportControllerTest extends TestCase
         $response = $this->withSession([
             'Staff_ID' => 2,
             'last_activity' => time(),
-        ])->get(route('report.index', ['section' => 'analisis', 'aging_category' => 'main']));
+        ])->get(route('report.index', ['section' => 'analisis', 'aging_category' => 'Hardware_Accessories']));
 
-        $response->assertViewHas('kategoriUmurDipilih', 'main');
+        $response->assertViewHas('kategoriUmurDipilih', 'Hardware_Accessories');
         $response->assertViewHas('aduanMengikutUmur', [
             '0–7 hari' => 1,
             '8–30 hari' => 1,
@@ -996,7 +996,7 @@ class ReportControllerTest extends TestCase
         DB::table('staff')->insert([
             'Staff_ID' => 2, 'Staff_Name' => 'Staf Semasa', 'Staff_Position' => 'Pentadbir', 'Staff_Status' => 'Aktif',
         ]);
-        DB::table('asset')->insert(['asset_ID' => 'M1', 'asset_name' => 'Komputer', 'asset_category' => 'main']);
+        DB::table('asset')->insert(['asset_ID' => 'M1', 'asset_name' => 'Komputer', 'asset_category' => 'Hardware_Accessories']);
 
         foreach ([
             '2026-11-04 23:59:59', '2026-10-28 00:00:00', '2026-10-27 23:59:59',
@@ -1025,7 +1025,7 @@ class ReportControllerTest extends TestCase
         DB::table('asset')->insert([
             'asset_ID' => 'M1',
             'asset_name' => 'Komputer Makmal',
-            'asset_category' => 'main',
+            'asset_category' => 'Hardware_Accessories',
         ]);
 
         $aduanBelumDiurus = DB::table('complaint')->insertGetId(['asset_ID' => 'M1']);
@@ -1057,7 +1057,7 @@ class ReportControllerTest extends TestCase
                 $category['label'],
                 $category['counts'],
             ])->all() === [
-                ['Aset Utama', ['new' => 2, 'processing' => 3, 'completed' => 1, 'other' => 1]],
+                ['Perkakasan dan Aksesori', ['new' => 2, 'processing' => 3, 'completed' => 1, 'other' => 1]],
                 ['Pelayan', ['new' => 0, 'processing' => 0, 'completed' => 0, 'other' => 0]],
                 ['Rangkaian', ['new' => 0, 'processing' => 0, 'completed' => 0, 'other' => 0]],
             ];
@@ -1107,20 +1107,20 @@ class ReportControllerTest extends TestCase
             'Staff_Position' => 'Pentadbir', 'Staff_Status' => 'Aktif',
         ]);
         foreach ([
-            ['A1', 'main', 'Baik', 'Unit Tidak Terjejas'],
-            ['A2', 'Utama', 'Bermasalah', 'Unit Teknikal'],
+            ['A1', 'Hardware_Accessories', 'Baik', 'Unit Tidak Terjejas'],
+            ['A2', 'Hardware_Accessories', 'Bermasalah', 'Unit Teknikal'],
             ['N1', 'Rangkaian', 'Dalam Penyelenggaraan', ' unit teknikal '],
             ['N2', 'network', 'Dalam Penyelenggaraan', null],
             ['N3', 'network', null, null],
             ['S1', 'Pelayan', 'Dilupuskan', 'Unit Tidak Terjejas'],
             ['S2', 'server', 'Dalam Gantian', 'Unit Aset'],
-            ['A3', 'main', 'Bermasalah', ' '],
-            ['A4', 'main', 'Dalam Penyelenggaraan', null],
-            ['A5', 'main', 'Dilupuskan', null],
-            ['A6', 'main', 'Selesai', null],
-            ['A7', 'main', 'Dalam Gantian', null],
+            ['A3', 'Hardware_Accessories', 'Bermasalah', ' '],
+            ['A4', 'Hardware_Accessories', 'Dalam Penyelenggaraan', null],
+            ['A5', 'Hardware_Accessories', 'Dilupuskan', null],
+            ['A6', 'Hardware_Accessories', 'Selesai', null],
+            ['A7', 'Hardware_Accessories', 'Dalam Gantian', null],
             ['L1', 'license', 'Bermasalah', 'Unit Lesen'],
-            ['DEL-POLAR', 'main', 'Dipadam', 'Unit Teknikal'],
+            ['DEL-POLAR', 'Hardware_Accessories', 'Dipadam', 'Unit Teknikal'],
         ] as [$assetId, $category, $status, $unit]) {
             DB::table('asset')->insert([
                 'asset_ID' => $assetId, 'asset_name' => $assetId, 'asset_category' => $category,
@@ -1139,9 +1139,9 @@ class ReportControllerTest extends TestCase
 
         $response->assertOk()
             ->assertViewHas('statusMengikutKategoriAset', function ($kategori): bool {
-                $this->assertSame(['main' => 1, 'server' => 0, 'network' => 1], $kategori->map(fn (array $data): int => $data['lain'])->all());
+                $this->assertSame(['Hardware_Accessories' => 1, 'server' => 0, 'network' => 1], $kategori->map(fn (array $data): int => $data['lain'])->all());
                 $this->assertSame([
-                    'main' => ['Baik' => 1, 'Bermasalah' => 2, 'Dalam Penyelenggaraan' => 1, 'Dalam Gantian' => 1, 'Dilupuskan' => 1],
+                    'Hardware_Accessories' => ['Baik' => 1, 'Bermasalah' => 2, 'Dalam Penyelenggaraan' => 1, 'Dalam Gantian' => 1, 'Dilupuskan' => 1],
                     'server' => ['Baik' => 0, 'Bermasalah' => 0, 'Dalam Penyelenggaraan' => 0, 'Dalam Gantian' => 1, 'Dilupuskan' => 1],
                     'network' => ['Baik' => 0, 'Bermasalah' => 0, 'Dalam Penyelenggaraan' => 2, 'Dalam Gantian' => 0, 'Dilupuskan' => 0],
                 ], $kategori->map(fn (array $data): array => $data['status']->pluck('jumlah', 'label')->all())->all());
@@ -1152,7 +1152,7 @@ class ReportControllerTest extends TestCase
                 ['label' => 'Unit Teknikal', 'jumlah' => 2],
                 ['label' => 'Unit Aset', 'jumlah' => 1],
             ])
-            ->assertSeeInOrder(['>Aset Utama</option>', '>Rangkaian</option>', '>Pelayan</option>', '>Lesen Perisian</option>'], false)
+            ->assertSeeInOrder(['>Perkakasan dan Aksesori</option>', '>Rangkaian</option>', '>Pelayan</option>', '>Lesen Perisian</option>'], false)
             ->assertSee('data-report-inventory-chart="assetInventoryStatus"', false)
             ->assertSee('data-report-inventory-chart="assetInventoryStatus-network"', false)
             ->assertSee('data-report-inventory-chart="assetInventoryStatus-server"', false)
@@ -1175,7 +1175,7 @@ class ReportControllerTest extends TestCase
         foreach (range(1, 10) as $number) {
             $unit = sprintf('Unit Z%02d', $number);
             DB::table('asset')->insert([
-                'asset_ID' => $unit, 'asset_name' => $unit, 'asset_category' => 'main',
+                'asset_ID' => $unit, 'asset_name' => $unit, 'asset_category' => 'Hardware_Accessories',
                 'asset_status' => 'Bermasalah', 'asset_sub_unit' => $unit,
             ]);
         }

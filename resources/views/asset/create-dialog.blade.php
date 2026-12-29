@@ -59,7 +59,7 @@
             <div class="asset-create-field">
                 <label for="asset_category">Kategori aset:</label>
                 <select id="asset_category" name="asset_category" required>
-                    <option value="main" @selected(old('asset_category', 'main') === 'main')>
+                    <option value="Hardware_Accessories" @selected(old('asset_category', 'Hardware_Accessories') === 'Hardware_Accessories')>
                         Lain-lain[Perkakasan dan Aksesori]
                     </option>
                     <option value="network" @selected(old('asset_category') === 'network')>
@@ -77,7 +77,7 @@
                 @enderror
             </div>
 
-            <div id="assetTypeField" class="asset-create-field" @if (old('asset_category', 'main') !== 'main') hidden @endif>
+            <div id="assetTypeField" class="asset-create-field" @if (old('asset_category', 'Hardware_Accessories') !== 'Hardware_Accessories') hidden @endif>
                 <label for="asset_type">Jenis Perkakasan dan Aksesori: <span class="asterisk-color" aria-hidden="true">*</span></label>
                 <input
                     id="asset_type"
@@ -85,7 +85,7 @@
                     value="{{ old('asset_type') }}"
                     maxlength="50"
                     placeholder="contoh: Komputer, Papan Kekunci, Tetikus"
-                    @if (old('asset_category', 'main') === 'main') required @else disabled @endif
+                    @if (old('asset_category', 'Hardware_Accessories') === 'Hardware_Accessories') required @else disabled @endif
                 >
                 @error('asset_type')
                     <span class="asset-error">{{ $message }}</span>
@@ -94,14 +94,14 @@
 
             <div id="assetBrandField" class="asset-create-field" @if (old('asset_category') === 'license') hidden @endif>
                 <label for="brand">Jenama:
-                    <span id="brandRequiredMark" class="asterisk-color" aria-hidden="true" @if (old('asset_category', 'main') !== 'main') hidden @endif>*</span>
+                    <span id="brandRequiredMark" class="asterisk-color" aria-hidden="true" @if (old('asset_category', 'Hardware_Accessories') !== 'Hardware_Accessories') hidden @endif>*</span>
                 </label>
                 <input
                     id="brand"
                     name="brand"
                     value="{{ old('brand') }}"
                     maxlength="50"
-                    @if (old('asset_category', 'main') === 'main') required @endif
+                    @if (old('asset_category', 'Hardware_Accessories') === 'Hardware_Accessories') required @endif
                     @if (old('asset_category') === 'license') disabled @endif
                 >
                 @error('brand')

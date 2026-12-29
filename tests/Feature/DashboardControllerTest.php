@@ -140,7 +140,7 @@ class DashboardControllerTest extends TestCase
         Schema::create('asset', static function (Blueprint $table): void {
             $table->string('asset_ID', 40)->primary();
             $table->string('asset_type');
-            $table->string('asset_category')->default('main');
+            $table->string('asset_category')->default('Hardware_Accessories');
             $table->string('asset_status');
         });
         Schema::create('complaint', static function (Blueprint $table): void {

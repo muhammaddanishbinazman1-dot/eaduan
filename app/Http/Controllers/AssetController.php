@@ -56,7 +56,7 @@ class AssetController extends Controller
     private const ASSET_LIST_PAGE_SIZES = [10, 25, 50, 100];
 
     private const ASSET_STATUS_FILTERS = [
-        'main' => ['Baik', 'Bermasalah', 'Lain-lain', 'Dilupuskan'],
+        'Hardware_Accessories' => ['Baik', 'Bermasalah', 'Lain-lain', 'Dilupuskan'],
         'network' => ['Baik', 'Bermasalah', 'Lain-lain', 'Dilupuskan'],
         'server' => ['Baik', 'Bermasalah', 'Lain-lain', 'Dilupuskan'],
         'license' => ['Aktif', 'Tamat Tempoh'],
@@ -72,7 +72,7 @@ class AssetController extends Controller
 
     /* Nama kategori pada skrin dan padanannya dalam pangkalan data. */
     private const ASSET_CATEGORIES = [
-        'main' => 'Perkakasan dan Aksesori',
+        'Hardware_Accessories' => 'Perkakasan dan Aksesori',
         'network' => 'Rangkaian',
         'server' => 'Pelayan',
         'license' => 'Lesen Perisian',
@@ -121,7 +121,7 @@ class AssetController extends Controller
             'detail_complaint_id.*' => ['required', 'string', 'regex:/^(all|[0-9]+)$/'],
         ]);
 
-        $category = $validated['category'] ?? 'main';
+        $category = $validated['category'] ?? 'Hardware_Accessories';
         $disposalForm = null;
         if (isset($validated['open_disposal'])) {
             $this->authorizeAssetManagement();
@@ -515,9 +515,9 @@ class AssetController extends Controller
         $data = $request->validate([
             'asset_ID' => ['required', 'string', 'max:40', Rule::unique('asset', 'asset_ID')],
             'asset_name' => ['required', 'string', 'max:100'],
-            'asset_category' => ['required', Rule::in(['main', ...array_keys(self::ASSET_CATEGORY_TYPES)])],
-            'asset_type' => ['required_if:asset_category,main', 'nullable', 'string', 'max:50'],
-            'brand' => ['required_if:asset_category,main', 'nullable', 'string', 'max:50'],
+            'asset_category' => ['required', Rule::in(['Hardware_Accessories', ...array_keys(self::ASSET_CATEGORY_TYPES)])],
+            'asset_type' => ['required_if:asset_category,Hardware_Accessories', 'nullable', 'string', 'max:50'],
+            'brand' => ['required_if:asset_category,Hardware_Accessories', 'nullable', 'string', 'max:50'],
             'asset_owner' => ['required', 'string', 'max:100'],
             'asset_sub_unit' => ['required', 'string', 'max:100'],
             'asset_cost' => ['required', 'numeric', 'min:0', 'max:99999999.99'],
@@ -531,7 +531,7 @@ class AssetController extends Controller
             'asset_status' => [
                 'exclude_if:asset_category,license',
                 'exclude_if:asset_category,network',
-                'required_if:asset_category,main,server',
+                'required_if:asset_category,Hardware_Accessories,server',
                 Rule::in(self::NEW_ASSET_STATUSES),
             ],
             'hardware_status' => [
@@ -568,7 +568,7 @@ class AssetController extends Controller
             'm_date' => ['prohibited'],
             'm_cost' => ['prohibited'],
         ], [
-            'asset_ID.unique' => 'Tambah aset gagal kerana ID aset yang dimasukkan telahpun wujud.',
+            'asset_ID.unique' => 'Tambah aset gagal kerana ID aset yang dimasukkan telahpun atau pernah wujud.',
             'amount_paid.required_if' => 'Masukkan amaun pembayaran untuk lesen ini.',
             'm_date.prohibited' => 'Penyelenggaraan perlu direkod melalui kod aduan.',
             'm_cost.prohibited' => 'Penyelenggaraan perlu direkod melalui kod aduan.',
@@ -579,7 +579,7 @@ class AssetController extends Controller
             : ($data['asset_category'] === 'license' ? null : $data['asset_status']);
         $data['asset_type'] = self::ASSET_CATEGORY_TYPES[$data['asset_category']]
             ?? $data['asset_type'];
-        if ($data['asset_category'] === 'main') {
+        if ($data['asset_category'] === 'Hardware_Accessories') {
             $data['asset_type'] = $this->canonicalMainAssetType($data['asset_type']);
         }
 
@@ -662,7 +662,7 @@ class AssetController extends Controller
         $data['asset_type'] = self::ASSET_CATEGORY_TYPES[$data['asset_category']]
             ?? $data['asset_type'];
 
-        if ($data['asset_category'] === 'main') {
+        if ($data['asset_category'] === 'Hardware_Accessories') {
             $data['asset_type'] = $this->canonicalMainAssetType($data['asset_type']);
         }
 
@@ -892,12 +892,12 @@ class AssetController extends Controller
         });
     }
 
-    /** Guna semula ejaan jenis aset sedia ada supaya pilihan yang sama tidak berulang. */
+    /** Main merujuk kepada Hardware_Accessories. Guna semula ejaan jenis aset sedia ada supaya tidak berulang. */
     private function canonicalMainAssetType(string $assetType): string
     {
         $assetType = preg_replace('/\s+/u', ' ', trim($assetType)) ?? trim($assetType);
 
-        $existingType = AssetVisibility::withoutDeleted(DB::table('asset'))->whereIn('asset_category', AssetOperations::ASSET_CATEGORY_DATABASE_VALUES['main'])
+        $existingType = AssetVisibility::withoutDeleted(DB::table('asset'))->whereIn('asset_category', AssetOperations::ASSET_CATEGORY_DATABASE_VALUES['Hardware_Accessories'])
             ->whereRaw('LOWER(TRIM(asset_type)) = ?', [mb_strtolower($assetType, 'UTF-8')])
             ->value('asset_type');
 
@@ -939,13 +939,13 @@ class AssetController extends Controller
             'return_page' => ['nullable', 'integer', 'min:1'],
         ])->validate();
 
-        $category = $category ?? $context['return_category'] ?? 'main';
+        $category = $category ?? $context['return_category'] ?? 'Hardware_Accessories';
         $search = trim($context['return_q'] ?? '');
         $page = (int) ($context['return_page'] ?? 1);
 
         $parameters = [];
 
-        if ($category !== 'main') {
+        if ($category !== 'Hardware_Accessories') {
             $parameters['category'] = $category;
         }
 

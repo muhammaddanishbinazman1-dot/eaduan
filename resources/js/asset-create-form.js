@@ -30,7 +30,7 @@ export function initAssetCreateForm(formSource) {
 
     function kemasKiniJenamaTambah() {
         const tiadaJenama = ['license', 'server'].includes(assetCategoryInput.value);
-        const wajibJenama = assetCategoryInput.value === 'main';
+        const wajibJenama = assetCategoryInput.value === 'Hardware_Accessories';
 
         assetBrandField.hidden = tiadaJenama;
         assetBrandInput.disabled = tiadaJenama;

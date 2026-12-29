@@ -4,7 +4,7 @@
         <h3 id="assetInventoryStatusHeading">Status semasa aset ICT</h3>
         @php
             $panelAset = [
-                'main' => 'reportMainAssetStatus',
+                'Hardware_Accessories' => 'reportMainAssetStatus',
                 'network' => 'reportNetworkAssetStatus',
                 'server' => 'reportServerAssetStatus',
             ];

@@ -64,8 +64,8 @@ class AssetUpdateValidation
             'asset_version' => ['required_with:complaint_filter', 'nullable', 'string', 'size:64'],
             'disposal_reason' => ['nullable', 'string', 'max:1000'],
             'asset_name' => ['required', 'string', 'max:100'],
-            'asset_category' => ['required', Rule::in(['main', ...array_keys($assetCategoryTypes)])],
-            'asset_type' => ['required_if:asset_category,main', 'nullable', 'string', 'max:50'],
+            'asset_category' => ['required', Rule::in(['Hardware_Accessories', ...array_keys($assetCategoryTypes)])],
+            'asset_type' => ['required_if:asset_category,Hardware_Accessories', 'nullable', 'string', 'max:50'],
             'brand' => ['nullable', 'string', 'max:50'],
             'asset_owner' => ['required', 'string', 'max:100'],
             'asset_sub_unit' => ['required', 'string', 'max:100'],
@@ -80,7 +80,7 @@ class AssetUpdateValidation
             'asset_status' => [
                 'exclude_if:asset_category,license',
                 'exclude_if:asset_category,network',
-                'required_if:asset_category,main,server',
+                'required_if:asset_category,Hardware_Accessories,server',
                 Rule::in($allowedUpdateStatuses),
             ],
             'hardware_status' => [

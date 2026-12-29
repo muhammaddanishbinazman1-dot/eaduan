@@ -67,7 +67,7 @@ test('complaint card opens its asset and leaves the details button and dialog to
     let onClick;
     let width = 390;
     const actions = [];
-    const assetPath = '/aset?category=main&open_asset=ICT-1&detail_complaint_id%5BICT-1%5D=42';
+    const assetPath = '/aset?category=Hardware_Accessories&open_asset=ICT-1&detail_complaint_id%5BICT-1%5D=42';
     const mobileAssetUrl = assetPath + '&detail_tab=asset';
     const row = {
         dataset: { assetUrl: assetPath, mobileAssetUrl },
@@ -551,7 +551,7 @@ for (const resultId of ['assetResults', 'complaintResults']) {
         t.after(() => Object.assign(globalThis, globals));
         const year = { id: `${resultId === 'assetResults' ? 'asset' : 'complaint'}-year-filter`, name: 'year', value: '2024', innerHTML: '2024 options', addEventListener() {}, dispatchEvent(event) { this.lastEvent = event.type; } };
         const tab = { href: 'http://localhost/aset?category=network&year=2024' };
-        const results = { id: resultId, innerHTML: 'old results', dataset: { liveCategory: 'main', livePage: '1' }, querySelector: () => null, contains: () => false, addEventListener() {} };
+        const results = { id: resultId, innerHTML: 'old results', dataset: { liveCategory: 'Hardware_Accessories', livePage: '1' }, querySelector: () => null, contains: () => false, addEventListener() {} };
         const form = {
             id: 'filters', dataset: { resultsTarget: resultId }, hasAttribute: (name) => name === 'data-live-search',
             querySelector: () => null, querySelectorAll: () => [year], contains: () => false, addEventListener() {},

@@ -12,7 +12,7 @@
                                 ({{ $aduanMengikutKategori->first()->jumlahAduan }} aduan)</strong></p>
                         @if ($asetUtamaPalingBanyakAduan !== null)
                         <p>
-                            <span class="dashboard-desktop-label">Aset Utama yang paling banyak menerima aduan:</span><span class="dashboard-mobile-only">Aset utama tertinggi:</span>
+                            <span class="dashboard-desktop-label">Perkakasan dan Aksesori yang paling banyak menerima aduan:</span><span class="dashboard-mobile-only">Perkakasan dan Aksesori tertinggi:</span>
                             <strong>{{ $asetUtamaPalingBanyakAduan->asset_name }}
                                 ({{ $asetUtamaPalingBanyakAduan->jumlahAduan }} aduan)</strong>
                         </p>
@@ -45,18 +45,18 @@
                         </script>
                         @endif
                     </div>
-                    {{-- Senaraikan aset utama yang paling banyak menerima aduan. --}}
+                    {{-- Senaraikan Perkakasan dan Aksesori yang paling banyak menerima aduan. --}}
                     <div class="snap report-chart">
-                        <h4 class="dashboard-desktop-label">Carta bar untuk kategori Aset Utama</h4>
-                        <h3><span class="dashboard-desktop-label">Berikut ialah 8 bilangan aset-aset utama yang paling banyak menerima Aduan</span><span class="dashboard-mobile-only">8 aset utama dengan aduan tertinggi</span></h3>
+                        <h4 class="dashboard-desktop-label">Carta bar untuk kategori Perkakasan dan Aksesori</h4>
+                        <h3><span class="dashboard-desktop-label">Berikut ialah 8 bilangan Perkakasan dan Aksesori yang paling banyak menerima Aduan</span><span class="dashboard-mobile-only">8 Perkakasan dan Aksesori dengan aduan tertinggi</span></h3>
 
                         @if ($aduanMengikutAsetUtama->isEmpty())
-                        <p>Tiada aduan untuk aset utama buat masa ini.</p>
+                        <p>Tiada aduan untuk Perkakasan dan Aksesori buat masa ini.</p>
                         @else
                         <div class="report-analysis-chart report-asset-chart" id="assetComplaintChartContainer">
-                            <canvas id="assetComplaintChart" role="img" aria-label="Carta bar aduan mengikut aset utama. Data penuh tersedia di bawah."></canvas>
+                            <canvas id="assetComplaintChart" role="img" aria-label="Carta bar aduan mengikut Perkakasan dan Aksesori. Data penuh tersedia di bawah."></canvas>
                         </div>
-                        <p id="assetComplaintChartError" role="alert" hidden>Carta aset utama tidak dapat dimuatkan. Data masih tersedia di bawah.</p>
+                        <p id="assetComplaintChartError" role="alert" hidden>Carta Perkakasan dan Aksesori tidak dapat dimuatkan. Data masih tersedia di bawah.</p>
                         <noscript><p>Carta memerlukan JavaScript. Data masih tersedia di bawah.</p></noscript>
                         <script type="application/json" data-report-static-chart="asset-main">
                             {!! Illuminate\Support\Js::encode($aduanMengikutAsetUtama->map(fn ($rekod) => [
@@ -65,7 +65,7 @@
                             ])->values()) !!}
                         </script>
                         <details id="assetComplaintData">
-                            <summary>Lihat data aduan mengikut aset utama</summary>
+                            <summary>Lihat data aduan mengikut Perkakasan dan Aksesori</summary>
                             <ol>
                                 @foreach ($aduanMengikutAsetUtama as $rekod)
                                     <li>{{ $rekod->asset_name }} ({{ $rekod->asset_ID }}): {{ $rekod->jumlahAduan }} aduan</li>

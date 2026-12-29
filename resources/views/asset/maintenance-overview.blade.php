@@ -82,7 +82,7 @@
             @endphp
             <dialog id="{{ $dialogId }}" class="staff-dialog asset-detail-dialog" aria-labelledby="{{ $dialogId }}-title">
                 <div class="asset-detail-heading">
-                    <div><p class="asset-detail-eyebrow">{{ $label }} · Paparan sahaja</p><h2 id="{{ $dialogId }}-title">{{ $asset->asset_name }}</h2></div>
+                    <div><p class="asset-detail-eyebrow">{{ $label }} · Maklumat Penyelenggaraan</p><h2 id="{{ $dialogId }}-title">{{ $asset->asset_name }}</h2></div>
                     <button type="button" class="asset-detail-close" aria-label="Tutup maklumat aset" data-close-dialog="{{ $dialogId }}">×</button>
                 </div>
                 <dl class="asset-detail-grid">

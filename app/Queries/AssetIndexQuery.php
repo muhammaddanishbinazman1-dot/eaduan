@@ -55,7 +55,7 @@ class AssetIndexQuery
         $jumlahAsetIct = (int) $physicalAssetTotals->asset_count;
         $jumlahKosPenyelenggaraan = AssetVisibility::withoutDeleted(DB::table('asset as a'), 'a.asset_status')
             ->join('maintenance as m', 'm.asset_ID', '=', 'a.asset_ID')
-            ->whereIn('a.asset_category', array_merge($categoryValues['main'], $categoryValues['server'], $categoryValues['network']))
+            ->whereIn('a.asset_category', array_merge($categoryValues['Hardware_Accessories'], $categoryValues['server'], $categoryValues['network']))
             ->sum('m.m_cost');
         $kosAsetAsas = $physicalAssetTotals->base_cost ?: 0;
         $jumlahLanggananLesen = AssetVisibility::withoutDeleted(DB::table('asset as a'), 'a.asset_status')
@@ -119,7 +119,7 @@ class AssetIndexQuery
         }
 
         $eligibleAsset = AssetVisibility::withoutDeleted(DB::table('asset as a'), 'a.asset_status')
-            ->when(in_array($category, ['main', 'network', 'server'], true),
+            ->when(in_array($category, ['Hardware_Accessories', 'network', 'server'], true),
                 fn (Builder $query) => $query->whereIn('a.asset_category', $categoryValues[$category]))
             ->when($category === 'maintenance', function (Builder $query) use ($categoryValues, $filterHeavyMaintenance): void {
                 $query->whereNotIn('a.asset_category', $categoryValues['license'])
@@ -400,7 +400,7 @@ class AssetIndexQuery
             })
 
             ->when(
-                in_array($category, ['main', 'network', 'server', 'license'], true),
+                in_array($category, ['Hardware_Accessories', 'network', 'server', 'license'], true),
                 fn ($query) => $query->whereIn(
                     'a.asset_category',
                     $categoryValues[$category]
@@ -417,7 +417,7 @@ class AssetIndexQuery
                 });
             })
             ->when(
-                in_array($category, ['main', 'network', 'server'], true)
+                in_array($category, ['Hardware_Accessories', 'network', 'server'], true)
                     && $statusFilter !== 'all',
                 function (Builder $query) use ($statusFilter, $generalAssetStatusSql): void {
                     if ($statusFilter === 'Lain-lain') {
@@ -500,7 +500,7 @@ class AssetIndexQuery
 
         if (
             $targetAssetId === null
-            || ! in_array($category, ['main', 'network', 'server', 'license'], true)
+            || ! in_array($category, ['Hardware_Accessories', 'network', 'server', 'license'], true)
         ) {
             return null;
         }

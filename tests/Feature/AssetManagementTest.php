@@ -56,7 +56,7 @@ class AssetManagementTest extends TestCase
         $this->createManager();
 
         foreach ([
-            ['asset_ID' => 'DB-MAIN', 'asset_category' => 'Utama'],
+            ['asset_ID' => 'DB-MAIN', 'asset_category' => 'Hardware_Accessories'],
             ['asset_ID' => 'DB-NETWORK', 'asset_category' => 'Rangkaian'],
             ['asset_ID' => 'DB-SERVER', 'asset_category' => 'Server'],
             ['asset_ID' => 'DB-LICENSE', 'asset_category' => 'Lesen'],
@@ -71,7 +71,7 @@ class AssetManagementTest extends TestCase
         }
 
         foreach ([
-            'main' => 'DB-MAIN',
+            'Hardware_Accessories' => 'DB-MAIN',
             'network' => 'DB-NETWORK',
             'server' => 'DB-SERVER',
             'license' => 'DB-LICENSE',
@@ -103,8 +103,8 @@ class AssetManagementTest extends TestCase
         $this->createManager();
 
         foreach ([
-            ['COUNT-MAIN-01', 'main'],
-            ['COUNT-MAIN-02', 'Aset Utama'],
+            ['COUNT-MAIN-01', 'Hardware_Accessories'],
+            ['COUNT-MAIN-02', 'Hardware_Accessories'],
             ['COUNT-NETWORK-01', 'network'],
             ['COUNT-NETWORK-02', 'Rangkaian'],
             ['COUNT-SERVER-01', 'server'],
@@ -116,7 +116,7 @@ class AssetManagementTest extends TestCase
         }
 
         $response = $this->withSession($this->managerSession())
-            ->get(route('asset.index', ['category' => 'main']));
+            ->get(route('asset.index', ['category' => 'Hardware_Accessories']));
 
         $response->assertSeeText('Perkakasan dan Aksesori (2)');
         $response->assertSeeText('Rangkaian (2)');
@@ -130,7 +130,7 @@ class AssetManagementTest extends TestCase
         $this->createManager();
 
         foreach ([
-            'main' => 'main',
+            'Hardware_Accessories' => 'Hardware_Accessories',
             'network' => 'network',
             'server' => 'server',
             'license' => 'license',
@@ -149,7 +149,7 @@ class AssetManagementTest extends TestCase
             $response = $this->withSession($this->managerSession())
                 ->get(route('asset.index', ['category' => $category]));
 
-            if ($category === 'main') {
+            if ($category === 'Hardware_Accessories') {
                 $response->assertSee('<dt>Nama pemilik aset</dt><dd>'.$owner.'</dd>', false);
                 $response->assertSee('<dt>Unit bahagian</dt><dd>'.$subUnit.'</dd>', false);
                 $response->assertDontSee('<th>Unit Bahagian:</th>', false);
@@ -254,7 +254,7 @@ class AssetManagementTest extends TestCase
 
         $response = $this->withSession($this->managerSession())
             ->get(route('asset.index', [
-                'category' => 'main',
+                'category' => 'Hardware_Accessories',
                 'open_asset' => 'ICT-1001',
                 'detail_complaint_id' => ['ICT-1001' => (string) $complaintId],
             ]));
@@ -309,7 +309,7 @@ class AssetManagementTest extends TestCase
 
         $allComplaintsResponse = $this->withSession($this->managerSession())
             ->get(route('asset.index', [
-                'category' => 'main',
+                'category' => 'Hardware_Accessories',
                 'open_asset' => 'ICT-1001',
                 'complaint_id' => ['ICT-1001' => 'all'],
             ]));
@@ -485,7 +485,7 @@ class AssetManagementTest extends TestCase
 
         $response = $this->withSession($this->managerSession())
             ->get(route('asset.index', [
-                'category' => 'main',
+                'category' => 'Hardware_Accessories',
                 'open_asset' => 'ICT-1001',
                 'detail_complaint_id' => ['ICT-1001' => (string) $selectedComplaintId],
             ]));
@@ -558,7 +558,7 @@ class AssetManagementTest extends TestCase
 
         $response = $this->withSession($this->managerSession())
             ->get(route('asset.index', [
-                'category' => 'main',
+                'category' => 'Hardware_Accessories',
                 'open_asset' => 'ICT-1001',
                 'complaint_id' => ['ICT-1001' => (string) $complaintId],
             ]));
@@ -626,7 +626,7 @@ class AssetManagementTest extends TestCase
 
         $response = $this->withSession($this->managerSession())
             ->get(route('asset.index', [
-                'category' => 'main',
+                'category' => 'Hardware_Accessories',
                 'open_asset' => 'ICT-1001',
                 'detail_complaint_id' => ['ICT-1001' => (string) $complaintId],
             ]));
@@ -659,7 +659,7 @@ class AssetManagementTest extends TestCase
 
         $response = $this->withSession($this->managerSession())
             ->get(route('asset.index', [
-                'category' => 'main',
+                'category' => 'Hardware_Accessories',
                 'open_asset' => 'ICT-1001',
                 'complaint_id' => ['ICT-1001' => (string) $complaintId],
             ]));
@@ -675,7 +675,7 @@ class AssetManagementTest extends TestCase
         $this->createManager();
 
         $mainResponse = $this->withSession($this->managerSession())
-            ->get(route('asset.index', ['category' => 'main']));
+            ->get(route('asset.index', ['category' => 'Hardware_Accessories']));
         $networkResponse = $this->withSession($this->managerSession())
             ->get(route('asset.index', ['category' => 'network']));
         $licenseResponse = $this->withSession($this->managerSession())
@@ -774,7 +774,7 @@ class AssetManagementTest extends TestCase
         $this->createAsset('PAGE-01');
 
         $singlePageResponse = $this->withSession($this->managerSession())
-            ->get(route('asset.index', ['category' => 'main']));
+            ->get(route('asset.index', ['category' => 'Hardware_Accessories']));
         $singlePageResponse->assertSeeText('Papar 1 hingga 1 daripada 1 jumlah keseluruhan rekod');
         $singlePageResponse->assertSeeText('1 daripada 1 halaman');
         $singlePageResponse->assertSee('aria-label="Halaman sebelumnya" aria-disabled="true"', false);
@@ -784,7 +784,7 @@ class AssetManagementTest extends TestCase
         }
 
         $firstPageResponse = $this->withSession($this->managerSession())
-            ->get(route('asset.index', ['category' => 'main']));
+            ->get(route('asset.index', ['category' => 'Hardware_Accessories']));
         $firstPageAssets = $firstPageResponse->viewData('assets');
 
         $this->assertSame(10, $firstPageAssets->perPage());
@@ -806,7 +806,7 @@ class AssetManagementTest extends TestCase
         $firstPageResponse->assertSee('autocomplete="off"', false);
 
         $secondPageResponse = $this->withSession($this->managerSession())
-            ->get(route('asset.index', ['category' => 'main', 'page' => 2]));
+            ->get(route('asset.index', ['category' => 'Hardware_Accessories', 'page' => 2]));
         $secondPageAssets = $secondPageResponse->viewData('assets');
 
         $this->assertSame(1, $secondPageAssets->count());
@@ -824,17 +824,17 @@ class AssetManagementTest extends TestCase
         $this->createManager();
 
         for ($number = 1; $number <= 26; $number++) {
-            $this->createCategorizedAsset(sprintf('MAIN-%02d', $number), 'main');
+            $this->createCategorizedAsset(sprintf('MAIN-%02d', $number), 'Hardware_Accessories');
         }
-        $this->createCategorizedAsset('OTHER', 'main');
+        $this->createCategorizedAsset('OTHER', 'Hardware_Accessories');
         $this->withSession($this->managerSession());
 
-        $parameters = ['category' => 'main', 'q' => 'MAIN-', 'status' => 'Baik', 'sort' => 'asc', 'per_page' => 25];
+        $parameters = ['category' => 'Hardware_Accessories', 'q' => 'MAIN-', 'status' => 'Baik', 'sort' => 'asc', 'per_page' => 25];
         $firstPage = $this->get(route('asset.index', $parameters))->assertOk()->viewData('assets');
         $this->assertSame(25, $firstPage->perPage());
         $this->assertSame('MAIN-01', $firstPage->first()->asset_ID);
         $this->assertSame('MAIN-25', $firstPage->last()->asset_ID);
-        $this->assertSame(route('asset.index', ['category' => 'main', 'q' => 'MAIN-', 'status' => 'Baik', 'per_page' => 25, 'page' => 2]), $firstPage->nextPageUrl());
+        $this->assertSame(route('asset.index', ['category' => 'Hardware_Accessories', 'q' => 'MAIN-', 'status' => 'Baik', 'per_page' => 25, 'page' => 2]), $firstPage->nextPageUrl());
 
         $target = $this->get(route('asset.index', [...$parameters, 'open_asset' => 'MAIN-26']))
             ->assertOk()
@@ -886,7 +886,7 @@ class AssetManagementTest extends TestCase
         for ($number = 1; $number <= 11; $number++) {
             $this->createCategorizedAsset(
                 'MAIN-'.str_pad((string) $number, 2, '0', STR_PAD_LEFT),
-                'main'
+                'Hardware_Accessories'
             );
         }
 
@@ -894,7 +894,7 @@ class AssetManagementTest extends TestCase
         $this->createMaintenance($complaintId, 'MAIN-11');
 
         $firstPage = $this->withSession($this->managerSession())
-            ->get(route('asset.index', ['category' => 'main']))
+            ->get(route('asset.index', ['category' => 'Hardware_Accessories']))
             ->assertOk();
         $firstPage->assertSee('<select id="asset-mobile-category" data-asset-mobile-category>', false);
         preg_match_all('/<select id="([^"]+)" data-asset-mobile-detail>/', $firstPage->getContent(), $mobileDetailIds);
@@ -903,7 +903,7 @@ class AssetManagementTest extends TestCase
 
         $response = $this->withSession($this->managerSession())
             ->get(route('asset.index', [
-                'category' => 'main',
+                'category' => 'Hardware_Accessories',
                 'open_asset' => 'MAIN-11',
                 'detail_complaint_id' => ['MAIN-11' => (string) $complaintId],
             ]));
@@ -1065,7 +1065,7 @@ class AssetManagementTest extends TestCase
 
         $response = $this->withSession($this->managerSession())
             ->get(route('asset.index', [
-                'category' => 'main',
+                'category' => 'Hardware_Accessories',
                 'q' => 'ICT-',
                 'status' => 'Baik',
             ]));
@@ -1187,11 +1187,11 @@ class AssetManagementTest extends TestCase
         $this->createAsset();
 
         $response = $this->withSession($this->managerSession())
-            ->get(route('asset.index', ['category' => 'main']));
+            ->get(route('asset.index', ['category' => 'Hardware_Accessories']));
 
         $response->assertSee('id="assetEditForm"', false);
         $response->assertSee('data-complaint-filter="all"', false);
-        $response->assertSee('data-asset-category="main"', false);
+        $response->assertSee('data-asset-category="Hardware_Accessories"', false);
     }
 
     public function test_server_edit_button_contains_server_details(): void
@@ -1226,7 +1226,7 @@ class AssetManagementTest extends TestCase
             ->post(route('asset.store'), [
                 'asset_ID' => 'ICT-3001',
                 'asset_name' => 'Komputer baharu',
-                'asset_category' => 'main',
+                'asset_category' => 'Hardware_Accessories',
                 'asset_type' => 'Desktop',
                 'asset_cost' => '3000.00',
                 'asset_status' => 'Baik',
@@ -1557,7 +1557,7 @@ class AssetManagementTest extends TestCase
 
         $detailsResponse = $this->withSession($this->managerSession())
             ->get(route('asset.index', [
-                'category' => 'main',
+                'category' => 'Hardware_Accessories',
                 'open_asset' => 'ICT-1001',
                 'complaint_id' => ['ICT-1001' => (string) $complaintId],
                 'detail_complaint_id' => ['ICT-1001' => (string) $complaintId],
@@ -1846,7 +1846,7 @@ class AssetManagementTest extends TestCase
 
         $response = $this->withSession($this->managerSession())
             ->get(route('asset.index', [
-                'category' => 'main',
+                'category' => 'Hardware_Accessories',
                 'page' => 1,
                 'complaint_id' => ['ICT-1011' => (string) $complaintId],
             ]));
@@ -1890,7 +1890,7 @@ class AssetManagementTest extends TestCase
         $this->createAssetTables();
         $this->createManager();
 
-        foreach (['main', 'network', 'server'] as $category) {
+        foreach (['Hardware_Accessories', 'network', 'server'] as $category) {
             foreach ([
                 'two-open' => ['Dalam Proses Penyelenggaraan', 'Dalam Proses Gantian'],
                 'older-open' => ['Dalam Proses Penyelenggaraan', 'Selesai'],
@@ -1966,7 +1966,7 @@ class AssetManagementTest extends TestCase
         $this->createMaintenance($newerComplaintId, 'ICT-1001', 'Selesai');
 
         $response = $this->withSession($this->managerSession())
-            ->get(route('asset.index', ['category' => 'main', 'status' => 'Lain-lain']));
+            ->get(route('asset.index', ['category' => 'Hardware_Accessories', 'status' => 'Lain-lain']));
 
         $response->assertOk();
         $asset = $response->viewData('assets')->firstWhere('asset_ID', 'ICT-1001');
@@ -2137,7 +2137,7 @@ class AssetManagementTest extends TestCase
 
         $response = $this->withSession($this->managerSession())
             ->get(route('asset.index', [
-                'category' => 'main',
+                'category' => 'Hardware_Accessories',
                 'status' => 'Dilupuskan',
             ]));
 
@@ -2151,11 +2151,11 @@ class AssetManagementTest extends TestCase
     {
         $this->createAssetTables();
         $this->createManager();
-        $this->createCategorizedAsset('FILTER-MAIN', 'main');
+        $this->createCategorizedAsset('FILTER-MAIN', 'Hardware_Accessories');
         $this->createCategorizedAsset('FILTER-NETWORK', 'network');
         $this->createCategorizedAsset('FILTER-SERVER', 'server');
-        $this->createCategorizedAsset('FILTER-DISPOSED', 'main');
-        $this->createCategorizedAsset('FILTER-COMPLETED', 'main');
+        $this->createCategorizedAsset('FILTER-DISPOSED', 'Hardware_Accessories');
+        $this->createCategorizedAsset('FILTER-COMPLETED', 'Hardware_Accessories');
         $this->createCategorizedAsset('FILTER-SERVER-MAINTENANCE', 'server');
         DB::table('asset')->where('asset_ID', 'FILTER-MAIN')
             ->update(['asset_status' => 'Dalam Penyelenggaraan']);
@@ -2211,7 +2211,7 @@ class AssetManagementTest extends TestCase
         );
 
         foreach ([
-            'main' => ['FILTER-MAIN', []],
+            'Hardware_Accessories' => ['FILTER-MAIN', []],
             'network' => [
                 'FILTER-NETWORK',
                 ['complaint_id' => ['FILTER-NETWORK' => (string) $networkComplaintId]],
@@ -2433,7 +2433,7 @@ class AssetManagementTest extends TestCase
         $this->createCategorizedAsset('ICT-1002', 'network');
         $this->createCategorizedAsset('ICT-1003', 'server');
         $this->createCategorizedAsset('ICT-1004', 'license');
-        $this->createCategorizedAsset('ICT-1005', 'main');
+        $this->createCategorizedAsset('ICT-1005', 'Hardware_Accessories');
 
         DB::table('network')->insert([
             'asset_ID' => 'ICT-1002',
@@ -2545,7 +2545,7 @@ class AssetManagementTest extends TestCase
         DB::table('asset')->where('asset_ID', 'ICT-1005')->update(['asset_m_grandtotal' => 80]);
 
         $categoryAssets = [
-            'main' => ['ICT-1001', 'ICT-1005'],
+            'Hardware_Accessories' => ['ICT-1001', 'ICT-1005'],
             'network' => ['ICT-1002'],
             'server' => ['ICT-1003'],
             'license' => ['ICT-1004'],
@@ -2559,14 +2559,14 @@ class AssetManagementTest extends TestCase
                 $response->assertSee($assetId);
             }
 
-            if (in_array($category, ['main', 'network', 'server'], true)) {
+            if (in_array($category, ['Hardware_Accessories', 'network', 'server'], true)) {
                 $complaintId = match ($category) {
-                    'main' => $mainComplaintId,
+                    'Hardware_Accessories' => $mainComplaintId,
                     'network' => $networkComplaintId,
                     'server' => $serverComplaintId,
                 };
 
-                if ($category === 'main') {
+                if ($category === 'Hardware_Accessories') {
                     $response->assertSee('<h3>Kod aduan</h3>', false);
                 } else {
                     $response->assertDontSee('<th>Kod aduan:</th>', false);
@@ -2576,7 +2576,7 @@ class AssetManagementTest extends TestCase
                 }
                 $response->assertSee('name="detail_complaint_id['.$assetId.']"', false);
                 $response->assertSee('AD-'.str_pad((string) $complaintId, 4, '0', STR_PAD_LEFT));
-                if ($category !== 'main') {
+                if ($category !== 'Hardware_Accessories') {
                     $response->assertSee('>Kemaskini</button>', false);
                     $response->assertSee('>Padam</button>', false);
                 }
@@ -2688,7 +2688,7 @@ class AssetManagementTest extends TestCase
         $licenseAssetsResponse->assertDontSee('<th>Kos penyelenggaraan:</th>', false);
 
         $mainAssetsResponse = $this->withSession($this->managerSession())
-            ->get(route('asset.index', ['category' => 'main']));
+            ->get(route('asset.index', ['category' => 'Hardware_Accessories']));
 
         foreach ([$defaultCategoryResponse, $mainAssetsResponse] as $mainPage) {
             $document = new \DOMDocument;
@@ -2960,7 +2960,7 @@ class AssetManagementTest extends TestCase
     {
         $this->createAssetTables();
         $this->createManager();
-        $this->createCategorizedAsset('ICT-2001', 'main');
+        $this->createCategorizedAsset('ICT-2001', 'Hardware_Accessories');
 
         for ($number = 1101; $number <= 1111; $number++) {
             $this->createCategorizedAsset('ICT-'.$number, 'network');
@@ -3324,7 +3324,7 @@ class AssetManagementTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $page = $this->get(route('asset.index', [
-            'category' => 'main',
+            'category' => 'Hardware_Accessories',
             'open_asset' => 'ICT-1001',
             'complaint_id' => ['ICT-1001' => (string) $openComplaint],
             'detail_complaint_id' => ['ICT-1001' => (string) $firstComplaint],
@@ -3711,7 +3711,7 @@ class AssetManagementTest extends TestCase
         $this->assertDatabaseCount('maintenance', 0);
     }
 
-    #[TestWith(['main'])]
+    #[TestWith(['Hardware_Accessories'])]
     #[TestWith(['network'])]
     #[TestWith(['server'])]
     public function test_general_update_preserves_status_and_complaints_when_displayed_status_differs(string $category): void
@@ -3822,7 +3822,7 @@ class AssetManagementTest extends TestCase
         $this->assertDatabaseCount('maintenance', 0);
     }
 
-    #[TestWith(['main'])]
+    #[TestWith(['Hardware_Accessories'])]
     #[TestWith(['network'])]
     #[TestWith(['server'])]
     public function test_general_edit_cannot_reactivate_a_disposed_asset(string $category): void
@@ -3892,7 +3892,7 @@ class AssetManagementTest extends TestCase
         }
     }
 
-    #[TestWith(['main'])]
+    #[TestWith(['Hardware_Accessories'])]
     #[TestWith(['network'])]
     #[TestWith(['server'])]
     public function test_dedicated_disposal_form_and_details_respect_the_asset_and_complaint_status(string $category): void
@@ -3964,7 +3964,7 @@ class AssetManagementTest extends TestCase
     }
 
     // Pelupusan aset tidak mengubah aduan yang selesai atau sejarah penyelenggaraannya.
-    #[TestWith(['main'])]
+    #[TestWith(['Hardware_Accessories'])]
     #[TestWith(['network'])]
     #[TestWith(['server'])]
     public function test_manager_can_dispose_asset_when_all_latest_complaints_are_completed(string $category): void
@@ -4019,9 +4019,9 @@ class AssetManagementTest extends TestCase
     }
 
     // Status terkini setiap aduan mesti selesai, termasuk aduan tanpa rekod.
-    #[TestWith(['open', 'main'])]
-    #[TestWith(['missing', 'main'])]
-    #[TestWith(['latest_open', 'main'])]
+    #[TestWith(['open', 'Hardware_Accessories'])]
+    #[TestWith(['missing', 'Hardware_Accessories'])]
+    #[TestWith(['latest_open', 'Hardware_Accessories'])]
     #[TestWith(['open', 'network'])]
     public function test_manager_cannot_dispose_asset_with_incomplete_complaints(string $scenario, string $category): void
     {
@@ -4189,7 +4189,7 @@ class AssetManagementTest extends TestCase
                 ...$this->assetOwnerInput(),
                 'asset_ID' => 'ICT-2001',
                 'asset_name' => 'Projektor mesyuarat',
-                'asset_category' => 'main',
+                'asset_category' => 'Hardware_Accessories',
                 'asset_type' => 'Projektor',
                 'brand' => 'Epson',
                 'asset_cost' => '2500.00',
@@ -4200,13 +4200,13 @@ class AssetManagementTest extends TestCase
 
         $mainAssetResponse->assertRedirect(
             route('asset.index', [
-                'category' => 'main',
+                'category' => 'Hardware_Accessories',
                 'q' => 'ICT-2001',
             ]).'#asset-row-'.bin2hex('ICT-2001')
         );
         $this->assertDatabaseHas('asset', [
             'asset_ID' => 'ICT-2001',
-            'asset_category' => 'main',
+            'asset_category' => 'Hardware_Accessories',
             'asset_type' => 'Projektor',
             'asset_owner' => 'Pemilik Ujian',
             'asset_sub_unit' => 'Unit Ujian',
@@ -4261,7 +4261,7 @@ class AssetManagementTest extends TestCase
                 ...$this->assetOwnerInput(),
                 'asset_ID' => 'ICT-2101',
                 'asset_name' => 'Komputer tanpa jenama',
-                'asset_category' => 'main',
+                'asset_category' => 'Hardware_Accessories',
                 'asset_type' => 'Desktop',
                 'asset_cost' => '2500.00',
                 'asset_status' => 'Baik',
@@ -4298,7 +4298,7 @@ class AssetManagementTest extends TestCase
             ->post(route('asset.store'), [
                 'asset_ID' => 'ICT-2008',
                 'asset_name' => 'Komputer tanpa penjaga',
-                'asset_category' => 'main',
+                'asset_category' => 'Hardware_Accessories',
                 'asset_type' => 'Desktop',
                 'asset_cost' => '2500.00',
                 'asset_status' => 'Baik',
@@ -4354,7 +4354,7 @@ class AssetManagementTest extends TestCase
                 ...$this->assetOwnerInput(),
                 'asset_ID' => 'ICT-2004',
                 'asset_name' => 'Komputer ujian',
-                'asset_category' => 'main',
+                'asset_category' => 'Hardware_Accessories',
                 'asset_type' => 'Desktop',
                 'asset_cost' => '2500.00',
                 'asset_status' => 'Baik',
@@ -4569,7 +4569,7 @@ class AssetManagementTest extends TestCase
         ]);
 
         foreach ([
-            'main' => ['ICT-STATUS-MAIN', 'asset_status'],
+            'Hardware_Accessories' => ['ICT-STATUS-MAIN', 'asset_status'],
             'network' => ['ICT-STATUS-NETWORK', 'hardware_status'],
             'server' => ['ICT-STATUS-SERVER', 'asset_status'],
         ] as $category => [$assetId, $statusField]) {
@@ -4585,7 +4585,7 @@ class AssetManagementTest extends TestCase
                 $statusField => 'Bermasalah',
             ];
 
-            if ($category === 'main') {
+            if ($category === 'Hardware_Accessories') {
                 $updateData['asset_type'] = 'Desktop';
             }
 
@@ -4692,7 +4692,7 @@ class AssetManagementTest extends TestCase
             ->from(route('asset.index'))
             ->put(route('asset.update', ['assetId' => 'ICT-1001']), [
                 'asset_name' => 'Komputer pejabat',
-                'asset_category' => 'main',
+                'asset_category' => 'Hardware_Accessories',
                 'asset_type' => 'Desktop',
                 'asset_cost' => '3000.00',
                 'asset_status' => 'Bermasalah',
@@ -5506,7 +5506,7 @@ class AssetManagementTest extends TestCase
         ]);
         $this->assertDatabaseHas('asset', [
             'asset_ID' => 'ICT-2208',
-            'asset_category' => 'main',
+            'asset_category' => 'Hardware_Accessories',
         ]);
         $this->assertDatabaseCount('license', 0);
     }
@@ -5538,7 +5538,7 @@ class AssetManagementTest extends TestCase
         ]);
         $this->assertDatabaseHas('asset', [
             'asset_ID' => 'ICT-2209',
-            'asset_category' => 'main',
+            'asset_category' => 'Hardware_Accessories',
         ]);
         $this->assertDatabaseCount('license', 0);
         $this->assertDatabaseCount('asset_license', 0);
@@ -5642,7 +5642,7 @@ class AssetManagementTest extends TestCase
         $this->assertDatabaseHas('asset', [
             'asset_ID' => 'ICT-1001',
             'asset_name' => 'Komputer pejabat',
-            'asset_category' => 'main',
+            'asset_category' => 'Hardware_Accessories',
         ]);
         $this->assertDatabaseMissing('servers', [
             'asset_ID' => 'ICT-1001',
@@ -5664,7 +5664,7 @@ class AssetManagementTest extends TestCase
             route('asset.update', ['assetId' => 'ICT-SERVER-1']),
             [
                 'asset_name' => 'Server sebagai Perkakasan dan Aksesori',
-                'asset_category' => 'main',
+                'asset_category' => 'Hardware_Accessories',
                 'asset_type' => 'Pelayan',
                 'brand' => '',
                 'asset_cost' => '1000.00',
@@ -5710,7 +5710,7 @@ class AssetManagementTest extends TestCase
         ]);
         $this->assertDatabaseHas('asset', [
             'asset_ID' => 'ICT-1001',
-            'asset_category' => 'main',
+            'asset_category' => 'Hardware_Accessories',
             'asset_name' => 'Komputer pejabat',
         ]);
         $this->assertDatabaseMissing('servers', [
@@ -5740,7 +5740,7 @@ class AssetManagementTest extends TestCase
         $response->assertSessionHasErrors(['server_OS', 'server_performance']);
         $this->assertDatabaseHas('asset', [
             'asset_ID' => 'ICT-1001',
-            'asset_category' => 'main',
+            'asset_category' => 'Hardware_Accessories',
         ]);
         $this->assertDatabaseMissing('servers', ['asset_ID' => 'ICT-1001']);
     }
@@ -5758,7 +5758,7 @@ class AssetManagementTest extends TestCase
                 'asset_ID' => 'ICT-2003',
                 'asset_name' => 'Aset tanpa jenis',
                 'form_source' => 'asset_create',
-                'asset_category' => 'main',
+                'asset_category' => 'Hardware_Accessories',
                 'asset_type' => '   ',
                 'asset_cost' => '500.00',
                 'asset_status' => 'Baik',
@@ -5896,7 +5896,7 @@ class AssetManagementTest extends TestCase
                 ...$this->assetOwnerInput(),
                 'asset_ID' => 'ICT-2007',
                 'asset_name' => 'Komputer pejabat',
-                'asset_category' => 'main',
+                'asset_category' => 'Hardware_Accessories',
                 'asset_type' => 'Desktop',
                 'brand' => 'Acer',
                 'asset_cost' => '3000.00',
@@ -6248,7 +6248,7 @@ class AssetManagementTest extends TestCase
                 'm_cost' => '0.00',
                 'estimated_m_cost' => '450.00',
                 'date_received' => '2025-01-20',
-                'return_category' => 'main',
+                'return_category' => 'Hardware_Accessories',
                 'return_q' => 'ICT-1001',
                 'return_page' => 2,
             ]);
@@ -6922,7 +6922,7 @@ class AssetManagementTest extends TestCase
             ->post(route('asset.destroy'), [
                 'aksi' => 'padam_aset',
                 'asset_ID' => 'ICT-0001',
-                'return_category' => 'main',
+                'return_category' => 'Hardware_Accessories',
                 'return_q' => 'ICT-',
                 'return_page' => 2,
                 'return_page_count' => 2,
@@ -6948,7 +6948,7 @@ class AssetManagementTest extends TestCase
             ->post(route('asset.destroy'), [
                 'aksi' => 'padam_aset',
                 'asset_ID' => 'ICT-0026',
-                'return_category' => 'main',
+                'return_category' => 'Hardware_Accessories',
                 'return_q' => 'ICT-',
                 'return_page' => 2,
                 'return_page_count' => 11,
@@ -6973,7 +6973,7 @@ class AssetManagementTest extends TestCase
             ->post(route('asset.destroy'), [
                 'aksi' => 'padam_aset',
                 'asset_ID' => 'ICT-0001',
-                'return_category' => 'main',
+                'return_category' => 'Hardware_Accessories',
                 'return_q' => 'ICT-',
                 'return_page' => 2,
                 'return_page_count' => 1,
@@ -7201,7 +7201,7 @@ class AssetManagementTest extends TestCase
 
         $response->assertOk()
             ->assertViewHas('jumlahAsetMengikutKategori', [
-                'main' => 3,
+                'Hardware_Accessories' => 3,
                 'network' => 1,
                 'server' => 0,
                 'license' => 1,
@@ -7213,14 +7213,14 @@ class AssetManagementTest extends TestCase
             )
             ->assertSee('>2025 (5)</option>', false)
             ->assertSee(
-                'id="assetCategoryCount-main" class="asset-tab-count" data-live-search-value>(3)',
+                'id="assetCategoryCount-Hardware_Accessories" class="asset-tab-count" data-live-search-value>(3)',
                 false
             );
 
         $this->withSession($this->managerSession())
             ->get(route('asset.index'))
             ->assertViewHas('jumlahAsetMengikutKategori', [
-                'main' => 4,
+                'Hardware_Accessories' => 4,
                 'network' => 1,
                 'server' => 0,
                 'license' => 1,
@@ -7233,7 +7233,7 @@ class AssetManagementTest extends TestCase
             ])
             ->assertOk()
             ->assertSee('id="assetYearCount-2025"', false)
-            ->assertSee('id="assetCategoryCount-main"', false);
+            ->assertSee('id="assetCategoryCount-Hardware_Accessories"', false);
     }
 
     public function test_asset_year_options_start_at_oldest_asset_and_include_new_year(): void
@@ -7305,7 +7305,7 @@ class AssetManagementTest extends TestCase
             ->post(route('asset.destroy'), [
                 'aksi' => 'padam_aset',
                 'asset_ID' => 'ICT-1001',
-                'return_category' => 'main',
+                'return_category' => 'Hardware_Accessories',
                 'return_year' => '2025',
             ])
             ->assertRedirect(route('asset.index', ['year' => '2025']));
@@ -7325,7 +7325,7 @@ class AssetManagementTest extends TestCase
             $table->string('asset_ID')->primary();
             $table->string('asset_name');
             $table->string('asset_type');
-            $table->string('asset_category')->default('main');
+            $table->string('asset_category')->default('Hardware_Accessories');
             $table->string('asset_owner', 100)->nullable();
             $table->string('asset_sub_unit', 100)->nullable();
             $table->string('brand')->nullable();
@@ -7477,7 +7477,7 @@ class AssetManagementTest extends TestCase
                 ? 'Komputer pejabat'
                 : 'Komputer pejabat '.$assetId,
             'asset_type' => 'Desktop',
-            'asset_category' => 'main',
+            'asset_category' => 'Hardware_Accessories',
             'asset_owner' => 'Pemilik Ujian',
             'asset_sub_unit' => 'Unit Ujian',
             'brand' => 'Acer',
@@ -7509,7 +7509,7 @@ class AssetManagementTest extends TestCase
         ]);
     }
 
-    private function createCategorizedAsset(string $assetId, string $category = 'main'): void
+    private function createCategorizedAsset(string $assetId, string $category = 'Hardware_Accessories'): void
     {
         DB::table('asset')->insert([
             'asset_ID' => $assetId,

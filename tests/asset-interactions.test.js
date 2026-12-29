@@ -322,7 +322,7 @@ test('borang Tambah Aset memulihkan dialog dan menyesuaikan medan mengikut kateg
     });
 
     const category = field('asset_category');
-    category.value = 'main';
+    category.value = 'Hardware_Accessories';
     initAssetCreateForm('asset_create');
     assert.equal(field('assetCreateDialog').open, true);
     assert.equal(field('brand').required, true);
@@ -434,7 +434,7 @@ test('spinner aset mengecualikan borang GET dan butang tanpa tanda simpan', () =
 
 test('asset scroll compares equivalent list options without crossing pages or filters', () => {
     for (const [saved, current, expected] of [
-        ['?category=main&q=QA&status=all&sort=asc&per_page=10&page=1', '?q=QA', 480],
+        ['?category=Hardware_Accessories&q=QA&status=all&sort=asc&per_page=10&page=1', '?q=QA', 480],
         ['?q=QA&sort=desc', '?q=QA', 0],
         ['?page=2&status=Baik&sort=asc', '?status=Baik&page=2', 480],
         ['?category=network&sort=asc&per_page=25&q=QA', '?q=QA&per_page=25&category=network', 480],
@@ -525,7 +525,7 @@ for (const outcome of ['valid-page', 'still-out-of-range', 'new-search']) {
         const list = {
             id: 'assetResults',
             innerHTML: 'Senarai asal',
-            dataset: { liveCategory: 'main', livePage: '2' },
+            dataset: { liveCategory: 'Hardware_Accessories', livePage: '2' },
             addEventListener() {},
             contains: () => false,
             querySelector: () => null,
@@ -892,7 +892,7 @@ test('mesej padam menunggu alert berjaya selesai dan menyemak dialog selepas itu
     assert.deepEqual(alerts.map(({ icon, target }) => [icon, target]), [['success', dialog], ['error', body]]);
 });
 
-function setupForm({ category = 'main', status = 'Dilupuskan', originalStatus = 'Baik', mode = 'general', completion = '' } = {}) {
+function setupForm({ category = 'Hardware_Accessories', status = 'Dilupuskan', originalStatus = 'Baik', mode = 'general', completion = '' } = {}) {
     const statusName = category === 'network' ? 'hardware_status' : 'asset_status';
     const statusControl = { value: status, disabled: false };
     const elements = {
@@ -953,7 +953,7 @@ function setupForm({ category = 'main', status = 'Dilupuskan', originalStatus = 
 }
 
 test('kemaskini umum hanya mengekalkan status apabila status asal tidak diubah', async () => {
-    for (const category of ['main', 'network', 'server']) {
+    for (const category of ['Hardware_Accessories', 'network', 'server']) {
         for (const statusChanged of [false, true]) {
             const form = setupForm({
                 category,
@@ -1032,7 +1032,7 @@ test('dialog kemas kini menolak aduan selesai dan membenarkan aduan aktif', () =
 });
 
 test('kos tersembunyi tidak wajib dalam mod umum tetapi wajib apabila aduan selesai', () => {
-    for (const category of ['main', 'network', 'server']) {
+    for (const category of ['Hardware_Accessories', 'network', 'server']) {
         for (const mode of [false, true]) {
             const context = {
                 editAssetCategory: { value: category },
@@ -1145,7 +1145,7 @@ function submit(form) {
 }
 
 test('pengesahan pelupusan membuka borang khas tanpa menyimpan borang umum', async () => {
-    for (const category of ['main', 'network', 'server']) {
+    for (const category of ['Hardware_Accessories', 'network', 'server']) {
         const form = setupForm({ category });
         const alerts = [];
         initAssetInteractions({ fire: async (options) => { alerts.push(options); return { isConfirmed: true }; } });

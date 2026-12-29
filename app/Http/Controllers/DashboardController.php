@@ -70,7 +70,7 @@ class DashboardController extends Controller
             'sedangDiproses' => (int) $statusCounts->sedang_diproses,
             'selesai' => (int) $statusCounts->selesai,
             'asetDilupuskan' => DB::table('asset')
-                ->whereIn('asset_category', AssetOperations::ASSET_CATEGORY_DATABASE_VALUES['main'])
+                ->whereIn('asset_category', AssetOperations::ASSET_CATEGORY_DATABASE_VALUES['Hardware_Accessories'])
                 ->where('asset_status', 'Dilupuskan')
                 ->count(),
             'aduanTerkini' => $complaintsWithLatestMaintenance

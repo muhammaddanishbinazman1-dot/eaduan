@@ -130,7 +130,7 @@ class ReportController extends Controller
             ],
         ]);
 
-        $dataKategoriUmur = $request->validate(['aging_category' => ['sometimes', 'string', Rule::in(['all', 'main', 'server', 'network']),
+        $dataKategoriUmur = $request->validate(['aging_category' => ['sometimes', 'string', Rule::in(['all', 'Hardware_Accessories', 'server', 'network']),
         ], ]);
 
         $kategoriUmurDipilih = $dataKategoriUmur['aging_category'] ?? 'all';

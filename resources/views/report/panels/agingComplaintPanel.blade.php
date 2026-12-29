@@ -17,8 +17,8 @@
                 <option value="all" @selected($kategoriUmurDipilih === 'all')>
                     Semua kategori
                 </option>
-                <option value="main" @selected($kategoriUmurDipilih === 'main')>
-                    Aset Utama
+                <option value="Hardware_Accessories" @selected($kategoriUmurDipilih === 'Hardware_Accessories')>
+                    Perkakasan dan Aksesori
                 </option>
                 <option value="server" @selected($kategoriUmurDipilih === 'server')>
                     Pelayan

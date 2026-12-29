@@ -188,7 +188,7 @@
                                         <div><dt>Nama pemilik aset</dt><dd>{{ $asset->asset_owner ?: '—' }}</dd></div>
                                         <div><dt>Unit bahagian</dt><dd>{{ $asset->asset_sub_unit ?: '—' }}</dd></div>
                                         {{-- Jenis umum hanya membezakan aset dalam kategori Perkakasan dan Aksesori. --}}
-                                        @if ($category === 'main')
+                                        @if ($category === 'Hardware_Accessories')
                                             <div><dt>Jenis</dt><dd>{{ $asset->asset_type ?: '—' }}</dd></div>
                                             <div><dt>Jenama</dt><dd>{{ $asset->brand ?: '—' }}</dd></div>
                                         @endif
@@ -422,7 +422,7 @@
                                             method="POST"
                                             action="{{ route('asset.destroy') }}"
                                             data-preserve-asset-position
-                                            @if (in_array($category, ['main', 'network', 'server', 'license'], true))
+                                            @if (in_array($category, ['Hardware_Accessories', 'network', 'server', 'license'], true))
                                                 data-sweet-alert-delete
                                             @else
                                                 onsubmit="return confirm('Padam seluruh maklumat aset ini?');"

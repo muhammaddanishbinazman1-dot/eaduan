@@ -2,7 +2,8 @@
 
 export function kawalJenisAset(categoryInput, typeField, typeInput) {
     function kemasKiniJenisAset() {
-        const isMain = categoryInput.value === 'main';
+        // Main merujuk kepada Hardware_Accessories.
+        const isMain = categoryInput.value === 'Hardware_Accessories';
 
         typeField.hidden = !isMain;
         typeInput.disabled = !isMain;

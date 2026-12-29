@@ -424,7 +424,7 @@ export function initAssetForms({ oldInput, editAssetId }, Swal) {
                 delete assetEditForm.dataset.originalGeneralValues;
                 delete assetEditForm.dataset.originalMaintenanceValues;
             } else if (
-                ['main', 'network', 'server'].includes(button.dataset.assetCategory)
+                ['Hardware_Accessories', 'network', 'server'].includes(button.dataset.assetCategory)
                 && !editMaintenanceMode
             ) {
                 assetEditForm.dataset.originalGeneralValues = JSON.stringify(
@@ -433,7 +433,7 @@ export function initAssetForms({ oldInput, editAssetId }, Swal) {
                 delete assetEditForm.dataset.originalLicenseValues;
                 delete assetEditForm.dataset.originalMaintenanceValues;
             } else if (
-                ['main', 'network', 'server'].includes(button.dataset.assetCategory)
+                ['Hardware_Accessories', 'network', 'server'].includes(button.dataset.assetCategory)
                 && editMaintenanceMode
             ) {
                 // Simpan nilai asal aduan supaya borang yang tidak berubah dapat dikenal pasti.

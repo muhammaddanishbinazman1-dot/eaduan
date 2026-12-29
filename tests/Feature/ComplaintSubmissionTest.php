@@ -205,8 +205,8 @@ class ComplaintSubmissionTest extends TestCase
             ], $batch));
         }
         DB::table('asset')->insert([
-            ['asset_ID' => 'QA-DELETED', 'asset_name' => 'Projektor', 'asset_status' => 'Dipadam', 'asset_category' => 'main'],
-            ['asset_ID' => 'QA-DISPOSED', 'asset_name' => 'Projektor', 'asset_status' => 'Dilupuskan', 'asset_category' => 'main'],
+            ['asset_ID' => 'QA-DELETED', 'asset_name' => 'Projektor', 'asset_status' => 'Dipadam', 'asset_category' => 'Hardware_Accessories'],
+            ['asset_ID' => 'QA-DISPOSED', 'asset_name' => 'Projektor', 'asset_status' => 'Dilupuskan', 'asset_category' => 'Hardware_Accessories'],
             ['asset_ID' => 'QA-LICENSE', 'asset_name' => 'Projektor', 'asset_status' => null, 'asset_category' => 'license'],
         ]);
 
@@ -538,7 +538,7 @@ class ComplaintSubmissionTest extends TestCase
         ]);
     }
 
-    #[TestWith(['main'])]
+    #[TestWith(['Hardware_Accessories'])]
     #[TestWith(['network'])]
     #[TestWith(['server'])]
     public function test_second_open_complaint_syncs_problematic_asset_status(string $category): void

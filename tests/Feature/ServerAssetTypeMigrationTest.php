@@ -17,7 +17,7 @@ class ServerAssetTypeMigrationTest extends TestCase
             ['SRV-1', 'server', 'Server'],
             ['SRV-2', 'Server', 'Server'],
             ['SRV-3', 'server', 'Pelayan'],
-            ['MAIN-1', 'main', 'Server'],
+            ['MAIN-1', 'Hardware_Accessories', 'Server'],
             ['NET-1', 'network', 'Rangkaian'],
         ] as [$assetId, $category, $type]) {
             DB::table('asset')->insert([

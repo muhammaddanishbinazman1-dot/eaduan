@@ -137,7 +137,7 @@
                     @fragment('assetSummary')
                     <div class="asset-summary-grid" aria-label="Ringkasan aset ICT">
                         <div class="asset-summary-card">
-                            <span>Jumlah keseluruhan aset ICT </span>
+                            <span>Jumlah aset ICT (tidak termasuk lesen perisian) </span>
                                 <strong id="assetInventoryCount" data-live-search-value>{{ $jumlahAsetIct }}</strong>
                         </div>
                         <div class="asset-summary-card">
@@ -274,7 +274,7 @@
                     @else
                     <div class="staff-table-wrap">
                         {{-- Baris jadual yang sama menjadi kad pada telefon dan mengekalkan pencetus dialog. --}}
-                        <table role="table" class="staff-table asset-table{{ $category === 'main' ? ' asset-table-main' : '' }}{{ in_array($category, ['network', 'server'], true) ? ' asset-table-compact' : '' }}">
+                        <table role="table" class="staff-table asset-table{{ $category === 'Hardware_Accessories' ? ' asset-table-main' : '' }}{{ in_array($category, ['network', 'server'], true) ? ' asset-table-compact' : '' }}">
                             <thead role="rowgroup">
                                 <tr role="row">
                                     @if (! in_array($category, ['network', 'server'], true))
@@ -304,7 +304,7 @@
                                         <th>Sistem operasi:</th>
                                         <th>Kos Asal:</th>
                                         <th>Jumlah kos penyelenggaraan:</th>
-                                    @elseif ($category === 'main')
+                                    @elseif ($category === 'Hardware_Accessories')
                                         <th>ID ASET:</th>
                                         <th>Nama:</th>
                                         <th>Nama Pemilik aset:</th>
@@ -334,7 +334,7 @@
                                             <th>Rekod perkembangan dan sejarah:</th>
                                         @endif
                                     @endif
-                                    @if ($bolehUrus && ! in_array($category, ['main', 'network', 'server', 'license'], true))
+                                    @if ($bolehUrus && ! in_array($category, ['Hardware_Accessories', 'network', 'server', 'license'], true))
                                         <th>TINDAKAN:</th>
                                     @endif
                                 </tr>
@@ -344,7 +344,7 @@
                                     <tr
                                         id="asset-row-{{ bin2hex($asset->asset_ID) }}" role="row"
                                         {{-- Butiran terperinci dibuka dalam dialog supaya senarai kekal ringkas. --}}
-                                        @if (in_array($category, ['main', 'network', 'server', 'license'], true))
+                                        @if (in_array($category, ['Hardware_Accessories', 'network', 'server', 'license'], true))
                                             class="asset-detail-trigger"
                                             data-detail-dialog="asset-details-{{ bin2hex($asset->asset_ID) }}"
                                             @if ($deferredDialogs->contains($asset->asset_ID))
@@ -360,7 +360,7 @@
                                         @if (! in_array($category, ['network', 'server'], true))
                                             <td role="cell" data-label="Bil." class="asset-row-number">{{ str_pad((string) (($assets->firstItem() ?? 1) + $loop->index), 2, '0', STR_PAD_LEFT) }}</td>
                                         @endif
-                                        @if ($category === 'main')
+                                        @if ($category === 'Hardware_Accessories')
                                             <td role="cell" data-label="Kod aset">{{ $asset->asset_ID }}</td>
                                             <td role="cell" data-label="Nama aset" data-card-field="title">{{ $asset->asset_name }}</td>
                                             <td role="cell" data-label="Pemilik aset">{{ $asset->asset_owner ?: '—' }}</td>
@@ -460,7 +460,7 @@
                                                 </form>
                                             </td>
                                         @endif
-                                        @if ($hasComplaintSelection && ! in_array($category, ['license', 'main', 'network', 'server'], true))
+                                        @if ($hasComplaintSelection && ! in_array($category, ['license', 'Hardware_Accessories', 'network', 'server'], true))
                                             <td role="cell" data-label="Ulasan dan syor staf" class="staff-review-column">
                                                 @if (
                                                     $asset->complaint_filter !== 'all'
@@ -479,7 +479,7 @@
                                                 @endif
                                             </td>
                                         @endif
-                                       @if ($hasComplaintSelection && ! in_array($category, ['license', 'main', 'network', 'server'], true)) <td role="cell" data-label="Rekod perkembangan dan sejarah">
+                                       @if ($hasComplaintSelection && ! in_array($category, ['license', 'Hardware_Accessories', 'network', 'server'], true)) <td role="cell" data-label="Rekod perkembangan dan sejarah">
                                             @php
                                                 $historyForAsset = $assetAuditHistory->get($asset->asset_ID, collect());
 
@@ -541,7 +541,7 @@
                                                 @else -
                                             @endif
                                         </td> @endif
-                                        @if ($bolehUrus && ! in_array($category, ['main', 'network', 'server', 'license'], true))
+                                        @if ($bolehUrus && ! in_array($category, ['Hardware_Accessories', 'network', 'server', 'license'], true))
                                             <td role="cell" data-label="Tindakan" class="asset-actions">
                                                 <button
                                                     type="button"
@@ -593,7 +593,7 @@
                                                     method="POST"
                                                     action="{{ route('asset.destroy') }}"
                                                     data-preserve-asset-position
-                                                    @if (in_array($category, ['main', 'network', 'server', 'license'], true))
+                                                    @if (in_array($category, ['Hardware_Accessories', 'network', 'server', 'license'], true))
                                                         data-sweet-alert-delete
                                                     @else
                                                         onsubmit="return confirm('Padam seluruh maklumat aset ini?');"
@@ -619,21 +619,21 @@
                                     <tr role="row">
                                         @php
                                             $emptyStateColumnCount = match ($category) {
-                                                'main' => 8,
+                                                'Hardware_Accessories' => 8,
                                                 'network' => 8,
                                                 'license' => 7,
                                                 'server' => 7,
                                                 default => 13 + ($hasComplaintSelection ? 4 : 0),
                                             };
                                         @endphp
-                                        <td role="cell" colspan="{{ $emptyStateColumnCount + ($bolehUrus && ! in_array($category, ['main', 'network', 'server', 'license'], true) ? 1 : 0) }}">Tiada rekod aset dijumpai.</td>
+                                        <td role="cell" colspan="{{ $emptyStateColumnCount + ($bolehUrus && ! in_array($category, ['Hardware_Accessories', 'network', 'server', 'license'], true) ? 1 : 0) }}">Tiada rekod aset dijumpai.</td>
                                     </tr>
                                 @endforelse
                             </tbody>
                         </table>
                     </div>
 
-                    @if (in_array($category, ['main', 'network', 'server', 'license'], true))
+                    @if (in_array($category, ['Hardware_Accessories', 'network', 'server', 'license'], true))
                         @foreach ($assets as $asset)
                             @unless ($deferredDialogs->contains($asset->asset_ID))
                                 @include('asset.inventory-dialog', ['assetRowNumber' => $assets->firstItem() + $loop->index])

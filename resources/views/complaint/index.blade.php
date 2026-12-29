@@ -139,7 +139,7 @@
                                             'network', 'Rangkaian' => 'network',
                                             'server', 'Server', 'Pelayan' => 'server',
                                             'license', 'Lesen', 'Lesen Perisian' => 'license',
-                                            default => 'main',
+                                            default => 'Hardware_Accessories',
                                         };
                                         $assetDetailsParams = $complaint->asset_ID !== null
                                             ? [

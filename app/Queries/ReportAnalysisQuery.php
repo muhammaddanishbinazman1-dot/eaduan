@@ -40,7 +40,7 @@ class ReportAnalysisQuery
     ];
 
     private const ASSET_CATEGORY_VALUES = [
-        'main' => ['main', 'Utama', 'Aset Utama'],
+        'Hardware_Accessories' => ['Hardware_Accessories'],
         'server' => ['server', 'Server', 'Pelayan'],
         'network' => ['network', 'Rangkaian'],
     ];
@@ -118,7 +118,7 @@ class ReportAnalysisQuery
     {
         /* Sediakan jumlah aduan ikut kategori aset. */
         $namaKategoriAset = [
-            'main' => 'Aset Utama',
+            'Hardware_Accessories' => 'Perkakasan dan Aksesori',
             'server' => 'Pelayan',
             'network' => 'Rangkaian',
         ];
@@ -238,9 +238,9 @@ class ReportAnalysisQuery
             fn (array $kategori): int => array_sum($kategori['counts'])
         );
 
-        /* Cari aset utama yang paling banyak menerima aduan. */
+        /* Cari Perkakasan dan Aksesori yang paling banyak menerima aduan. */
         $aduanMengikutAsetUtama = DB::table('complaint as c')->join('asset as a', 'a.asset_ID', '=', 'c.asset_ID')
-            ->whereIn('a.asset_category', self::ASSET_CATEGORY_VALUES['main'])
+            ->whereIn('a.asset_category', self::ASSET_CATEGORY_VALUES['Hardware_Accessories'])
             ->select('a.asset_ID', 'a.asset_name')
             ->selectRaw('COUNT(c.c_ID) as jumlahAduan')
             ->groupBy('a.asset_ID', 'a.asset_name')

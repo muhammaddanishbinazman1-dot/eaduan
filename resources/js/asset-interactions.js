@@ -81,7 +81,7 @@ export function initAssetYearPicker(yearSelect) {
 function normalizeAssetListPositionUrl(value, origin) {
     const url = new URL(value, origin);
     const defaults = {
-        category: 'main',
+        category: 'Hardware_Accessories',
         q: '',
         status: 'all',
         sort: 'asc',
@@ -569,7 +569,7 @@ export function initAssetInteractions(Swal) {
             }
 
             if (
-                ['main', 'network', 'server'].includes(assetCategory)
+                ['Hardware_Accessories', 'network', 'server'].includes(assetCategory)
                 && assetEditForm.dataset.editMode === 'general'
             ) {
                 originalGeneralValues = assetEditForm.dataset.originalGeneralValues;
@@ -594,7 +594,7 @@ export function initAssetInteractions(Swal) {
 
             // Maklumkan pengguna jika tiada perubahan dibuat pada aduan penyelenggaraan.
             if (
-                ['main', 'network', 'server'].includes(assetCategory)
+                ['Hardware_Accessories', 'network', 'server'].includes(assetCategory)
                 && assetEditForm.dataset.editMode === 'maintenance'
             ) {
                 const originalMaintenanceValues = assetEditForm.dataset.originalMaintenanceValues;
@@ -635,7 +635,7 @@ export function initAssetInteractions(Swal) {
                     && assetStatus.value !== 'Dilupuskan'
                 );
             }
-            const isDisposingAsset = ['main', 'network', 'server'].includes(assetCategory)
+            const isDisposingAsset = ['Hardware_Accessories', 'network', 'server'].includes(assetCategory)
                 && assetEditForm.dataset.editMode === 'general'
                 && assetStatus
                 && !assetStatus.disabled

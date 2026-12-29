@@ -239,7 +239,7 @@ class ComplaintStatusUpdateTest extends TestCase
         ]);
     }
 
-    #[TestWith(['main'])]
+    #[TestWith(['Hardware_Accessories'])]
     #[TestWith(['network'])]
     #[TestWith(['server'])]
     public function test_two_open_complaints_and_completion_sync_general_status(string $category): void
