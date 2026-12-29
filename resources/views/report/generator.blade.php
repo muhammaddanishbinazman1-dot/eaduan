@@ -95,10 +95,10 @@
                 <thead role="rowgroup">
                     <tr role="row">
                         <th role="columnheader" scope="col">Bil.</th>
-                        <th role="columnheader">Nama laporan</th>
+                        <th role="columnheader" class="table-heading-start">Nama laporan</th>
                         <th role="columnheader">Dijana pada</th>
                         <th role="columnheader">Jenis borang</th>
-                        <th role="columnheader">Tindakan</th>
+                        <th role="columnheader" class="table-heading-end">Tindakan</th>
                     </tr>
                 </thead>
                 <tbody role="rowgroup">

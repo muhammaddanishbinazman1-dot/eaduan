@@ -127,7 +127,7 @@
                                         <th role="columnheader" scope="col" class="complaint-table-wide">Kod aset</th>
                                         <th role="columnheader" scope="col" class="complaint-table-wide">Tarikh aduan</th>
                                         <th role="columnheader" scope="col">Status</th>
-                                        <th role="columnheader" scope="col">Butiran Lengkap Aduan</th>
+                                        <th role="columnheader" scope="col" class="table-heading-end">Butiran Lengkap Aduan</th>
                                     </tr>
                                 </thead>
                                 <tbody role="rowgroup">

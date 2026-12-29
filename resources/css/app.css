@@ -495,6 +495,34 @@ body.portal-ui {
     color: #26364f;
 }
 
+@media (width > 700px) {
+    /* Ratakan tajuk dan nilai nama ke kiri. */
+    .portal-ui.staff-page .staff-table thead th:nth-child(2),
+    .portal-ui .report-unit-table thead th:nth-child(2),
+    .portal-ui table thead th.table-heading-start,
+    .portal-ui :is(.asset-table, .maintenance-overview-table, .report-table) td[data-card-field="title"],
+    .portal-ui .asset-table td[data-label="Dimasukkan oleh"] {
+        text-align: start;
+    }
+
+    /* Kekalkan Kod Aset di tengah walaupun ia berada dalam lajur kedua. */
+    .asset-page :is(.asset-table, .maintenance-overview-table) td[data-label="Kod aset"] {
+        text-align: center;
+    }
+
+    .portal-ui table thead th.table-heading-end,
+    .portal-ui .complaint-table td.complaint-card-action,
+    .portal-ui .asset-table td.asset-actions,
+    .portal-ui .report-table td[data-label="Tindakan"] {
+        text-align: end;
+    }
+
+    /* Ratakan kumpulan butang laporan ke tepi kanan sel. */
+    .report-page .report-table .report-actions {
+        justify-content: flex-end;
+    }
+}
+
 .portal-ui .staff-table tbody tr:hover td {
     background: #f4f7fc;
 }

@@ -5,11 +5,11 @@
             <tr role="row">
                 <th scope="col">Bil.</th>
                 <th scope="col">ID ASET:</th>
-                <th scope="col">Nama:</th>
+                <th scope="col" class="table-heading-start">Nama:</th>
                 <th scope="col">Kategori:</th>
-                <th scope="col">Nama Pemilik aset:</th>
+                <th scope="col" class="table-heading-start">Nama Pemilik aset:</th>
                 <th scope="col">Tarikh perolehan aset:</th>
-                <th scope="col">Kos Asal:</th>
+                <th scope="col" class="table-heading-end">Kos Asal:</th>
                 <th scope="col">Status:</th>
             </tr>
         </thead>

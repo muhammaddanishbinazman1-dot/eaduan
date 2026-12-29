@@ -294,47 +294,47 @@
                                     @if ($category === 'network')
                                         <th>ID Rangkaian:</th>
                                         <th>ID Aset:</th>
-                                        <th>Nama:</th>
+                                        <th class="table-heading-start">Nama:</th>
                                         <th>Jenama Perkakasan/Rangkaian:</th>
                                         <th>Alamat IP:</th>
-                                        <th>Kos Asal:</th>
-                                        <th>Jumlah Kos Penyelenggaraan:</th>
+                                        <th class="table-heading-end">Kos Asal:</th>
+                                        <th class="table-heading-end">Jumlah Kos Penyelenggaraan:</th>
                                         <th>Status Perkakasan:</th>
                                     @elseif ($category === 'license')
                                         <th>ID Aset:</th>
-                                        <th>Nama Aset:</th>
-                                        <th>Pemilik:</th>
+                                        <th class="table-heading-start">Nama Aset:</th>
+                                        <th class="table-heading-start">Pemilik:</th>
                                         <th>Status Lesen:</th>
-                                        <th>Kos Semasa:</th>
-                                        <th>Jumlah terkumpul bayaran langganan:</th>
+                                        <th class="table-heading-end">Kos Semasa:</th>
+                                        <th class="table-heading-end">Jumlah terkumpul bayaran langganan:</th>
                                         @elseif ($category === 'server')
                                         <th>ID Pelayan:</th>
                                         <th>ID Aset:</th>
-                                        <th>Nama Pelayan:</th>
+                                        <th class="table-heading-start">Nama Pelayan:</th>
                                         <th>Status:</th>
                                         <th>Sistem operasi:</th>
-                                        <th>Kos Asal:</th>
-                                        <th>Jumlah kos penyelenggaraan:</th>
+                                        <th class="table-heading-end">Kos Asal:</th>
+                                        <th class="table-heading-end">Jumlah kos penyelenggaraan:</th>
                                     @elseif ($category === 'Hardware_Accessories')
                                         <th>ID ASET:</th>
-                                        <th>Nama:</th>
-                                        <th>Nama Pemilik aset:</th>
-                                        <th>Kos Asal:</th>
+                                        <th class="table-heading-start">Nama:</th>
+                                        <th class="table-heading-start">Nama Pemilik aset:</th>
+                                        <th class="table-heading-end">Kos Asal:</th>
                                         <th>Status Aset:</th>
                                         <th>Tarikh perolehan aset:</th>
-                                        <th>Jumlah kos penyelenggaraan:</th>
+                                        <th class="table-heading-end">Jumlah kos penyelenggaraan:</th>
                                     @else 
                                     <th>ID ASET:</th>
-                                    <th>Nama:</th>
-                                    <th>Nama Pemilik aset:</th>
+                                    <th class="table-heading-start">Nama:</th>
+                                    <th class="table-heading-start">Nama Pemilik aset:</th>
                                     <th>Unit Bahagian:</th>
                                     <th>Jenis:</th>
                                         <th>Jenama:</th>
-                                        <th>Kos Asal:</th>
+                                        <th class="table-heading-end">Kos Asal:</th>
                                         <th>Status Aduan:</th>
                                         <th>Tarikh perolehan aset:</th>
-                                        <th>Dimasukkan oleh:</th>
-                                        <th>{{ $hasComplaintSelection ? 'Kos / jumlah kos penyelenggaraan:' : 'Jumlah kos penyelenggaraan:' }}</th>
+                                        <th class="table-heading-start">Dimasukkan oleh:</th>
+                                        <th class="table-heading-end">{{ $hasComplaintSelection ? 'Kos / jumlah kos penyelenggaraan:' : 'Jumlah kos penyelenggaraan:' }}</th>
                                         @if ($hasComplaintSelection)
                                             <th>Tarikh Dijadualkan:</th>
                                             <th>Tarikh Penyelenggaraan:</th>
@@ -346,7 +346,7 @@
                                         @endif
                                     @endif
                                     @if ($bolehUrus && ! in_array($category, ['Hardware_Accessories', 'network', 'server', 'license'], true))
-                                        <th>TINDAKAN:</th>
+                                        <th class="table-heading-end">TINDAKAN:</th>
                                     @endif
                                 </tr>
                             </thead>

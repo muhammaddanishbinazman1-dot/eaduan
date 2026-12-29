@@ -157,10 +157,10 @@ class AssetManagementTest extends TestCase
                 $response->assertSee('<dt>Nama pemilik aset</dt><dd>'.$owner.'</dd>', false);
                 $response->assertSee('<dt>Unit bahagian</dt><dd>'.$subUnit.'</dd>', false);
                 $response->assertSee('class="staff-dialog asset-detail-dialog"', false);
-                $response->assertDontSee('<th>Nama Pemilik aset:</th>', false);
+                $response->assertDontSee('>Nama Pemilik aset:</th>', false);
                 $response->assertDontSee('<th>Unit Bahagian:</th>', false);
             } else {
-                $response->assertSee('<th>Pemilik:</th>', false);
+                $response->assertSee('<th class="table-heading-start">Pemilik:</th>', false);
                 $response->assertSee('data-label="Pemilik">'.e($owner).'</td>', false);
             }
         }
@@ -263,10 +263,10 @@ class AssetManagementTest extends TestCase
         $response->assertSee('class="staff-table asset-table asset-table-main"', false);
         $response->assertSee('<th scope="col">Bil.</th>', false);
         $response->assertSee('<th>ID ASET:</th>', false);
-        $response->assertSee('<th>Kos Asal:</th>', false);
+        $response->assertSee('<th class="table-heading-end">Kos Asal:</th>', false);
         $response->assertSee('<th>Status Aset:</th>', false);
         $response->assertSee('<th>Tarikh perolehan aset:</th>', false);
-        $response->assertSee('<th>Jumlah kos penyelenggaraan:</th>', false);
+        $response->assertSee('<th class="table-heading-end">Jumlah kos penyelenggaraan:</th>', false);
         $response->assertDontSee('<th>Unit Bahagian:</th>', false);
         $response->assertSee('data-detail-dialog="'.$assetDialogId.'"', false);
         $response->assertSee('id="'.$assetDialogId.'"', false);
@@ -713,7 +713,7 @@ class AssetManagementTest extends TestCase
 
         $response->assertOk();
         $response->assertSeeText('Jenama Perkakasan/Rangkaian:');
-        $response->assertSee('<th>Kos Asal:</th>', false);
+        $response->assertSee('<th class="table-heading-end">Kos Asal:</th>', false);
         $response->assertSee('data-label="Kos asal">RM 2,500.00</td>', false);
         $response->assertDontSee('data-label="Kos aset"', false);
         $response->assertSeeText('Jumlah Kos Penyelenggaraan:');
@@ -2571,7 +2571,7 @@ class AssetManagementTest extends TestCase
                 } else {
                     $response->assertDontSee('<th>Kod aduan:</th>', false);
                     $response->assertDontSee('id="complaint_list_'.$assetId.'"', false);
-                    $response->assertDontSee('<th>TINDAKAN:</th>', false);
+                    $response->assertDontSee('>TINDAKAN:</th>', false);
                     $response->assertDontSee('<dt>Bil.</dt>', false);
                 }
                 $response->assertSee('name="detail_complaint_id['.$assetId.']"', false);
@@ -2607,8 +2607,8 @@ class AssetManagementTest extends TestCase
 
         $serverAssetsResponse->assertSee('<th>ID Pelayan:</th>', false);
         $serverAssetsResponse->assertSee('<th>Sistem operasi:</th>', false);
-        $serverAssetsResponse->assertSee('<th>Kos Asal:</th>', false);
-        $serverAssetsResponse->assertSee('<th>Jumlah kos penyelenggaraan:</th>', false);
+        $serverAssetsResponse->assertSee('<th class="table-heading-end">Kos Asal:</th>', false);
+        $serverAssetsResponse->assertSee('<th class="table-heading-end">Jumlah kos penyelenggaraan:</th>', false);
         $serverAssetsResponse->assertSee('data-label="Kos asal">RM 1,000.00</td>', false);
         $serverAssetsResponse->assertSee('data-label="Jumlah kos penyelenggaraan">RM 60.00</td>', false);
         $serverAssetsResponse->assertSee('<dt>Prestasi pelayan</dt>', false);
@@ -2617,7 +2617,7 @@ class AssetManagementTest extends TestCase
         $serverAssetsResponse->assertSee('Ubuntu Server');
         $serverAssetsResponse->assertSee('Sangat Baik');
         $serverAssetsResponse->assertSee('data-detail-dialog="asset-details-'.bin2hex('ICT-1003').'"', false);
-        $serverAssetsResponse->assertDontSee('<th>Nama Pemilik aset:</th>', false);
+        $serverAssetsResponse->assertDontSee('>Nama Pemilik aset:</th>', false);
         $serverAssetsResponse->assertDontSee('<th>Kemaskini Terakhir Pada:</th>', false);
 
         $selectedNetworkComplaintResponse = $this->withSession($this->managerSession())
@@ -2681,7 +2681,7 @@ class AssetManagementTest extends TestCase
         $licenseAssetsResponse->assertSee('RM 100.00');
         $licenseAssetsResponse->assertSee('Rekod sejarah pembaharuan');
         $licenseAssetsResponse->assertSee('01/06/2024');
-        $licenseAssetsResponse->assertSee('<th>Jumlah terkumpul bayaran langganan:</th>', false);
+        $licenseAssetsResponse->assertSee('<th class="table-heading-end">Jumlah terkumpul bayaran langganan:</th>', false);
         $licenseAssetsResponse->assertDontSee('<th>Tarikh mula dilanggan:</th>', false);
         $licenseAssetsResponse->assertDontSee('<th>Jenis:</th>', false);
         $licenseAssetsResponse->assertDontSee('<th>Tarikh diterima:</th>', false);
@@ -5378,11 +5378,11 @@ class AssetManagementTest extends TestCase
         $licenseResponse->assertSee('data-detail-dialog="asset-details-'.bin2hex('ICT-2205').'"', false);
         $licenseResponse->assertSee('<th scope="col">Bil.</th>', false);
         $licenseResponse->assertSee('<th>ID Aset:</th>', false);
-        $licenseResponse->assertSee('<th>Nama Aset:</th>', false);
-        $licenseResponse->assertSee('<th>Pemilik:</th>', false);
+        $licenseResponse->assertSee('<th class="table-heading-start">Nama Aset:</th>', false);
+        $licenseResponse->assertSee('<th class="table-heading-start">Pemilik:</th>', false);
         $licenseResponse->assertSee('<th>Status Lesen:</th>', false);
-        $licenseResponse->assertSee('<th>Kos Semasa:</th>', false);
-        $licenseResponse->assertSee('<th>Jumlah terkumpul bayaran langganan:</th>', false);
+        $licenseResponse->assertSee('<th class="table-heading-end">Kos Semasa:</th>', false);
+        $licenseResponse->assertSee('<th class="table-heading-end">Jumlah terkumpul bayaran langganan:</th>', false);
         $licenseResponse->assertDontSee('<th>Unit Bahagian:</th>', false);
         $licenseResponse->assertDontSee('<th>Tarikh luput lesen:</th>', false);
         $licenseResponse->assertDontSee('<th>Tarikh pembaharuan dibuat:</th>', false);
@@ -5393,7 +5393,7 @@ class AssetManagementTest extends TestCase
         $licenseResponse->assertSee('Amaun dibayar: RM 250.00');
         $licenseResponse->assertSee('Jumlah terkumpul bayaran langganan');
         $licenseResponse->assertSee('RM 750.00');
-        $licenseResponse->assertDontSee('<th>TINDAKAN:</th>', false);
+        $licenseResponse->assertDontSee('>TINDAKAN:</th>', false);
         $licenseResponse->assertSee('data-renew-url="'.route(
             'asset.license.renew',
             ['assetId' => '__ASSET_ID__']

@@ -361,6 +361,16 @@ body {
     padding: 0;
 }
 
+.notice-page .notice-button.notice-pdf-download {
+    background-color: #0f766e;
+    border-color: #0f766e;
+}
+
+.notice-page .notice-button.notice-pdf-download:is(:hover, :focus-visible, :active) {
+    background-color: #115e59;
+    border-color: #115e59;
+}
+
 .notice-pdf-download svg {
     width: 20px;
     height: 20px;
