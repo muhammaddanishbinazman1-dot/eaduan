@@ -128,7 +128,7 @@
                                         </button>
                                     </form>
                                     <form class="report-action" method="get" action="{{ route('report.generated.download', $record->id) }}">
-                                        <button class="urus-btn" type="submit" aria-label="Muat turun PDF {{ $record->name }}" title="Muat turun PDF">
+                                        <button class="urus-btn report-download" type="submit" aria-label="Muat turun PDF {{ $record->name }}" title="Muat turun PDF">
                                             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                                 <path d="M12 3v12m-5-5 5 5 5-5"/>
                                                 <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>

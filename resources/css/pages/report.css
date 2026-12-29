@@ -355,6 +355,31 @@
     cursor: pointer;
 }
 
+.report-page .report-action .report-print {
+    --report-action-bg: #2454d8;
+      --report-action-hover: #1d46b8;
+}
+
+.report-page .report-action .report-download {
+    --report-action-bg: #0f766e;
+    --report-action-hover: #115e59;
+}
+
+.report-page .report-action .report-delete {
+    --report-action-bg: #b4232f;
+    --report-action-hover: #8f1d27;
+}
+
+.report-page .report-action .urus-btn:is(.report-print, .report-download, .report-delete) {
+    background-color: var(--report-action-bg);
+    border-color: var(--report-action-bg);
+}
+
+.report-page .report-action .urus-btn:is(.report-print, .report-download, .report-delete):hover {
+    background-color: var(--report-action-hover);
+    border-color: var(--report-action-hover);
+}
+
 .report-action svg {
     width: 20px;
     height: 20px;
