@@ -10,10 +10,7 @@
             <thead role="rowgroup">
                 <tr role="row">
                     <th role="columnheader" scope="col">Bil.</th>
-                    <th role="columnheader" scope="col">Kod aset</th>
-                    <th role="columnheader" scope="col" class="table-heading-start">Nama aset</th>
-                    <th role="columnheader" scope="col">Jenis aset</th>
-                    <th role="columnheader" scope="col" class="table-heading-start">Pemilik aset</th>
+                    @include('asset.sort-controls')
                 </tr>
             </thead>
             <tbody role="rowgroup">

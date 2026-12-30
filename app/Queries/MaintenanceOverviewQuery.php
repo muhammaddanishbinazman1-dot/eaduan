@@ -46,7 +46,7 @@ class MaintenanceOverviewQuery
                 $paginationOptions[$otherPage] = $request->query($otherPage, 1);
             }
 
-            $paginator = AssetVisibility::withoutDeleted(DB::table('asset as a'), 'a.asset_status')
+            $assetsQuery = AssetVisibility::withoutDeleted(DB::table('asset as a'), 'a.asset_status')
                 ->whereNotIn('a.asset_category', $licenseCategories)
                 // Cari dalam semua aset kategori ini sebelum senarai dibahagikan mengikut halaman.
                 ->when($search !== '', function (Builder $query) use ($search): void {
@@ -65,8 +65,20 @@ class MaintenanceOverviewQuery
                         ->fromSub(clone $complaintCosts, 'costs')
                         ->whereColumn('costs.asset_ID', 'a.asset_ID')
                         ->where('costs.complaint_cost', $operator, 0);
-                })
-                // Bawa susunan dan saiz senarai semasa apabila staf berpindah halaman.
+                });
+
+            $sortColumn = match ($listOptions['sort_by'] ?? null) {
+                'name' => 'a.asset_name',
+                'type' => 'a.asset_type',
+                'owner' => 'a.asset_owner',
+                default => null,
+            };
+
+            if ($sortColumn !== null) {
+                $assetsQuery->orderBy($sortColumn, $sortDirection);
+            }
+
+            $paginator = $assetsQuery
                 ->orderBy('a.asset_ID', $sortDirection)
                 ->paginate($pageSize, ['a.asset_ID', 'a.asset_name', 'a.asset_type', 'a.asset_owner'], 'page_'.$type)
                 ->appends($paginationOptions);

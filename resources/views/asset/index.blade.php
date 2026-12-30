@@ -207,11 +207,10 @@
                             </select>
                         @endif
 
-                        <select name="sort" aria-label="Susun senarai aset"
-                            @if ($hasAssetSearch) data-auto-submit-filter @else data-asset-list-submit @endif>
-                            <option value="asc" @selected($sortDirection === 'asc')>Menaik</option>
-                            <option value="desc" @selected($sortDirection === 'desc')>Menurun</option>
-                        </select>
+                        <input type="hidden" name="sort" value="{{ $sortDirection }}">
+                        @if ($sortBy !== null)
+                            <input type="hidden" name="sort_by" value="{{ $sortBy }}">
+                        @endif
 
                         {{-- Penapis tahun aset diterima, untuk tab inventori sahaja. --}}
                         @if (! $isMaintenanceOverview)
@@ -243,7 +242,9 @@
                                 $tabParameters = [
                                     'category' => $categoryKey,
                                     ...($search !== '' ? ['q' => $search] : []),
-                                    ...$listOptions,
+                                    ...($sortBy !== null && $categoryKey !== $category
+                                        ? \Illuminate\Support\Arr::except($listOptions, ['sort', 'sort_by'])
+                                        : $listOptions),
                                 ];
                             @endphp
                             <a
@@ -276,6 +277,14 @@
                             data-live-page="{{ $assets->currentPage() }}"
                                                         @if ($statusFilter !== 'all' || $tahunDipilih !== 'all') data-live-last-page="{{ $assets->lastPage() }}" @endif
                         @endif>
+                    <div class="dashboard-mobile-only">
+                        <details class="asset-mobile-sort">
+                            <summary>Susun aset</summary>
+                            <div class="asset-mobile-sort-links">
+                                @include('asset.sort-controls', ['mobile' => true])
+                            </div>
+                        </details>
+                    </div>
                     @if ($isMaintenanceOverview)
                         @include('asset.maintenance-overview')
                     @else
@@ -291,38 +300,8 @@
                                     @if (! in_array($category, ['network', 'server'], true))
                                         <th scope="col">Bil.</th>
                                     @endif
-                                    @if ($category === 'network')
-                                        <th>ID Rangkaian:</th>
-                                        <th>ID Aset:</th>
-                                        <th class="table-heading-start">Nama:</th>
-                                        <th>Jenama Perkakasan/Rangkaian:</th>
-                                        <th>Alamat IP:</th>
-                                        <th class="table-heading-end">Kos Asal:</th>
-                                        <th class="table-heading-end">Jumlah Kos Penyelenggaraan:</th>
-                                        <th>Status Perkakasan:</th>
-                                    @elseif ($category === 'license')
-                                        <th>ID Aset:</th>
-                                        <th class="table-heading-start">Nama Aset:</th>
-                                        <th class="table-heading-start">Pemilik:</th>
-                                        <th>Status Lesen:</th>
-                                        <th class="table-heading-end">Kos Semasa:</th>
-                                        <th class="table-heading-end">Jumlah terkumpul bayaran langganan:</th>
-                                        @elseif ($category === 'server')
-                                        <th>ID Pelayan:</th>
-                                        <th>ID Aset:</th>
-                                        <th class="table-heading-start">Nama Pelayan:</th>
-                                        <th>Status:</th>
-                                        <th>Sistem operasi:</th>
-                                        <th class="table-heading-end">Kos Asal:</th>
-                                        <th class="table-heading-end">Jumlah kos penyelenggaraan:</th>
-                                    @elseif ($category === 'Hardware_Accessories')
-                                        <th>ID ASET:</th>
-                                        <th class="table-heading-start">Nama:</th>
-                                        <th class="table-heading-start">Nama Pemilik aset:</th>
-                                        <th class="table-heading-end">Kos Asal:</th>
-                                        <th>Status Aset:</th>
-                                        <th>Tarikh perolehan aset:</th>
-                                        <th class="table-heading-end">Jumlah kos penyelenggaraan:</th>
+                                    @if ($sortHeaders !== [])
+                                        @include('asset.sort-controls')
                                     @else 
                                     <th>ID ASET:</th>
                                     <th class="table-heading-start">Nama:</th>

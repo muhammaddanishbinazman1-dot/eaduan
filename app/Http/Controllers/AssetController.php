@@ -72,7 +72,7 @@ class AssetController extends Controller
 
     /* Nama kategori pada skrin dan padanannya dalam pangkalan data. */
     private const ASSET_CATEGORIES = [
-        
+
         'all' => 'Semua',
         'Hardware_Accessories' => 'Perkakasan dan Aksesori',
         'network' => 'Rangkaian',
@@ -146,6 +146,13 @@ class AssetController extends Controller
         $defaultSort = 'asc';
         $requestedSort = $request->query('sort');
         $sortDirection = in_array($requestedSort, ['asc', 'desc'], true) ? $requestedSort : $defaultSort;
+        $sortHeaders = AssetIndexQuery::SORT_HEADERS[
+            $isMaintenanceOverview ? 'maintenance' : $category
+        ] ?? [];
+
+        $requestedColumn = $request->query('sort_by');
+        $sortBy = is_string($requestedColumn) && isset($sortHeaders[$requestedColumn])
+            ? $requestedColumn : null;
         $pageSizes = self::ASSET_LIST_PAGE_SIZES;
         $requestedPageSize = filter_var($request->query('per_page'), FILTER_VALIDATE_INT);
         $pageSize = in_array($requestedPageSize, $pageSizes, true) ? $requestedPageSize : $pageSizes[0];
@@ -157,6 +164,7 @@ class AssetController extends Controller
         $tahunDipilih = in_array($tahunDiminta, array_map('strval', $tahunPilihan), true) ? $tahunDiminta : 'all';
         $listOptions = array_filter([
             'sort' => $sortDirection !== $defaultSort ? $sortDirection : null,
+            'sort_by' => $sortBy,
             'per_page' => $pageSize !== $pageSizes[0] ? $pageSize : null,
             'year' => $tahunDipilih !== 'all' ? $tahunDipilih : null,
         ]);
@@ -405,6 +413,8 @@ class AssetController extends Controller
                 'statusOptions',
                 'statusFilter',
                 'sortDirection',
+                'sortBy',
+                'sortHeaders',
                 'tahunDipilih',
                 'tahunPilihan',
                 'jumlahAsetMengikutTahun',
@@ -963,6 +973,10 @@ class AssetController extends Controller
         $returnSort = $request->input('return_sort');
         if (in_array($returnSort, ['asc', 'desc'], true)) {
             $parameters['sort'] = $returnSort;
+        }
+        $returnSortBy = $request->input('return_sort_by');
+        if (is_string($returnSortBy) && isset(AssetIndexQuery::SORT_HEADERS[$category][$returnSortBy])) {
+            $parameters['sort_by'] = $returnSortBy;
         }
         $returnPageSize = filter_var($request->input('return_per_page'), FILTER_VALIDATE_INT);
         if ($returnPageSize !== self::ASSET_LIST_PAGE_SIZES[0] && in_array($returnPageSize, self::ASSET_LIST_PAGE_SIZES, true)) {

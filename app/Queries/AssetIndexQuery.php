@@ -459,13 +459,7 @@ class AssetIndexQuery
                     END = ?",
                     [today()->toDateString(), $statusFilter]
                 )
-            )
-            // Pemutus seri memastikan aset rangkaian tanpa rekod perkakasan tetap tersusun konsisten.
-            ->when(
-                $category === 'network',
-                fn (Builder $query) => $query->orderBy('nw.network_ID', $sortDirection)
-            )
-            ->orderBy('a.asset_ID', $sortDirection);
+            );
 
         // Tapis mengikut tahun aset diterima. "all" memaparkan semua, termasuk aset tanpa tarikh.
         if ($tahunDipilih !== 'all') {
@@ -474,12 +468,52 @@ class AssetIndexQuery
                 ->where('a.date_received', '<', ((int) $tahunDipilih + 1).'-01-01');
         }
 
+        $sortBy = $listOptions['sort_by'] ?? null;
+        $direction = $sortDirection === 'desc' ? 'desc' : 'asc';
+        $order = $category === 'network'
+            ? "nw.network_ID {$direction}, a.asset_ID {$direction}"
+            : "a.asset_ID {$direction}";
+        $orderBindings = [];
+
+        if ($sortBy !== null) {
+            [$expression, $orderBindings] = $this->inventorySortExpression(
+                $sortBy, $category, $statusFilter, $complaintSelections,
+                $latestComplaintExistsSql, $generalAssetStatusSql,
+            );
+
+            if ($sortBy === 'status' && $category !== 'license') {
+                // Susun status yang dipaparkan mengikut peringkat kerja aset.
+                $expression = "CASE ({$expression})
+                    WHEN 'Bermasalah' THEN 1
+                    WHEN 'Dalam Penyelenggaraan' THEN 2
+                    WHEN 'Dalam Proses Penyelenggaraan' THEN 2
+                    WHEN 'Dalam Gantian' THEN 2
+                    WHEN 'Dalam Proses Gantian' THEN 2
+                    WHEN 'Baik' THEN 3
+                    WHEN 'Selesai' THEN 3
+                    WHEN 'Dilupuskan' THEN 4
+                    WHEN 'Aktif' THEN ?
+                    WHEN 'Tamat Tempoh' THEN ?
+                    WHEN 'Tiada status' THEN ?
+                    ELSE ?
+                END";
+                // Status lesen dan status lain di tab Semua kekal selepas aliran kerja aset.
+                $orderBindings = [...$orderBindings, ...($direction === 'asc' ? [5, 6, 7, 8] : [-3, -2, -1, -4])];
+            }
+
+            $order = "{$expression} {$direction}, a.asset_ID {$direction}";
+        }
+
+        $assetQuery->orderByRaw($order, $orderBindings);
+
         $targetPage = $this->targetPage(
             $assetQuery,
             $category,
             $sortDirection,
             $assetsPerPage,
-            $validated
+            $validated,
+            $sortBy !== null ? $order : null,
+            $orderBindings,
         );
 
         // Bawa filter bersama pautan pagination.
@@ -499,7 +533,9 @@ class AssetIndexQuery
         string $category,
         string $sortDirection,
         int $assetsPerPage,
-        array $validated
+        array $validated,
+        ?string $customOrder = null,
+        array $orderBindings = [],
     ): ?int {
         $targetAssetId = $validated['open_disposal'] ?? $validated['open_asset']
             ?? ($category === 'license' ? ($validated['goto_license'] ?? null) : null);
@@ -509,6 +545,17 @@ class AssetIndexQuery
             || ! in_array($category, ['Hardware_Accessories', 'network', 'server', 'license'], true)
         ) {
             return null;
+        }
+
+        if ($customOrder !== null) {
+            // Kira halaman sasaran menggunakan susunan yang sama dengan jadual.
+            $rankedAssets = (clone $assetQuery)->reorder()->select('a.asset_ID')
+                ->selectRaw("ROW_NUMBER() OVER (ORDER BY {$customOrder}) AS sorted_position", $orderBindings);
+
+            $position = DB::query()->fromSub($rankedAssets, 'ranked_assets')
+                ->where('asset_ID', $targetAssetId)->value('sorted_position');
+
+            return $position === null ? null : intdiv((int) $position - 1, $assetsPerPage) + 1;
         }
 
         $targetAsset = (clone $assetQuery)
@@ -560,4 +607,190 @@ class AssetIndexQuery
 
         return intdiv($assetsBeforeTargetQuery->count(), $assetsPerPage) + 1;
     }
+
+    /** Bina nilai susunan daripada lajur dan nilai yang dipaparkan dalam senarai. */
+    private function inventorySortExpression(
+        string $sortBy,
+        string $category,
+        string $statusFilter,
+        array $complaintSelections,
+        string $latestComplaintExistsSql,
+        string $generalAssetStatusSql,
+    ): array {
+        $columns = [
+            'asset_id' => 'a.asset_ID',
+            'name' => 'a.asset_name',
+            'owner' => "NULLIF(a.asset_owner, '')",
+            'received' => 'a.date_received',
+            'network_id' => 'nw.network_ID',
+            'brand' => 'a.brand',
+            'ip' => 'nw.ip_address',
+            'payments' => 'COALESCE(license_payment_totals.amount_paid_total, 0)',
+            'server_id' => 'serv.server_ID',
+            'server_name' => 'serv.server_name',
+            'os' => 'serv.server_OS',
+        ];
+
+        if (isset($columns[$sortBy])) {
+            return [$columns[$sortBy], []];
+        }
+
+        $isNetwork = "a.asset_category IN ('network', 'Rangkaian')";
+        $isLicense = "a.asset_category IN ('license', 'Lesen', 'Lesen Perisian')";
+        $licenseStatus = "CASE
+            WHEN license_details.expiration_date IS NULL THEN COALESCE(license_details.license_status, 'Tiada status')
+            WHEN license_details.expiration_date < ? THEN 'Tamat Tempoh'
+            ELSE 'Aktif'
+        END";
+
+        if ($sortBy === 'category') {
+            return ["CASE
+                WHEN {$isNetwork} THEN 'Rangkaian'
+                WHEN {$isLicense} THEN 'Lesen Perisian'
+                WHEN a.asset_category IN ('server', 'Server', 'Pelayan') THEN 'Pelayan'
+                ELSE 'Perkakasan dan Aksesori'
+            END", []];
+        }
+
+        if ($sortBy === 'cost') {
+            return [match ($category) {
+                'all' => "CASE
+                    WHEN {$isLicense} THEN license_details.license_price
+                    WHEN {$isNetwork} THEN COALESCE(a.asset_cost, nw.hardware_price)
+                    ELSE a.asset_cost
+                END",
+                'network' => 'COALESCE(a.asset_cost, nw.hardware_price)',
+                'license' => 'license_details.license_price',
+                default => 'a.asset_cost',
+            }, []];
+        }
+
+        if ($sortBy === 'maintenance_cost') {
+            if ($category === 'server') {
+                return ['a.asset_m_grandtotal', []];
+            }
+
+            return $this->sortBySelectedComplaintValue(
+                $complaintSelections,
+                'a.asset_m_grandtotal',
+                '(SELECT SUM(sm.m_cost)
+                    FROM maintenance AS sm
+                    JOIN complaint AS sc ON sc.c_ID = sm.c_ID AND sc.asset_ID = sm.asset_ID
+                    WHERE sm.asset_ID = a.asset_ID AND sm.c_ID = ?)',
+            );
+        }
+
+        if ($category === 'license') {
+            return [$licenseStatus, [today()->toDateString()]];
+        }
+
+        if (in_array($category, ['network', 'server'], true)) {
+            return [$generalAssetStatusSql, []];
+        }
+
+        $selectedStatus = "COALESCE((SELECT sm.m_status
+            FROM maintenance AS sm
+            JOIN complaint AS sc ON sc.c_ID = sm.c_ID AND sc.asset_ID = sm.asset_ID
+            WHERE sm.asset_ID = a.asset_ID AND sm.c_ID = ?
+            ORDER BY sm.m_ID DESC LIMIT 1), 'Baru')";
+
+        if ($category === 'all' || $statusFilter === 'Lain-lain') {
+            $selectedStatus = "CASE {$selectedStatus}
+                WHEN 'Dalam Proses Penyelenggaraan' THEN 'Dalam Penyelenggaraan'
+                WHEN 'Dalam Proses Gantian' THEN 'Dalam Gantian'
+                WHEN 'Selesai' THEN 'Selesai'
+                WHEN 'Dilupuskan' THEN 'Dilupuskan'
+                ELSE 'Bermasalah'
+            END";
+        }
+
+        [$status, $bindings] = $this->sortBySelectedComplaintValue(
+            $complaintSelections, $generalAssetStatusSql, $selectedStatus,
+        );
+
+        if ($category !== 'all') {
+            return [$status, $bindings];
+        }
+
+        return ["CASE
+            WHEN {$isLicense} THEN {$licenseStatus}
+            WHEN {$isNetwork} AND NOT ({$latestComplaintExistsSql})
+                AND COALESCE(a.asset_status, '') <> 'Dilupuskan'
+                AND nw.hardware_status IS NOT NULL THEN nw.hardware_status
+            ELSE {$status}
+        END", [today()->toDateString(), ...$bindings]];
+    }
+
+    /** Guna nilai aduan terpilih untuk baris berkenaan sahaja. */
+    private function sortBySelectedComplaintValue(array $selections, string $fallback, string $selectedExpression): array
+    {
+        $branches = [];
+        $bindings = [];
+
+        foreach ($selections as $assetId => $complaintId) {
+            if ($complaintId !== 'all') {
+                $branches[] = "WHEN a.asset_ID = ? THEN {$selectedExpression}";
+                $bindings[] = (string) $assetId;
+                $bindings[] = $complaintId;
+            }
+        }
+
+        return $branches === []
+            ? [$fallback, []]
+            : ['CASE '.implode(' ', $branches)." ELSE {$fallback} END", $bindings];
+    }
+
+    public const SORT_HEADERS = [
+        'all' => [
+            'asset_id' => ['ID Aset:', ''],
+            'name' => ['Nama:', 'table-heading-start'],
+            'category' => ['Kategori:', ''],
+            'owner' => ['Nama Pemilik aset:', 'table-heading-start'],
+            'received' => ['Tarikh perolehan aset:', ''],
+            'cost' => ['Kos Asal:', 'table-heading-end'],
+            'status' => ['Status:', ''],
+        ],
+        'Hardware_Accessories' => [
+            'asset_id' => ['ID Aset:', ''],
+            'name' => ['Nama:', 'table-heading-start'],
+            'owner' => ['Nama Pemilik aset:', 'table-heading-start'],
+            'cost' => ['Kos Asal:', 'table-heading-end'],
+            'status' => ['Status Aset:', ''],
+            'received' => ['Tarikh perolehan aset:', ''],
+            'maintenance_cost' => ['Jumlah kos penyelenggaraan:', 'table-heading-end'],
+        ],
+        'network' => [
+            'network_id' => ['ID Rangkaian:', ''],
+            'asset_id' => ['ID Aset:', ''],
+            'name' => ['Nama:', 'table-heading-start'],
+            'brand' => ['Jenama Perkakasan/Rangkaian:', ''],
+            'ip' => ['Alamat IP:', ''],
+            'cost' => ['Kos Asal:', 'table-heading-end'],
+            'maintenance_cost' => ['Jumlah Kos Penyelenggaraan:', 'table-heading-end'],
+            'status' => ['Status Perkakasan:', ''],
+        ],
+        'server' => [
+            'server_id' => ['ID Pelayan:', ''],
+            'asset_id' => ['ID Aset:', ''],
+            'server_name' => ['Nama Pelayan:', 'table-heading-start'],
+            'status' => ['Status:', ''],
+            'os' => ['Sistem operasi:', ''],
+            'cost' => ['Kos Asal:', 'table-heading-end'],
+            'maintenance_cost' => ['Jumlah kos penyelenggaraan:', 'table-heading-end'],
+        ],
+        'license' => [
+            'asset_id' => ['ID Aset:', ''],
+            'name' => ['Nama Aset:', 'table-heading-start'],
+            'owner' => ['Pemilik:', 'table-heading-start'],
+            'status' => ['Status Lesen:', ''],
+            'cost' => ['Kos Semasa:', 'table-heading-end'],
+            'payments' => ['Jumlah terkumpul bayaran langganan:', 'table-heading-end'],
+        ],
+        'maintenance' => [
+            'asset_id' => ['Kod aset', ''],
+            'name' => ['Nama aset', 'table-heading-start'],
+            'type' => ['Jenis aset', ''],
+            'owner' => ['Pemilik aset', 'table-heading-start'],
+        ],
+    ];
 }

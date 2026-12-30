@@ -5,6 +5,8 @@
 namespace Tests\Feature;
 
 use App\Events\AssetInventoryUpdated;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\Schema\Blueprint;
@@ -160,7 +162,7 @@ class AssetManagementTest extends TestCase
                 $response->assertDontSee('>Nama Pemilik aset:</th>', false);
                 $response->assertDontSee('<th>Unit Bahagian:</th>', false);
             } else {
-                $response->assertSee('<th class="table-heading-start">Pemilik:</th>', false);
+                $response->assertSee('aria-label="Susun Pemilik: menaik"', false);
                 $response->assertSee('data-label="Pemilik">'.e($owner).'</td>', false);
             }
         }
@@ -262,11 +264,11 @@ class AssetManagementTest extends TestCase
         $assetDialogId = 'asset-details-'.bin2hex('ICT-1001');
         $response->assertSee('class="staff-table asset-table asset-table-main"', false);
         $response->assertSee('<th scope="col">Bil.</th>', false);
-        $response->assertSee('<th>ID ASET:</th>', false);
-        $response->assertSee('<th class="table-heading-end">Kos Asal:</th>', false);
-        $response->assertSee('<th>Status Aset:</th>', false);
-        $response->assertSee('<th>Tarikh perolehan aset:</th>', false);
-        $response->assertSee('<th class="table-heading-end">Jumlah kos penyelenggaraan:</th>', false);
+        $response->assertSee('aria-label="Susun ID Aset: menaik"', false);
+        $response->assertSee('aria-label="Susun Kos Asal: menaik"', false);
+        $response->assertSee('aria-label="Susun Status Aset: menaik"', false);
+        $response->assertSee('aria-label="Susun Tarikh perolehan aset: menaik"', false);
+        $response->assertSee('aria-label="Susun Jumlah kos penyelenggaraan: menaik"', false);
         $response->assertDontSee('<th>Unit Bahagian:</th>', false);
         $response->assertSee('data-detail-dialog="'.$assetDialogId.'"', false);
         $response->assertSee('id="'.$assetDialogId.'"', false);
@@ -366,9 +368,9 @@ class AssetManagementTest extends TestCase
         $this->assertLessThan(300_000, strlen($dialog->getContent()));
         $this->assertTrue($dialog->viewData('maintenanceRecordOptionsByAsset')->get('ICT-1001')->isEmpty());
 
-        $document = new \DOMDocument;
+        $document = new DOMDocument;
         $document->loadHTML($dialog->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
-        $xpath = new \DOMXPath($document);
+        $xpath = new DOMXPath($document);
         $options = $xpath->query('//select[@id="detail_complaint_id_ICT-1001"]/option');
         $this->assertSame(
             ['all', ...array_map('strval', range(1000, 1))],
@@ -713,7 +715,7 @@ class AssetManagementTest extends TestCase
 
         $response->assertOk();
         $response->assertSeeText('Jenama Perkakasan/Rangkaian:');
-        $response->assertSee('<th class="table-heading-end">Kos Asal:</th>', false);
+        $response->assertSee('aria-label="Susun Kos Asal: menaik"', false);
         $response->assertSee('data-label="Kos asal">RM 2,500.00</td>', false);
         $response->assertDontSee('data-label="Kos aset"', false);
         $response->assertSeeText('Jumlah Kos Penyelenggaraan:');
@@ -849,6 +851,91 @@ class AssetManagementTest extends TestCase
         $this->assertSame('MAIN-01', $fallback->first()->asset_ID);
     }
 
+    public function test_custom_column_sort_keeps_filters_and_opens_asset_on_the_correct_page(): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+
+        foreach (range(1, 12) as $number) {
+            $id = sprintf('SORT-%02d', $number);
+            $this->createAsset($id);
+            DB::table('asset')->where('asset_ID', $id)->update(['asset_cost' => 13 - $number]);
+        }
+
+        $filters = ['category' => 'Hardware_Accessories', 'q' => 'SORT-', 'status' => 'Baik', 'year' => '2025', 'sort_by' => 'cost'];
+        $response = $this->withSession($this->managerSession())
+            ->get(route('asset.index', $filters))->assertOk()->assertSee('aria-sort="ascending"', false);
+        $assets = $response->viewData('assets');
+        $this->assertSame('SORT-12', $assets->first()->asset_ID);
+        $this->assertSame('SORT-03', $assets->last()->asset_ID);
+
+        parse_str(parse_url($assets->nextPageUrl(), PHP_URL_QUERY), $next);
+        $this->assertSame($filters + ['page' => '2'], array_replace(array_intersect_key($filters, $next), $next));
+
+        $target = $this->get(route('asset.index', $filters + ['open_asset' => 'SORT-01']))->assertOk()
+            ->assertSee('data-open-on-load', false)->viewData('assets');
+        $this->assertSame(2, $target->currentPage());
+        $this->assertSame(['SORT-02', 'SORT-01'], $target->pluck('asset_ID')->all());
+    }
+
+    #[TestWith(['all', 'Hardware_Accessories', 'name', 'Nama:'])]
+    #[TestWith(['Hardware_Accessories', 'Hardware_Accessories', 'name', 'Nama:'])]
+    #[TestWith(['network', 'network', 'name', 'Nama:'])]
+    #[TestWith(['server', 'server', 'server_name', 'Nama Pelayan:'])]
+    #[TestWith(['license', 'license', 'name', 'Nama Aset:'])]
+    #[TestWith(['maintenance-heavy', 'Hardware_Accessories', 'name', 'Nama aset'])]
+    #[TestWith(['maintenance-light', 'Hardware_Accessories', 'name', 'Nama aset'])]
+    public function test_asset_category_column_links_cycle_through_three_sort_states(string $category, string $assetCategory, string $key, string $label): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+
+        foreach (['SORT-01' => 'Zulu', 'SORT-02' => 'Alfa'] as $id => $name) {
+            $this->createCategorizedAsset($id, $assetCategory);
+            DB::table('asset')->where('asset_ID', $id)->update(['asset_name' => $name]);
+
+            if ($assetCategory === 'server') {
+                DB::table('servers')->insert(['asset_ID' => $id, 'server_name' => $name]);
+            }
+            if (str_starts_with($category, 'maintenance-')) {
+                $complaint = $this->createComplaint($id, 'Aduan '.$id);
+                $maintenance = $this->createMaintenance($complaint, $id);
+                DB::table('maintenance')->where('m_ID', $maintenance)
+                    ->update(['m_cost' => $category === 'maintenance-heavy' ? 50 : 0]);
+            }
+        }
+
+        $response = $this->withSession($this->managerSession())
+            ->get(route('asset.index', ['category' => $category]))->assertOk()
+            ->assertDontSee('<select name="sort"', false);
+
+        foreach ([
+            ["Susun {$label} menaik", 'ascending', ['SORT-02', 'SORT-01']],
+            ["Susun {$label} menurun", 'descending', ['SORT-01', 'SORT-02']],
+            ["Kembali ke susunan asal daripada {$label}", null, ['SORT-01', 'SORT-02']],
+        ] as [$action, $state, $ids]) {
+            $document = new DOMDocument;
+            $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+            $href = (new DOMXPath($document))->evaluate('string(//thead//a[@aria-label="'.$action.'"]/@href)');
+            $this->assertNotSame('', $href);
+
+            $response = $this->get($href)->assertOk()->assertViewHas('sortBy', $state === null ? null : $key);
+            $paginator = match ($category) {
+                'maintenance-heavy' => $response->viewData('maintenanceGroups')['berat']['assets'],
+                'maintenance-light' => $response->viewData('maintenanceGroups')['ringan']['assets'],
+                default => $response->viewData('assets'),
+            };
+            $this->assertSame($ids, $paginator->pluck('asset_ID')->all());
+            $this->assertSame(1, $paginator->currentPage());
+
+            if ($state === null) {
+                $response->assertDontSee('aria-sort=', false);
+            } else {
+                $response->assertSee('aria-sort="'.$state.'"', false);
+            }
+        }
+    }
+
     public function test_descending_network_target_with_missing_hardware_uses_the_sorted_page(): void
     {
         $this->createAssetTables();
@@ -876,6 +963,91 @@ class AssetManagementTest extends TestCase
 
         $this->assertSame(2, $response->viewData('assets')->currentPage());
         $this->assertSame(['NETWORK-26'], $response->viewData('assets')->pluck('asset_ID')->all());
+    }
+
+    public function test_asset_sort_uses_displayed_network_cost_and_license_status(): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+        $this->travelTo('2026-12-30 10:00:00');
+
+        foreach (['NET-01' => 200, 'NET-02' => 50] as $id => $price) {
+            $this->createCategorizedAsset($id, 'network');
+            DB::table('asset')->where('asset_ID', $id)->update(['asset_cost' => null]);
+            DB::table('network')->insert(['asset_ID' => $id, 'hardware_price' => $price]);
+        }
+
+        foreach (['LIC-01' => '2026-01-01', 'LIC-02' => '2027-01-01'] as $id => $expires) {
+            $this->createCategorizedAsset($id, 'license');
+            $license = DB::table('license')->insertGetId([
+                'license_name' => $id,
+                'license_status' => 'Aktif',
+                'expiration_date' => $expires,
+                'license_price' => 500,
+            ]);
+            DB::table('asset_license')->insert(['asset_ID' => $id, 'License_ID' => $license]);
+        }
+
+        $this->withSession($this->managerSession());
+
+        foreach (['all', 'network'] as $category) {
+            $assets = $this->get(route('asset.index', ['category' => $category, 'q' => 'NET-', 'sort_by' => 'cost']))
+                ->assertOk()->viewData('assets');
+            $this->assertSame(['NET-02', 'NET-01'], $assets->pluck('asset_ID')->all());
+        }
+
+        foreach (['all', 'license'] as $category) {
+            $assets = $this->get(route('asset.index', ['category' => $category, 'q' => 'LIC-', 'sort_by' => 'status']))
+                ->assertOk()->viewData('assets');
+            $this->assertSame(['LIC-02', 'LIC-01'], $assets->pluck('asset_ID')->all());
+            $this->assertSame(['Aktif', 'Tamat Tempoh'], $assets->pluck('license_status')->all());
+        }
+    }
+
+    public function test_inventory_status_sort_uses_asset_workflow_in_both_directions(): void
+    {
+        $this->createAssetTables();
+        $this->createManager();
+
+        foreach (['SORT-01', 'SORT-02', 'SORT-03', 'SORT-04', 'SORT-05', 'SORT-06'] as $id) {
+            $this->createAsset($id);
+        }
+
+        DB::table('asset')->where('asset_ID', 'SORT-01')->update(['asset_status' => 'Dilupuskan']);
+        DB::table('asset')->where('asset_ID', 'SORT-03')->update(['asset_status' => 'Bermasalah']);
+
+        $selected = [];
+        foreach ([
+            'SORT-02' => 'Selesai',
+            'SORT-04' => 'Dalam Proses Penyelenggaraan',
+            'SORT-05' => 'Dalam Proses Gantian',
+            'SORT-06' => 'Selesai',
+        ] as $id => $status) {
+            $complaint = $this->createComplaint($id, 'Aduan '.$id);
+            $this->createMaintenance($complaint, $id, $status);
+
+            if ($id === 'SORT-06') {
+                $selected[$id] = (string) $complaint;
+            }
+        }
+
+        $this->withSession($this->managerSession());
+
+        foreach (['all', 'Hardware_Accessories'] as $category) {
+            foreach ([
+                'asc' => ['SORT-03', 'SORT-04', 'SORT-05', 'SORT-02', 'SORT-06', 'SORT-01'],
+                'desc' => ['SORT-01', 'SORT-06', 'SORT-02', 'SORT-05', 'SORT-04', 'SORT-03'],
+            ] as $direction => $expected) {
+                $assets = $this->get(route('asset.index', [
+                    'category' => $category,
+                    'sort_by' => 'status',
+                    'sort' => $direction,
+                    'complaint_id' => $selected,
+                ]))->assertOk()->viewData('assets');
+
+                $this->assertSame($expected, $assets->pluck('asset_ID')->all());
+            }
+        }
     }
 
     public function test_open_asset_opens_selected_main_asset_on_its_paginated_page(): void
@@ -2241,7 +2413,7 @@ class AssetManagementTest extends TestCase
                 $statusColumn = array_search(
                     'Status Perkakasan:',
                     array_map(
-                        fn (string $header): string => trim(strip_tags($header)),
+                        fn (string $header): string => trim(strip_tags(str_replace('↕', '', $header))),
                         $headerMatches[1]
                     ),
                     true
@@ -2586,8 +2758,8 @@ class AssetManagementTest extends TestCase
         $networkAssetsResponse = $this->withSession($this->managerSession())
             ->get(route('asset.index', ['category' => 'network']));
 
-        $networkAssetsResponse->assertSee('<th>ID Rangkaian:</th>', false);
-        $networkAssetsResponse->assertSee('<th>Alamat IP:</th>', false);
+        $networkAssetsResponse->assertSee('aria-label="Susun ID Rangkaian: menaik"', false);
+        $networkAssetsResponse->assertSee('aria-label="Susun Alamat IP: menaik"', false);
         $networkAssetsResponse->assertSee('<dt>Jenis perkakasan</dt>', false);
         $networkAssetsResponse->assertSee('<dt>Status perkakasan</dt>', false);
         $networkAssetsResponse->assertSee('192.168.1.20');
@@ -2605,10 +2777,10 @@ class AssetManagementTest extends TestCase
         $serverAssetsResponse = $this->withSession($this->managerSession())
             ->get(route('asset.index', ['category' => 'server']));
 
-        $serverAssetsResponse->assertSee('<th>ID Pelayan:</th>', false);
-        $serverAssetsResponse->assertSee('<th>Sistem operasi:</th>', false);
-        $serverAssetsResponse->assertSee('<th class="table-heading-end">Kos Asal:</th>', false);
-        $serverAssetsResponse->assertSee('<th class="table-heading-end">Jumlah kos penyelenggaraan:</th>', false);
+        $serverAssetsResponse->assertSee('aria-label="Susun ID Pelayan: menaik"', false);
+        $serverAssetsResponse->assertSee('aria-label="Susun Sistem operasi: menaik"', false);
+        $serverAssetsResponse->assertSee('aria-label="Susun Kos Asal: menaik"', false);
+        $serverAssetsResponse->assertSee('aria-label="Susun Jumlah kos penyelenggaraan: menaik"', false);
         $serverAssetsResponse->assertSee('data-label="Kos asal">RM 1,000.00</td>', false);
         $serverAssetsResponse->assertSee('data-label="Jumlah kos penyelenggaraan">RM 60.00</td>', false);
         $serverAssetsResponse->assertSee('<dt>Prestasi pelayan</dt>', false);
@@ -2681,7 +2853,7 @@ class AssetManagementTest extends TestCase
         $licenseAssetsResponse->assertSee('RM 100.00');
         $licenseAssetsResponse->assertSee('Rekod sejarah pembaharuan');
         $licenseAssetsResponse->assertSee('01/06/2024');
-        $licenseAssetsResponse->assertSee('<th class="table-heading-end">Jumlah terkumpul bayaran langganan:</th>', false);
+        $licenseAssetsResponse->assertSee('aria-label="Susun Jumlah terkumpul bayaran langganan: menaik"', false);
         $licenseAssetsResponse->assertDontSee('<th>Tarikh mula dilanggan:</th>', false);
         $licenseAssetsResponse->assertDontSee('<th>Jenis:</th>', false);
         $licenseAssetsResponse->assertDontSee('<th>Tarikh diterima:</th>', false);
@@ -2691,9 +2863,9 @@ class AssetManagementTest extends TestCase
             ->get(route('asset.index', ['category' => 'Hardware_Accessories']));
 
         foreach ([$defaultCategoryResponse, $mainAssetsResponse] as $mainPage) {
-            $document = new \DOMDocument;
+            $document = new DOMDocument;
             @$document->loadHTML($mainPage->getContent());
-            $xpath = new \DOMXPath($document);
+            $xpath = new DOMXPath($document);
             $table = '//table[contains(concat(" ", normalize-space(@class), " "), " asset-table-main ")]';
 
             $this->assertSame(1, $xpath->query($table)->length);
@@ -5377,12 +5549,12 @@ class AssetManagementTest extends TestCase
 
         $licenseResponse->assertSee('data-detail-dialog="asset-details-'.bin2hex('ICT-2205').'"', false);
         $licenseResponse->assertSee('<th scope="col">Bil.</th>', false);
-        $licenseResponse->assertSee('<th>ID Aset:</th>', false);
-        $licenseResponse->assertSee('<th class="table-heading-start">Nama Aset:</th>', false);
-        $licenseResponse->assertSee('<th class="table-heading-start">Pemilik:</th>', false);
-        $licenseResponse->assertSee('<th>Status Lesen:</th>', false);
-        $licenseResponse->assertSee('<th class="table-heading-end">Kos Semasa:</th>', false);
-        $licenseResponse->assertSee('<th class="table-heading-end">Jumlah terkumpul bayaran langganan:</th>', false);
+        $licenseResponse->assertSee('aria-label="Susun ID Aset: menaik"', false);
+        $licenseResponse->assertSee('aria-label="Susun Nama Aset: menaik"', false);
+        $licenseResponse->assertSee('aria-label="Susun Pemilik: menaik"', false);
+        $licenseResponse->assertSee('aria-label="Susun Status Lesen: menaik"', false);
+        $licenseResponse->assertSee('aria-label="Susun Kos Semasa: menaik"', false);
+        $licenseResponse->assertSee('aria-label="Susun Jumlah terkumpul bayaran langganan: menaik"', false);
         $licenseResponse->assertDontSee('<th>Unit Bahagian:</th>', false);
         $licenseResponse->assertDontSee('<th>Tarikh luput lesen:</th>', false);
         $licenseResponse->assertDontSee('<th>Tarikh pembaharuan dibuat:</th>', false);
@@ -7295,7 +7467,7 @@ class AssetManagementTest extends TestCase
             ->assertViewHas('assets', fn ($assets): bool => $assets->total() === 1);
     }
 
-    public function test_asset_delete_returns_to_selected_year(): void
+    public function test_asset_delete_returns_to_selected_year_and_column_sort(): void
     {
         $this->createAssetTables();
         $this->createManager();
@@ -7307,8 +7479,10 @@ class AssetManagementTest extends TestCase
                 'asset_ID' => 'ICT-1001',
                 'return_category' => 'Hardware_Accessories',
                 'return_year' => '2025',
+                'return_sort' => 'desc',
+                'return_sort_by' => 'name',
             ])
-            ->assertRedirect(route('asset.index', ['year' => '2025']));
+            ->assertRedirect(route('asset.index', ['sort' => 'desc', 'sort_by' => 'name', 'year' => '2025']));
     }
 
     private function createAssetTables(): void

@@ -7,6 +7,7 @@
                 <input type="hidden" name="return_q" value="{{ $search }}">
                 <input type="hidden" name="return_page" value="{{ $assets->currentPage() }}">
                 <input type="hidden" name="return_sort" value="{{ $listOptions['sort'] ?? '' }}">
+                <input type="hidden" name="return_sort_by" value="{{ $listOptions['sort_by'] ?? '' }}">
                 <input type="hidden" name="return_per_page" value="{{ $listOptions['per_page'] ?? '' }}">
                                 <input type="hidden" name="return_year" value="{{ $listOptions['year'] ?? '' }}">
                 <h2 id="assetLicenseRenewDialogTitle">Pembaharuan Lesen</h2>

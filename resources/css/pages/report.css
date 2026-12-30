@@ -555,10 +555,32 @@
     }
 }
 
-.portal-ui .dash-content .report-chart,
-.portal-ui .dash-content .report-chart :is(h3, h4, p, label, select, option, li, summary, strong, span) {
+#analysisSection .report-chart {
     color: #000;
     font-size: 18px;
+}
+
+#analysisSection .report-chart h3,
+#analysisSection .report-chart h4 {
+    font-size: 18px;
+}
+
+#analysisSection .report-chart label,
+#analysisSection .report-chart select,
+#analysisSection .report-chart li,
+#analysisSection .report-chart th,
+#analysisSection .report-chart td {
+    font-size: 16px;
+}
+
+#analysisSection .report-aging-list strong {
+    font-size: 16px;
+}
+
+@media (max-width: 700px) {
+    #analysisSection .report-chart select {
+        font-size: 16px;
+    }
 }
 
 /* Hadkan tinggi senarai Analisis supaya tajuk dan penapis kekal di tempat asal. */

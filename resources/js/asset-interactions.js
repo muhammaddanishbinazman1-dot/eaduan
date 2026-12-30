@@ -308,6 +308,7 @@ export function readAssetEditValues(form) {
         'return_status',
         'return_page',
         'return_sort',
+        'return_sort_by',
         'return_per_page',
     ].includes(name));
 }

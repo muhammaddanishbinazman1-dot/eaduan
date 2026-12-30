@@ -44,13 +44,17 @@ function initAssetPage() {
 
             const listOptions = {
                 sort: pageSize.dataset.assetListSort,
+                sort_by: pageSize.dataset.assetListSortBy,
                 per_page: pageSize.value !== '10' ? pageSize.value : '',
                 year: pageSize.dataset.assetListYear,
             };
             document.querySelectorAll('[data-asset-category-tab]').forEach((tab) => {
                 const url = new URL(tab.href);
+                const changeCategory = tab.dataset.assetCategoryTab !== assetListResults.dataset.liveCategory
+                    && tab.getAttribute('aria-current') !== 'page';
                 Object.entries(listOptions).forEach(([name, value]) => {
-                    if (value) {
+                    const resetSort = changeCategory && listOptions.sort_by && ['sort', 'sort_by'].includes(name);
+                    if (value && !resetSort) {
                         url.searchParams.set(name, value);
                     } else {
                         url.searchParams.delete(name);
@@ -64,6 +68,7 @@ function initAssetPage() {
             const search = params.get('q') ?? '';
             document.querySelectorAll('#assetEditForm, #assetLicenseRenewForm').forEach((form) => {
                 form.elements.namedItem('return_sort').value = listOptions.sort ?? '';
+                form.elements.namedItem('return_sort_by').value = listOptions.sort_by ?? '';
                 form.elements.namedItem('return_per_page').value = listOptions.per_page;
                 form.elements.namedItem('return_page').value = assetListResults.dataset.livePage ?? '1';
                 form.elements.namedItem('return_q').value = search.trim();
