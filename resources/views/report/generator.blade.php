@@ -45,7 +45,9 @@
         </form>
 
         @if ($panel['details'])
-            @php($details = $panel['details'])
+            @php
+                $details = $panel['details'];
+            @endphp
             <dl class="report-details">
                 <div><dt>Tarikh aduan dicipta</dt><dd>{{ $details->c_date ? \Illuminate\Support\Carbon::parse($details->c_date)->format('d/m/Y H:i') : 'Tidak direkodkan' }}</dd></div>
                 <div><dt>Kos penyelenggaraan</dt><dd>{{ $details->m_cost !== null ? 'RM '.number_format((float) $details->m_cost, 2) : 'Tidak direkodkan' }}</dd></div>
@@ -87,22 +89,81 @@
                 @if ($panel['complaintId'] !== null)
                     <input type="hidden" name="complaint_id" value="{{ $panel['complaintId'] }}">
                 @endif
-                <select name="sort" class="report-list-filter" aria-label="Susun laporan mengikut turutan dijana">
-                    <option value="asc" @selected($panel['reportSort'] === 'asc')>Menaik</option>
-                    <option value="desc" @selected($panel['reportSort'] === 'desc')>Menurun</option>
-                </select>
+                @foreach ($panel['reportListParameters'] as $name => $value)
+                    @if ($name !== 'per_page')
+                        <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                    @endif
+                @endforeach
                 <noscript><button type="submit" class="report-year-button">Papar</button></noscript>
             </form>
         </div>
-        @php($reports = $panel['reports'])
+        @php
+            $reports = $panel['reports'];
+            $sortHeaders = [
+                'name' => ['Nama laporan', 'table-heading-start'],
+                'created_at' => ['Dijana pada', ''],
+                'form_type' => ['Jenis borang', ''],
+            ];
+            // Susun dari halaman pertama sambil mengekalkan pilihan penjana.
+            $sortFilters = array_filter([
+                'section' => 'laporan',
+                'form_type' => $panel['formType'],
+                'asset_id' => $panel['assetId'],
+                'complaint_id' => $panel['complaintId'],
+                'per_page' => $reports->perPage(),
+            ], static fn ($value) => $value !== null);
+
+            $sortLinks = [];
+            foreach ($sortHeaders as $key => [$label, $class]) {
+                $active = $panel['reportSortBy'] === $key;
+                $nextSort = match (true) {
+                    ! $active => ['sort_by' => $key, 'sort' => 'asc'],
+                    $panel['reportSort'] === 'asc' => ['sort_by' => $key, 'sort' => 'desc'],
+                    default => [],
+                };
+
+                $sortLinks[$key] = [
+                    'label' => $label,
+                    'class' => $class,
+                    'state' => $active ? ($panel['reportSort'] === 'asc' ? 'ascending' : 'descending') : null,
+                    'icon' => $active ? ($panel['reportSort'] === 'asc' ? '▲' : '▼') : '↕',
+                    'url' => route('report.index', $sortFilters + $nextSort),
+                    'action' => match ($nextSort['sort'] ?? null) {
+                        'asc' => "Susun {$label} menaik",
+                        'desc' => "Susun {$label} menurun",
+                        default => "Kembali ke susunan asal daripada {$label}",
+                    },
+                ];
+            }
+        @endphp
+        <div class="dashboard-mobile-only">
+            <div class="report-mobile-sort" role="group" aria-label="Susun senarai laporan">
+                @foreach ($sortLinks as $key => $link)
+                    <a class="report-column-sort" data-report-sort-column="{{ $key }}" data-report-sort-mobile
+                        href="{{ $link['url'] }}" aria-label="{{ $link['action'] }}"
+                        @if ($link['state']) aria-current="true" @endif
+                    >
+                        {{ $link['label'] }} <span class="report-column-sort-icon" aria-hidden="true">{{ $link['icon'] }}</span>
+                    </a>
+                @endforeach
+            </div>
+        </div>
         <div class="report-table-wrap">
             <table role="table" class="report-table">
                 <thead role="rowgroup">
                     <tr role="row">
                         <th role="columnheader" scope="col">Bil.</th>
-                        <th role="columnheader" class="table-heading-start">Nama laporan</th>
-                        <th role="columnheader">Dijana pada</th>
-                        <th role="columnheader">Jenis borang</th>
+                        @foreach ($sortLinks as $key => $link)
+                            <th role="columnheader" scope="col" class="{{ $link['class'] }}"
+                                @if ($link['state']) aria-sort="{{ $link['state'] }}" @endif
+                            >
+                                <a class="report-column-sort" data-report-sort-column="{{ $key }}"
+                                    href="{{ $link['url'] }}" aria-label="{{ $link['action'] }}"
+                                >
+                                    {{ $link['label'] }} <span class="report-column-sort-icon" aria-hidden="true">{{ $link['icon'] }}</span>
+                                </a>
+                            </th>
+                        @endforeach
                         <th role="columnheader" class="table-heading-end">Tindakan</th>
                     </tr>
                 </thead>

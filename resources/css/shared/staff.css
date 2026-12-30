@@ -7,7 +7,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 16px;
+    gap: 12px;
 }
 
 .staff-heading-actions {
@@ -17,12 +17,13 @@
 }
 
 .staff-heading h2 {
+    margin: 0;
     color: #0C447C;
     font-size: 20px;
 }
 
 .staff-heading p {
-    margin-top: 4px;
+    margin-top: 2px 0 0;
     color: #6b7280;
     font-size: 13px;
 }
@@ -80,6 +81,29 @@
     text-transform: uppercase;
     letter-spacing: 0.5px;
     text-align: center;
+}
+
+.staff-page .staff-table .staff-column-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.staff-page .staff-table .staff-column-sort-icon {
+    min-inline-size: 1em;
+    font-size: 0.7rem;
+    line-height: 1;
+    text-align: center;
+}
+
+.staff-page .staff-table th[aria-sort] .staff-column-sort-icon {
+    color: var(--portal-blue-dark);
+}
+
+.staff-page .staff-table .staff-column-sort:is(:hover, :focus-visible) {
+    text-decoration: underline;
 }
 
 .staff-table td {
@@ -315,8 +339,8 @@
     flex: 1 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 18px;
-    padding: 28px 34px 18px;
+    gap: 10px;
+    padding: 12px 34px 18px;
 }
 
 .staff-content .kenalan {

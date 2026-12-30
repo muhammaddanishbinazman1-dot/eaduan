@@ -60,7 +60,11 @@
             <div class="urus-content">
                 <div class="urus-body">
                     <div class="urus-info complaint-info">
-                        @include('partials.portal-inline-notice', ['message' => 'Status aduan dan maklumat penyelenggaraan aset perlulah ditukar oleh juruteknik IT MDM setiap kali tindakan diambil.'])
+                        <div class="dashboard-desktop-label">
+                            @include('partials.portal-inline-notice', [
+                                'message' => 'Status aduan dan maklumat penyelenggaraan aset perlulah ditukar oleh juruteknik IT MDM setiap kali tindakan diambil.',
+                            ])
+                        </div>
 
                         <div class="urus-info-count">
                             {{-- Carian mengemas kini angka sahaja supaya label responsif kekal. --}}
@@ -94,11 +98,13 @@
                             <option value="processing" @selected($statusFilter === 'processing')>Sedang diproses</option>
                             <option value="completed" @selected($statusFilter === 'completed')>Siap</option>
                         </select>
-                        <select name="sort" aria-label="Susun mengikut nombor aduan" data-auto-submit-filter>
-                            <option value="asc" @selected($sortDirection === 'asc')>Menaik</option>
-                            <option value="desc" @selected($sortDirection === 'desc')>Menurun</option>
-                        </select>
-                           {{-- Penapis tahun: senarai dijana oleh backend, hantar automatik bila ditukar. --}}
+                        @if ($sortBy !== null)
+                            <input type="hidden" name="sort_by" value="{{ $sortBy }}">
+                        @endif
+                           {{-- Kekalkan arah susunan apabila carian atau penapis berubah. --}}
+                             <input type="hidden" name="sort" value="{{ $sortDirection }}">
+                           
+                             {{-- Penapis tahun: senarai dijana oleh backend, hantar automatik bila ditukar. --}}
                         @fragment('complaintYearOptions')
                         <select id="complaint-year-filter" name="year" aria-label="Tapis mengikut tahun" data-auto-submit-filter>
                             <option value="all" @selected($tahunDipilih === 'all')>Semua tahun</option>
@@ -120,10 +126,47 @@
                                 <thead role="rowgroup">
                                     <tr role="row">
                                         <th role="columnheader" scope="col" class="complaint-number">Bil.</th>
-                                        <th role="columnheader" scope="col" class="complaint-title-column">Tajuk aduan:</th>
-                                        <th role="columnheader" scope="col" class="complaint-table-wide">Kod aset:</th>
-                                        <th role="columnheader" scope="col" class="complaint-table-wide">Tarikh aduan:</th>
-                                        <th role="columnheader" scope="col">Status:</th>
+                                        @php
+                                            $sortableColumns = [
+                                                'id' => ['ID aduan', 'complaint-table-wide'],
+                                                'title' => ['Tajuk aduan', 'complaint-title-column'],
+                                                'asset' => ['Kod aset', 'complaint-table-wide'],
+                                                'date' => ['Tarikh aduan', 'complaint-table-wide'],
+                                                'status' => ['Status', ''],
+                                            ];
+                                            // Kekalkan penapis apabila pengguna menukar susunan dari halaman pertama.
+                                            $sortFilters = [
+                                                'q' => $carian,
+                                                'status' => $statusFilter,
+                                                'year' => $tahunDipilih,
+                                                'per_page' => $complaints->perPage(),
+                                            ];
+                                        @endphp
+                                        @foreach ($sortableColumns as $key => [$label, $class])
+                                            @php
+                                                $active = $sortBy === $key;
+                                                $nextSort = match (true) {
+                                                    ! $active => ['sort_by' => $key, 'sort' => 'asc'],
+                                                    $sortDirection === 'asc' => ['sort_by' => $key, 'sort' => 'desc'],
+                                                    default => [],
+                                                };
+                                                $icon = $active ? ($sortDirection === 'asc' ? '▲' : '▼') : '↕';
+                                                $action = match ($nextSort['sort'] ?? null) {
+                                                    'asc' => "Susun {$label} menaik",
+                                                    'desc' => "Susun {$label} menurun",
+                                                    default => "Kembali ke susunan asal daripada {$label}",
+                                                };
+                                            @endphp
+                                            <th role="columnheader" scope="col" class="{{ $class }}"
+                                                @if ($active) aria-sort="{{ $sortDirection === 'asc' ? 'ascending' : 'descending' }}" @endif
+                                            >
+                                                <a class="complaint-column-sort" href="{{ route('complaint.index', $sortFilters + $nextSort) }}"
+                                                    aria-label="{{ $action }}"
+                                                >
+                                                    {{ $label }}: <span class="complaint-column-sort-icon" aria-hidden="true">{{ $icon }}</span>
+                                                </a>
+                                            </th>
+                                        @endforeach
                                         <th role="columnheader" scope="col" class="table-heading-end">Tindakan:</th>
                                     </tr>
                                 </thead>
@@ -177,6 +220,9 @@
                                         <th role="rowheader" scope="row" class="complaint-number">
                                             <a class="complaint-asset-link" href="{{ $assetDetailsUrl }}">{{ str_pad((string) ($complaints->firstItem() + $loop->index), 2, '0', STR_PAD_LEFT) }}</a>
                                         </th>
+                                        <td role="cell" class="complaint-table-wide">
+                                         AD-{{ str_pad((string) $complaint->c_ID, 4, '0', STR_PAD_LEFT) }}
+                                        </td>
                                         <td role="cell" class="card-title" data-card-field="title">{{ $complaint->c_title }}</td>
                                         <td role="cell" class="complaint-table-wide">
                                             <a class="complaint-asset-link" href="{{ $assetDetailsUrl }}">{{ $complaint->asset_ID ?? '-' }}</a>

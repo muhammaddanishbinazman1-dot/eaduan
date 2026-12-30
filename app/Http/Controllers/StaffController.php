@@ -36,6 +36,15 @@ class StaffController extends Controller
         'Staff_ID', 'Staff_Name', 'Staff_Position', 'Staff_Role', 'Email', 'PhoneNo', 'Staff_Status',
     ];
 
+    private const STAFF_SORT_COLUMNS = [
+        'name' => 'Staff_Name',
+        'position' => 'Staff_Position',
+        'role' => 'Staff_Role',
+        'email' => 'Email',
+        'phone' => 'PhoneNo',
+        'status' => 'Staff_Status',
+    ];
+
     /* Jawatan kerja, lain daripada peranan akses sistem. */
     private const STAFF_POSITIONS = [
         'Ketua Unit Teknologi Maklumat',
@@ -54,6 +63,10 @@ class StaffController extends Controller
         $carian = is_string($searchQuery) ? trim($searchQuery) : '';
         // Guna susunan Menaik sebagai default jika tiada pilihan yang sah.
         $sortDirection = $request->query('sort') === 'desc' ? 'desc' : 'asc';
+        $sortData = $request->validate([
+            'sort_by' => ['sometimes', 'required', 'string', Rule::in(array_keys(self::STAFF_SORT_COLUMNS))],
+        ]);
+        $sortBy = $sortData['sort_by'] ?? null;
         $pageSizes = [10, 25, 50, 100];
         $requestedPageSize = filter_var($request->query('per_page'), FILTER_VALIDATE_INT);
         $pageSize = in_array($requestedPageSize, $pageSizes, true) ? $requestedPageSize : $pageSizes[0];
@@ -95,6 +108,16 @@ class StaffController extends Controller
             });
         }
 
+        if ($sortBy !== null) {
+            // Susun Akses dan Status mengikut teks yang dipaparkan.
+            $sortColumn = match ($sortBy) {
+                'role' => DB::raw('CAST(Staff_Role AS CHAR)'),
+                'status' => DB::raw('CAST(Staff_Status AS CHAR)'),
+                default => self::STAFF_SORT_COLUMNS[$sortBy],
+            };
+            $staffQuery->orderBy($sortColumn, $sortDirection);
+        }
+
         $senaraiStaff = $staffQuery
             ->orderBy('Staff_ID', $sortDirection)
             ->paginate($pageSize)
@@ -102,6 +125,7 @@ class StaffController extends Controller
                 'q' => $carian !== '' ? $carian : null,
                 'sort' => $sortDirection !== 'asc' ? $sortDirection : null,
                 'per_page' => $pageSize !== $pageSizes[0] ? $pageSize : null,
+                'sort_by' => $sortBy,
             ]);
 
         if ($bolehUrus) {
@@ -140,6 +164,7 @@ class StaffController extends Controller
                 'statusOptions' => self::STAFF_STATUSES,
                 'senaraiStaff' => $senaraiStaff,
                 'sortDirection' => $sortDirection,
+                'sortBy' => $sortBy,
                 'pageSizes' => $pageSizes,
                 'staffAktif' => $staffAktif,
                 'carian' => $carian,

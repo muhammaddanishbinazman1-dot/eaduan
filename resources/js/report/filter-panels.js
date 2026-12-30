@@ -2,7 +2,8 @@
 
 import { closeReportSelects, enhanceReportSelects, focusReportFilter, reportFilterAtFocus, syncReportSelects } from './limited-selects.js';
 
-const reportListFilterNames = ['sort', 'per_page'];
+const reportListFilterNames = ['per_page'];
+const reportSortParameters = ['sort_by', 'sort'];
 const reportDraftFields = ['form_type', 'asset_id', 'complaint_id'];
 
 // Lukis semula carta trend yang menerima data baharu selepas penapisan.
@@ -153,8 +154,8 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
     const updateBusyStatus = () => {
         if (hasVisibleRequest()) {
             status.hidden = false;
-            status.textContent = 'Mengemas kini laporan...';
-        } else if (status.textContent === 'Mengemas kini laporan...') {
+            status.textContent = 'Laporan diproses...';
+        } else if (status.textContent === 'Laporan diproses...') {
             status.hidden = true;
             status.textContent = '';
         }
@@ -177,13 +178,25 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
     };
 
     // Muatkan panel dan kembalikan paparan ke posisi asal. Simpan fokus dan draf jika masih berkaitan.
-    const loadReportPanel = async (panelId, listChanged = false, pagination = null) => {
+    const loadReportPanel = async (panelId, listChanged = false, pagination = null, sortLink = null) => {
         // Minta panel yang betul walaupun staf sudah bertukar tab.
         const requestUrl = new URL(reportUrl);
         const section = sectionForPanel(panelId);
         requestUrl.searchParams.set('section', section);
         if (pagination) {
             requestUrl.searchParams.set('reports_page', pagination.page);
+        }
+        if (sortLink) {
+            const sortUrl = new URL(sortLink.href);
+            for (const name of reportSortParameters) {
+                const value = sortUrl.searchParams.get(name);
+                if (value === null) {
+                    requestUrl.searchParams.delete(name);
+                } else {
+                    requestUrl.searchParams.set(name, value);
+                }
+            }
+            requestUrl.searchParams.delete('reports_page');
         }
 
         const previousRequest = activeRequests.get(panelId);
@@ -256,6 +269,7 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
             const focusedFilter = reportFilterAtFocus(document.activeElement);
             const restoreFocus = focusedFilter && currentPanel.contains(focusedFilter);
             const restorePaginationFocus = pagination && document.activeElement === pagination.control;
+            const restoreSortFocus = sortLink && document.activeElement === sortLink;
             const scrollPosition = reportContent.scrollTop;
             if (panelId === 'reportGenerator') {
                 // Tutup pilihan yang terbuka sebelum menggantikan panel laporan.
@@ -291,11 +305,28 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
                     ? updatedPanel.querySelector(`.record-pagination-nav a[aria-label="${CSS.escape(pagination.linkLabel)}"]`)
                     : null;
                 (nextLink ?? updatedPanel.querySelector('[data-pagination-toggle]'))?.focus({ preventScroll: true });
+            } else if (restoreSortFocus) {
+                const key = CSS.escape(sortLink.dataset.reportSortColumn);
+                const layout = sortLink.hasAttribute('data-report-sort-mobile')
+                    ? '[data-report-sort-mobile]' : ':not([data-report-sort-mobile])';
+                updatedPanel.querySelector(`[data-report-sort-column="${key}"]${layout}`)?.focus({ preventScroll: true });
             }
             reportContent.scrollTop = scrollPosition;
 
             if (pagination) {
                 reportUrl.searchParams.set('reports_page', pagination.page);
+            }
+            if (sortLink) {
+                // Gunakan susunan baharu hanya selepas jadual berjaya dikemas kini.
+                for (const name of reportSortParameters) {
+                    const value = requestUrl.searchParams.get(name);
+                    if (value === null) {
+                        reportUrl.searchParams.delete(name);
+                    } else {
+                        reportUrl.searchParams.set(name, value);
+                    }
+                }
+                reportUrl.searchParams.delete('reports_page');
             }
             // Kekalkan tab semasa jika pengguna menukarnya semasa penapis dimuatkan.
             const historyUrl = new URL(reportUrl);
@@ -343,7 +374,7 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
                         }
                     }
                 }
-                return loadReportPanel(panelId, listChanged, pagination);
+                return loadReportPanel(panelId, listChanged, pagination, sortLink);
             };
             const failure = { retry: retryRequest, showInline: section !== currentSection() };
             failedRequests.set(section, failure);
@@ -376,7 +407,9 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
     };
 
     reportContent.addEventListener('click', (event) => {
-        const link = event.target.closest?.('#reportGenerator .record-pagination-nav a.record-pagination-control[href]');
+        const paginationLink = event.target.closest?.('#reportGenerator .record-pagination-nav a.record-pagination-control[href]');
+        const sortLink = paginationLink ? null : event.target.closest?.('#reportGenerator a[data-report-sort-column][href]');
+        const link = paginationLink ?? sortLink;
         if (!link || event.defaultPrevented || event.button > 0
             || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
             return;
@@ -384,6 +417,10 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
 
         // Muatkan senarai sahaja supaya posisi paparan dan draf laporan kekal.
         event.preventDefault();
+        if (sortLink) {
+            loadReportPanel('reportGenerator', true, null, sortLink);
+            return;
+        }
         const page = new URL(link.href).searchParams.get('reports_page') ?? '1';
         loadReportPanel('reportGenerator', true, { page, control: link, linkLabel: link.getAttribute('aria-label') });
     });

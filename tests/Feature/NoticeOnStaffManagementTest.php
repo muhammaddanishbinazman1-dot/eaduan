@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Events\StaffNotificationUpdated;
 use App\Queries\NotificationPanelQuery;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -756,9 +758,9 @@ class NoticeOnStaffManagementTest extends TestCase
         $response->assertSee('data-staff-detail="staff-detail-2"', false);
         $response->assertSee('id="staff-detail-title-2"', false);
         $response->assertSee('staff2@example.com');
-        $document = new \DOMDocument;
+        $document = new DOMDocument;
         @$document->loadHTML($response->getContent());
-        $xpath = new \DOMXPath($document);
+        $xpath = new DOMXPath($document);
         $this->assertSame(0, $xpath->query('//table//th[contains(normalize-space(), "Tindakan")]')->length);
         $this->assertSame(0, $xpath->query('//table//button')->length);
         $this->assertSame(0, $xpath->query('//table//form')->length);
@@ -928,7 +930,9 @@ class NoticeOnStaffManagementTest extends TestCase
         $noResultsResponse->assertSee('<td colspan="7">', false);
     }
 
-    public function test_staff_list_options_preserve_search_and_sort_by_staff_id(): void
+    #[TestWith([null])]
+    #[TestWith(['position'])]
+    public function test_staff_list_options_preserve_search_and_sort_in_pagination(?string $sortBy): void
     {
         $this->createNoticeTables();
         for ($staffId = 1; $staffId <= 26; $staffId++) {
@@ -937,6 +941,9 @@ class NoticeOnStaffManagementTest extends TestCase
         $this->withSession($this->staffSession(1));
 
         $parameters = ['q' => 'Staff', 'sort' => 'desc', 'per_page' => 25];
+        if ($sortBy !== null) {
+            $parameters['sort_by'] = $sortBy;
+        }
         $response = $this->get(route('staff.index', $parameters), ['X-Requested-With' => 'XMLHttpRequest'])
             ->assertOk()
             ->assertSee('form="staff-list-search"', false);
@@ -954,6 +961,66 @@ class NoticeOnStaffManagementTest extends TestCase
             ->viewData('senaraiStaff');
         $this->assertSame(10, $fallback->perPage());
         $this->assertSame(1, $fallback->first()->Staff_ID);
+    }
+
+    #[TestWith(['Nama', [2, 3, 1]])]
+    #[TestWith(['Jawatan', [3, 2, 1]])]
+    #[TestWith(['Akses', [2, 3, 1]])]
+    #[TestWith(['E-mel', [3, 2, 1]])]
+    #[TestWith(['Telefon', [2, 3, 1]])]
+    #[TestWith(['Status', [1, 3, 2]])]
+    public function test_staff_table_links_cycle_through_three_sort_states(string $label, array $ascending): void
+    {
+        $this->createNoticeTables();
+        $this->createStaff(1, 'Zulu', 'Staf');
+        $this->createStaff(2, 'Bravo', 'Pentadbir');
+        $this->createStaff(3, 'Alfa', 'Pentadbir Utama');
+        DB::table('staff')->where('Staff_ID', 1)->update([
+            'Staff_Name' => 'Staff Zulu', 'Email' => 'z@example.com', 'PhoneNo' => '0999999999',
+        ]);
+        DB::table('staff')->where('Staff_ID', 2)->update([
+            'Staff_Name' => 'Staff Alfa', 'Email' => 'm@example.com', 'PhoneNo' => '0111111111', 'Staff_Status' => 'Tidak Aktif',
+        ]);
+        DB::table('staff')->where('Staff_ID', 3)->update([
+            'Staff_Name' => 'Staff Bravo', 'Email' => 'a@example.com', 'PhoneNo' => '0555555555',
+        ]);
+
+        $response = $this->withSession($this->staffSession(1))
+            ->get(route('staff.index', ['q' => 'Staff', 'per_page' => 25]))
+            ->assertOk()->assertDontSee('aria-sort=', false);
+
+        foreach ([
+            ["Susun {$label} menaik", 'ascending', $ascending],
+            ["Susun {$label} menurun", 'descending', array_reverse($ascending)],
+            ["Kembali ke susunan asal daripada {$label}", null, [1, 2, 3]],
+        ] as [$action, $state, $ids]) {
+            $document = new DOMDocument;
+            $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+            $href = (new DOMXPath($document))->evaluate('string(//table[@class="staff-table"]//thead//a[@aria-label="'.$action.'"]/@href)');
+            $this->assertNotSame('', $href);
+
+            $response = $this->get($href)->assertOk()->assertViewHas('carian', 'Staff');
+            $staff = $response->viewData('senaraiStaff');
+            $this->assertSame($ids, $staff->pluck('Staff_ID')->all());
+            $this->assertSame(25, $staff->perPage());
+
+            if ($state === null) {
+                $response->assertDontSee('aria-sort=', false);
+            } else {
+                $response->assertSee('aria-sort="'.$state.'"', false);
+            }
+        }
+    }
+
+    public function test_staff_list_rejects_an_unsupported_sort_column(): void
+    {
+        $this->createNoticeTables();
+        $this->createStaff(1);
+
+        $this->withSession($this->staffSession(1))
+            ->getJson(route('staff.index', ['sort_by' => 'Staff_Password']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('sort_by');
     }
 
     public function test_staff_search_updates_automatically_without_search_buttons(): void

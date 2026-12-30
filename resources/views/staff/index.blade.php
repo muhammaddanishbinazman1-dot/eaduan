@@ -116,10 +116,11 @@
                                 value="{{ $carian }}"
                                 data-auto-submit-query
                             >
-                            <select name="sort" class="staff-list-sort" aria-label="Susun senarai staf" data-auto-submit-filter>
-                                <option value="asc" @selected($sortDirection === 'asc')>Menaik</option>
-                                <option value="desc" @selected($sortDirection === 'desc')>Menurun</option>
-                            </select>
+                            @if ($sortBy !== null)
+                                <input type="hidden" name="sort_by" value="{{ $sortBy }}">
+                            @endif
+                            {{-- Kekalkan arah susunan ketika mencari atau menukar saiz halaman. --}}
+                             <input type="hidden" name="sort" value="{{ $sortDirection }}">
                         </div>
                         <p id="staffSearchStatus" class="auto-search-status" role="status" aria-live="polite"></p>
                     </form>
@@ -131,12 +132,43 @@
                             <thead>
                                 <tr>
                                     <th scope="col">Bil.</th>
-                                    <th>Nama:</th>
-                                    <th>Jawatan:</th>
-                                    <th>Akses:</th>
-                                    <th>E-mel:</th>
-                                    <th>Telefon:</th>
-                                    <th>Status:</th>
+                                    @php
+                                        $sortableHeaders = [
+                                            'name' => 'Nama',
+                                            'position' => 'Jawatan',
+                                            'role' => 'Akses',
+                                            'email' => 'E-mel',
+                                            'phone' => 'Telefon',
+                                            'status' => 'Status',
+                                        ];
+                                        // Kekalkan carian dan saiz halaman apabila susunan bertukar.
+                                        $sortFilters = ['q' => $carian, 'per_page' => $senaraiStaff->perPage()];
+                                    @endphp
+                                    @foreach ($sortableHeaders as $key => $label)
+                                        @php
+                                            $active = $sortBy === $key;
+                                            $nextSort = match (true) {
+                                                ! $active => ['sort_by' => $key, 'sort' => 'asc'],
+                                                $sortDirection === 'asc' => ['sort_by' => $key, 'sort' => 'desc'],
+                                                default => [],
+                                            };
+                                            $icon = $active ? ($sortDirection === 'asc' ? '▲' : '▼') : '↕';
+                                            $action = match ($nextSort['sort'] ?? null) {
+                                                'asc' => "Susun {$label} menaik",
+                                                'desc' => "Susun {$label} menurun",
+                                                default => "Kembali ke susunan asal daripada {$label}",
+                                            };
+                                        @endphp
+                                        <th scope="col"
+                                            @if ($active) aria-sort="{{ $sortDirection === 'asc' ? 'ascending' : 'descending' }}" @endif
+                                        >
+                                            <a class="staff-column-sort" href="{{ route('staff.index', $sortFilters + $nextSort) }}"
+                                                aria-label="{{ $action }}"
+                                            >
+                                                {{ $label }}: <span class="staff-column-sort-icon" aria-hidden="true">{{ $icon }}</span>
+                                            </a>
+                                        </th>
+                                    @endforeach
                                 </tr>
                             </thead>
 

@@ -224,6 +224,30 @@ body {
     text-transform: uppercase;
 }
 
+/* Jadikan tajuk dan ikon satu kawasan untuk menukar susunan. */
+.complaint-page .complaint-column-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.complaint-page .complaint-column-sort-icon {
+    min-inline-size: 1em;
+    font-size: 0.7rem;
+    line-height: 1;
+    text-align: center;
+}
+
+.complaint-page th[aria-sort] .complaint-column-sort-icon {
+    color: var(--portal-blue-dark);
+}
+
+.complaint-page .complaint-column-sort:is(:hover, :focus-visible) {
+    text-decoration: underline;
+}
+
 .complaint-table .complaint-number {
     width: 4rem;
     font-weight: 700;

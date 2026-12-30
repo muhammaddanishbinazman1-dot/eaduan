@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -44,21 +46,29 @@ class ComplaintSearchTest extends TestCase
             ->assertSessionMissing('Staff_ID');
     }
 
-    public function test_live_complaint_refresh_keeps_descending_order(): void
+    #[TestWith([[], null, [43, 42]])]
+    #[TestWith([['sort_by' => 'date'], 'descending', [42, 43]])]
+    public function test_live_complaint_refresh_keeps_descending_order(array $filters, ?string $state, array $ids): void
     {
         $this->createSearchTables();
         $this->createSearchData();
 
-        $this->withSession(['Staff_ID' => 1, 'last_activity' => time()])
-            ->get(route('complaint.index', ['sort' => 'desc']), [
+        $response = $this->withSession(['Staff_ID' => 1, 'last_activity' => time()])
+            ->get(route('complaint.index', ['sort' => 'desc'] + $filters), [
                 'X-Requested-With' => 'XMLHttpRequest',
                 'X-Portal-Live-Refresh' => '1',
             ])
             ->assertOk()
             ->assertSeeInOrder([
-                'id="aduan-43"', '>01</a>',
-                'id="aduan-42"', '>02</a>',
+                'id="aduan-'.$ids[0].'"', '>01</a>',
+                'id="aduan-'.$ids[1].'"', '>02</a>',
             ], false);
+
+        if ($state === null) {
+            $response->assertDontSee('aria-sort=', false);
+        } else {
+            $response->assertSee('aria-sort="'.$state.'"', false);
+        }
     }
 
     public function test_complaint_list_uses_only_the_latest_maintenance_for_the_same_asset(): void
@@ -447,7 +457,8 @@ class ComplaintSearchTest extends TestCase
 
     #[TestWith([null])]
     #[TestWith(['desc'])]
-    public function test_complaint_list_shows_ten_records_and_keeps_search_filters_in_pagination(?string $sort): void
+    #[TestWith(['desc', 'title'])]
+    public function test_complaint_list_shows_ten_records_and_keeps_search_filters_in_pagination(?string $sort, ?string $sortBy = null): void
     {
         $this->createSearchTables();
         $this->createSearchData();
@@ -472,6 +483,9 @@ class ComplaintSearchTest extends TestCase
         $filters = ['q' => 'pagination', 'status' => 'all'];
         if ($sort !== null) {
             $filters['sort'] = $sort;
+        }
+        if ($sortBy !== null) {
+            $filters['sort_by'] = $sortBy;
         }
 
         $firstPageResponse = $this->withSession($session)
@@ -499,11 +513,8 @@ class ComplaintSearchTest extends TestCase
         $firstPageResponse->assertDontSee('<b>Kembali</b>', false);
 
         if ($sort === 'desc') {
-            $firstPageResponse->assertSee('<select name="sort"', false);
-            $this->assertMatchesRegularExpression(
-                '/<option value="desc"\s+selected(?:="selected")?>Menurun<\/option>/',
-                $firstPageResponse->getContent()
-            );
+            $firstPageResponse->assertDontSee('<select name="sort"', false);
+            $firstPageResponse->assertSee('type="hidden" name="sort" value="desc"', false);
         }
 
         $secondPageResponse = $this->withSession($session)
@@ -514,6 +525,113 @@ class ComplaintSearchTest extends TestCase
         $this->assertSame($sort === 'desc' ? 44 : 54, (int) $secondPageResponse->viewData('complaints')->first()->c_ID);
         $secondPageResponse->assertSeeText('2 daripada 2 halaman');
         $secondPageResponse->assertSee('aria-label="Halaman sebelumnya"', false);
+    }
+
+    #[TestWith(['Tajuk aduan', [42, 43], [43, 42]])]
+    #[TestWith(['Kod aset', [42, 43], [43, 42]])]
+    #[TestWith(['Tarikh aduan', [43, 42], [42, 43]])]
+    #[TestWith(['Status', [43, 42], [43, 42]])]
+    public function test_complaint_column_links_cycle_through_three_sort_states(string $label, array $ascending, array $descending): void
+    {
+        $this->createSearchTables();
+        $this->createSearchData();
+        $this->withSession(['Staff_ID' => 1, 'last_activity' => time()]);
+
+        $response = $this->get(route('complaint.index', ['per_page' => 25]))->assertOk();
+        $response->assertDontSee('aria-sort=', false);
+
+        foreach ([
+            ["Susun {$label} menaik", 'ascending', $ascending],
+            ["Susun {$label} menurun", 'descending', $descending],
+            ["Kembali ke susunan asal daripada {$label}", null, [42, 43]],
+        ] as [$action, $state, $ids]) {
+            $document = new DOMDocument;
+            $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+            $href = (new DOMXPath($document))->evaluate('string(//thead//a[@aria-label="'.$action.'"]/@href)');
+            $this->assertNotSame('', $href);
+
+            $response = $this->get($href)->assertOk();
+            $complaints = $response->viewData('complaints');
+            $this->assertSame($ids, $complaints->pluck('c_ID')->map(fn ($id): int => (int) $id)->all());
+            $this->assertSame(1, $complaints->currentPage());
+            $this->assertSame(25, $complaints->perPage());
+
+            if ($state === null) {
+                $response->assertDontSee('aria-sort=', false);
+            } else {
+                $response->assertSee('aria-sort="'.$state.'"', false);
+            }
+        }
+    }
+
+    public function test_complaint_status_sort_follows_workflow_in_both_directions(): void
+    {
+        $this->createSearchTables();
+        $this->createSearchData();
+
+        // Data ujian. Susunan ID sengaja berbeza daripada urutan aliran kerja.
+        DB::table('maintenance')->where('c_ID', 42)->update(['m_status' => 'Baru']);
+        DB::table('maintenance')->insert([
+            'c_ID' => 43,
+            'asset_ID' => 'ASET-STATUS-DEFAULT',
+            'm_status' => 'Selesai',
+        ]);
+
+        foreach ([
+            44 => 'Dalam Proses Gantian',
+            45 => 'Akan dijadualkan',
+            46 => 'Dalam Proses Penyelenggaraan',
+            47 => null,
+            48 => 'Dilupuskan',
+        ] as $id => $status) {
+            DB::table('complaint')->insert([
+                'c_ID' => $id,
+                'nama' => 'Pengadu Ujian',
+                'department' => 'Jabatan Ujian',
+                'c_title' => 'Aduan '.$id,
+                'c_description' => 'Ujian susunan status.',
+                'c_date' => '2026-10-06 10:00:00',
+                'asset_ID' => 'ASET-CARI-UNIK',
+            ]);
+
+            if ($status !== null) {
+                DB::table('maintenance')->insert([
+                    'c_ID' => $id,
+                    'asset_ID' => 'ASET-CARI-UNIK',
+                    'm_status' => $status,
+                ]);
+            }
+        }
+
+        $this->withSession(['Staff_ID' => 1, 'last_activity' => time()]);
+
+        foreach ([
+            'asc' => [42, 47, 45, 46, 44, 43, 48],
+            'desc' => [43, 44, 46, 45, 47, 42, 48],
+        ] as $direction => $expectedIds) {
+            $response = $this->get(route('complaint.index', [
+                'sort_by' => 'status',
+                'sort' => $direction,
+            ]))->assertOk();
+
+            $actualIds = $response->viewData('complaints')
+                ->pluck('c_ID')
+                ->map(fn ($id): int => (int) $id)
+                ->all();
+
+            $this->assertSame($expectedIds, $actualIds);
+        }
+    }
+
+    public function test_complaint_list_rejects_an_unsupported_sort_column(): void
+    {
+        $this->createSearchTables();
+        $this->createSearchData();
+
+        $this->withSession(['Staff_ID' => 1, 'last_activity' => time()])
+            ->getJson(route('complaint.index', ['sort_by' => 'department']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('sort_by');
     }
 
     #[TestWith([10])]
@@ -626,7 +744,7 @@ class ComplaintSearchTest extends TestCase
             ['c_ID' => $complaintIdToOpen, 'asset_ID' => 'ASET-CARI-UNIK', 'm_status' => 'Selesai'],
         ]);
 
-        $parameters = ['goto' => $complaintIdToOpen];
+        $parameters = ['goto' => $complaintIdToOpen, 'sort_by' => 'title'];
         if ($sort !== null) {
             $parameters['sort'] = $sort;
         }
@@ -639,6 +757,7 @@ class ComplaintSearchTest extends TestCase
 
         $complaints = $response->viewData('complaints');
 
+        $response->assertViewHas('sortBy', null)->assertDontSee('aria-sort=', false);
         $this->assertSame(13, $complaints->total());
         $this->assertSame(2, $complaints->currentPage());
         $this->assertContains(

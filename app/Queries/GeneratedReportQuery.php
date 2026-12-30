@@ -18,6 +18,12 @@ class GeneratedReportQuery
 
     private const REPORT_PAGE_SIZES = [10, 25, 50, 100];
 
+    private const REPORT_SORT_COLUMNS = [
+        'name' => 'gr.name',
+        'created_at' => 'gr.created_at',
+        'form_type' => 'gr.form_type',
+    ];
+
     /** Sediakan pilihan aset dan aduan, pratonton dan senarai laporan berhalaman. */
     public function panel(Request $request, array $data): array
     {
@@ -27,6 +33,12 @@ class GeneratedReportQuery
         $complaintId = $isBlankForm ? null : ($data['complaint_id'] ?? null);
         $listOptions = $this->reportListOptions($request);
         $listParameters = $this->reportListParameters($listOptions);
+        $reportsQuery = DB::table('generated_reports as gr')
+            ->leftJoin('staff as creator', 'creator.Staff_ID', '=', 'gr.created_by');
+
+        if ($listOptions['sort_by'] !== null) {
+            $reportsQuery->orderBy(self::REPORT_SORT_COLUMNS[$listOptions['sort_by']], $listOptions['sort']);
+        }
 
         return [
             // Dropdown menyenaraikan aset yang sudah mempunyai sekurang-kurangnya satu aduan.
@@ -47,10 +59,10 @@ class GeneratedReportQuery
             'complaintId' => $complaintId,
             'details' => $assetId && $complaintId ? $this->details($assetId, (int) $complaintId) : null,
             'reportSort' => $listOptions['sort'],
+            'reportSortBy' => $listOptions['sort_by'],
             'reportPageSizes' => self::REPORT_PAGE_SIZES,
             'reportListParameters' => $listParameters,
-            'reports' => DB::table('generated_reports as gr')
-                ->leftJoin('staff as creator', 'creator.Staff_ID', '=', 'gr.created_by')
+            'reports' => $reportsQuery
                 ->orderBy('gr.id', $listOptions['sort'])
                 ->paginate($listOptions['per_page'], [
                     'gr.id',
@@ -59,7 +71,7 @@ class GeneratedReportQuery
                     'gr.created_at',
                     'creator.Staff_Name as creator_name',
                 ], 'reports_page')
-                ->appends(Arr::except($request->query(), ['sort', 'per_page', 'asset_search', 'asset_page']))
+                ->appends(Arr::except($request->query(), ['sort', 'sort_by', 'per_page', 'asset_search', 'asset_page']))
                 ->appends($listParameters),
         ];
     }
@@ -67,28 +79,30 @@ class GeneratedReportQuery
     /**
      * Sahkan pilihan susunan dan saiz halaman. Guna nilai default jika input tidak sah.
      *
-     * @return array{sort: 'asc'|'desc', per_page: int}
+     * @return array{sort: 'asc'|'desc', per_page: int, sort_by: string|null}
      */
     public function reportListOptions(Request $request): array
     {
         // Hadkan input kepada dua arah susunan dan empat pilihan saiz senarai.
         $pageSize = filter_var($request->input('per_page'), FILTER_VALIDATE_INT);
+        $sortBy = $request->input('sort_by');
 
         return [
             'sort' => $request->input('sort') === 'desc' ? 'desc' : self::DEFAULT_REPORT_SORT,
             'per_page' => in_array($pageSize, self::REPORT_PAGE_SIZES, true) ? $pageSize : self::REPORTS_PER_PAGE,
+            'sort_by' => is_string($sortBy) && isset(self::REPORT_SORT_COLUMNS[$sortBy]) ? $sortBy : null,
         ];
     }
 
     /**
      * Masukkan pilihan dalam pautan senarai jika nilainya berbeza daripada default.
      *
-     * @param  array{sort: 'asc'|'desc', per_page: int}  $options
+     * @param  array{sort: 'asc'|'desc', per_page: int, sort_by: string|null}  $options
      */
     public function reportListParameters(array $options): array
     {
         // Buang tetapan default daripada URL supaya pautan kekal ringkas.
-        return array_diff_assoc($options, ['sort' => self::DEFAULT_REPORT_SORT, 'per_page' => self::REPORTS_PER_PAGE]);
+        return array_diff_assoc($options, ['sort' => self::DEFAULT_REPORT_SORT, 'per_page' => self::REPORTS_PER_PAGE, 'sort_by' => null]);
     }
 
     /** Ambil butiran aset dan aduan yang sepadan bersama rekod penyelenggaraan terkini. */

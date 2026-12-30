@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use Barryvdh\DomPDF\Facade\Pdf;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -547,7 +549,7 @@ class GeneratedReportTest extends TestCase
             $this->assertSame(26, $reports->count());
         }
 
-        $fallback = $this->get(route('report.index', ['sort' => ['asc'], 'per_page' => 101]), $fragment)
+        $fallback = $this->get(route('report.index', ['sort' => ['asc'], 'sort_by' => ['snapshot'], 'per_page' => 101]), $fragment)
             ->assertOk()->viewData('panel');
         $this->assertSame(10, $fallback['reports']->perPage());
         $this->assertSame(range(1, 10), $fallback['reports']->pluck('id')->all());
@@ -560,12 +562,61 @@ class GeneratedReportTest extends TestCase
 
         $this->post(route('report.generated.store'), [
             'name' => 'Laporan baharu', 'form_type' => 'KEW.PA-10(Kosong)', 'sort' => 'asc', 'per_page' => 25,
-        ])->assertRedirect(route('report.index', ['section' => 'laporan', 'per_page' => 25]));
+            'sort_by' => 'name',
+        ])->assertRedirect(route('report.index', ['section' => 'laporan', 'per_page' => 25, 'sort_by' => 'name']));
         $this->assertDatabaseHas('generated_reports', ['name' => 'Laporan baharu']);
+    }
+
+    #[TestWith(['Nama laporan', [2, 3, 1]])]
+    #[TestWith(['Dijana pada', [3, 1, 2]])]
+    #[TestWith(['Jenis borang', [2, 1, 3]])]
+    public function test_report_column_links_cycle_through_three_sort_states(string $label, array $ascending): void
+    {
+        $this->createTables();
+        $this->seedData();
+
+        DB::table('generated_reports')->insert([
+            ['name' => 'Zulu', 'form_type' => 'KEW.PA-10(Kosong)', 'created_at' => '2026-01-02', 'created_by' => 1, 'snapshot' => '{}'],
+            ['name' => 'Alfa', 'form_type' => 'KEW.PA-10', 'created_at' => '2026-01-03', 'created_by' => 1, 'snapshot' => '{}'],
+            ['name' => 'Bravo', 'form_type' => 'KEW.PA-10(Kosong)', 'created_at' => '2026-01-01', 'created_by' => 1, 'snapshot' => '{}'],
+        ]);
+
+        $fragment = ['X-Report-Fragment' => 'reportGenerator'];
+        $response = $this->withSession(['Staff_ID' => 1, 'last_activity' => time()])
+            ->get(route('report.index', ['asset_id' => 'PC1', 'complaint_id' => 1, 'per_page' => 25]), $fragment)
+            ->assertOk()->assertDontSee('<select name="sort"', false);
+
+        foreach ([
+            ["Susun {$label} menaik", 'ascending', $ascending],
+            ["Susun {$label} menurun", 'descending', array_reverse($ascending)],
+            ["Kembali ke susunan asal daripada {$label}", null, [1, 2, 3]],
+        ] as [$action, $state, $ids]) {
+            $document = new DOMDocument;
+            $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+            $xpath = new DOMXPath($document);
+            $href = $xpath->evaluate('string(//thead//a[@aria-label="'.$action.'"]/@href)');
+            $this->assertNotSame('', $href);
+            $this->assertSame($href, $xpath->evaluate('string(//a[@data-report-sort-mobile and @aria-label="'.$action.'"]/@href)'));
+
+            $response = $this->get($href, $fragment)->assertOk();
+            $panel = $response->viewData('panel');
+            $this->assertSame($ids, $panel['reports']->pluck('id')->all());
+            $this->assertSame(1, $panel['reports']->currentPage());
+            $this->assertSame(25, $panel['reports']->perPage());
+            $this->assertSame('PC1', $panel['assetId']);
+            $this->assertEquals(1, $panel['complaintId']);
+
+            if ($state === null) {
+                $response->assertDontSee('aria-sort=', false);
+            } else {
+                $response->assertSee('aria-sort="'.$state.'"', false);
+            }
+        }
     }
 
     #[TestWith([10, 'desc', ['sort' => 'desc']])]
     #[TestWith([25, 'asc', ['per_page' => 25]])]
+    #[TestWith([25, 'asc', ['per_page' => 25, 'sort_by' => 'form_type']])]
     public function test_report_can_be_deleted_and_the_list_steps_back_when_the_page_becomes_empty(int $pageSize, string $sort, array $redirectOptions): void
     {
         $this->createTables();
@@ -582,7 +633,7 @@ class GeneratedReportTest extends TestCase
         }
 
         $lastReportId = $sort === 'asc' ? $pageSize + 1 : 1;
-        $listOptions = ['sort' => $sort, 'per_page' => $pageSize];
+        $listOptions = ['sort' => $sort, 'per_page' => $pageSize] + $redirectOptions;
         $this->withSession(['Staff_ID' => 1, 'last_activity' => time()])
             ->delete(route('report.generated.destroy', $lastReportId), ['reports_page' => 2, ...$listOptions])
             ->assertRedirect(route('report.index', ['section' => 'laporan', 'reports_page' => 1, ...$redirectOptions]))

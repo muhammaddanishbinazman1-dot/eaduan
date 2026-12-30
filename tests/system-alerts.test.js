@@ -1624,7 +1624,7 @@ test('report filter changes replace the generator and retain scroll', async (t) 
     assert.equal(elements.reportFilterStatus.textContent, '');
 });
 
-test('report pagination preserves scroll, filters and draft when navigating or retrying', async (t) => {
+test('report list preserves scroll, filters and draft when paginating, sorting or retrying', async (t) => {
     const originals = {
         document: globalThis.document,
         window: globalThis.window,
@@ -1701,7 +1701,7 @@ test('report pagination preserves scroll, filters and draft when navigating or r
         reportValidity() { return true; }
     };
     globalThis.DOMParser = class { parseFromString() { return { getElementById: makePanel }; } };
-    const responses = [true, false, true, true, true];
+    const responses = [true, false, true, true, true, false, true, true];
     const requests = [];
     globalThis.fetch = async (url, options) => {
         requests.push({ params: Object.fromEntries(url.searchParams), options });
@@ -1790,6 +1790,43 @@ test('report pagination preserves scroll, filters and draft when navigating or r
 
     assert.equal(requests.length, 5);
     assert.equal(fullNavigations[0].searchParams.get('unit_page'), '2');
+
+    const clickSort = (query) => {
+        const link = {
+            href: `http://localhost/laporan-analisis?${query}`,
+            dataset: { reportSortColumn: 'name' },
+            hasAttribute: () => false,
+            closest: (selector) => selector === '#reportGenerator a[data-report-sort-column][href]' ? link : null,
+        };
+        document.activeElement = link;
+        events.click({ target: link, preventDefault() {} });
+    };
+
+    clickSort('sort_by=name&sort=asc');
+    await settle();
+    assert.equal(requests[5].params.sort_by, 'name');
+    assert.equal(requests[5].params.reports_page, undefined);
+    assert.equal(new URL(window.location.href).searchParams.get('reports_page'), '2');
+    assert.equal(new URL(window.location.href).searchParams.get('sort'), 'desc');
+    assert.equal(retry.hidden, false);
+
+    events.retry();
+    await settle();
+    const sortedUrl = new URL(window.location.href);
+    assert.equal(sortedUrl.searchParams.get('sort_by'), 'name');
+    assert.equal(sortedUrl.searchParams.get('sort'), 'asc');
+    assert.equal(sortedUrl.searchParams.has('reports_page'), false);
+    assert.equal(requests[6].params.asset_id, 'PC2');
+    assert.equal(requests[6].params.per_page, '25');
+    assert.equal(panel.draft.name.value, 'Draf laporan');
+    assert.equal(content.scrollTop, 315);
+
+    clickSort('section=laporan');
+    await settle();
+    const resetUrl = new URL(window.location.href);
+    assert.equal(resetUrl.searchParams.has('sort_by'), false);
+    assert.equal(resetUrl.searchParams.has('sort'), false);
+    assert.equal(panel.draft.name.value, 'Draf laporan');
 });
 
 test('report filter preserves the current tab when its response arrives after a tab switch', async (t) => {

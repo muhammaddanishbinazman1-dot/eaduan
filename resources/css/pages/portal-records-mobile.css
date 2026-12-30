@@ -80,6 +80,10 @@
         grid-row: 1;
     }
 
+    .portal-records-mobile.complaint-page #complaint-search-form > input[type="search"] {
+        grid-column: 1 / -1;
+    }
+
     .portal-records-mobile:is(.complaint-page, .asset-page) .urus-search[data-auto-submit-search]
      > :is(select[name="status"], select[name="year"], .auto-search-status, .asset-search-status) {
         grid-column: 1 / -1;

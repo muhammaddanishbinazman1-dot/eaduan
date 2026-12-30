@@ -8,6 +8,14 @@ use Illuminate\Support\Facades\DB;
 
 class ComplaintIndexQuery
 {
+    public const SORTABLE_COLUMNS = [
+        'id' => 'c.c_ID',
+        'title' => 'c.c_title',
+        'asset' => 'c.asset_ID',
+        'date' => 'c.c_date',
+        'status' => 'm.m_status',
+    ];
+
     public function paginate(
         string $carian,
         string $statusFilter,
@@ -15,6 +23,7 @@ class ComplaintIndexQuery
         int $rekodSetiapMuka,
         int $goto,
         string $tahunDipilih = 'all',
+        ?string $sortBy = null,
     ): LengthAwarePaginator {
         $driver = DB::connection()->getDriverName();
         $tarikhFormatSearch = $driver === 'sqlite'
@@ -91,11 +100,34 @@ class ComplaintIndexQuery
             $muka = intdiv($posisi, $rekodSetiapMuka) + 1;
         }
 
+        $sortColumn = self::SORTABLE_COLUMNS[$sortBy] ?? null;
+
+        if ($sortBy === 'status') {
+            
+        // Status di luar aliran biasa kekal di bahagian akhir untuk kedua-dua arah.
+        $outsideWorkflowRank = $sortDirection === 'desc' ? 0 : 6;
+
+       $complaintQuery->orderBy(DB::raw("
+          CASE COALESCE(m.m_status, 'Baru')
+            WHEN 'Baru' THEN 1
+            WHEN 'Akan dijadualkan' THEN 2
+            WHEN 'Dalam Proses Penyelenggaraan' THEN 3
+            WHEN 'Dalam Proses Gantian' THEN 4
+            WHEN 'Selesai' THEN 5
+            ELSE {$outsideWorkflowRank}
+            END
+      "), $sortDirection);
+   } elseif ($sortColumn !== null) {
+      $complaintQuery->orderBy($sortColumn, $sortDirection);
+}
+
+        // ID membezakan rekod apabila nilai lajur yang disusun sama.
         return $complaintQuery
             ->orderBy('c.c_ID', $sortDirection)
             ->paginate($rekodSetiapMuka, ['*'], 'page', $muka)
             ->appends(['q' => $carian, 'status' => $statusFilter])
             ->appends($sortDirection === 'desc' ? ['sort' => 'desc'] : [])
+            ->appends($sortColumn !== null ? ['sort_by' => $sortBy] : [])
             ->appends($tahunDipilih !== 'all' ? ['year' => $tahunDipilih] : [])
             ->appends($rekodSetiapMuka !== 10 ? ['per_page' => $rekodSetiapMuka] : []);
 

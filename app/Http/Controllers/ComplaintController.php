@@ -102,6 +102,12 @@ class ComplaintController extends Controller
         $statusFilter = $statusData['status'] ?? 'all';
         $sortDirection = $request->query('sort') === 'desc' ? 'desc' : 'asc';
 
+        // Hadkan susunan kepada lajur yang tersedia dalam jadual aduan.
+        $sortData = $request->validate([
+            'sort_by' => ['sometimes', 'required', 'string', Rule::in(array_keys(ComplaintIndexQuery::SORTABLE_COLUMNS))],
+        ]);
+        $sortBy = $sortData['sort_by'] ?? null;
+
         // Hanya terima "all" atau tahun yang ada dalam senarai pilihan.
         $tahunPilihan = $complaintIndexQuery->availableYears();
         $tahunDiminta = $request->query('year');
@@ -120,6 +126,7 @@ class ComplaintController extends Controller
             $carian = '';
             $statusFilter = 'all';
             $tahunDipilih = 'all';
+            $sortBy = null;
         }
 
         // Hadkan saiz halaman kepada pilihan tetap untuk mengehadkan rekod dan sejarah yang dimuatkan.
@@ -134,6 +141,7 @@ class ComplaintController extends Controller
             $rekodSetiapMuka,
             $goto,
             $tahunDipilih,
+            $sortBy,
         );
 
         $view = view('complaint.index', array_merge(
@@ -144,6 +152,7 @@ class ComplaintController extends Controller
                 'goto',
                 'statusFilter',
                 'sortDirection',
+                'sortBy',
                 'tahunDipilih',
                 'tahunPilihan',
                 'pilihanRekodSetiapMuka',
