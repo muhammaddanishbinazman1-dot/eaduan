@@ -2,7 +2,9 @@
     @can('generate-reports')
     <div class="report-card">
         <h2>Jana laporan</h2>
-        <p><span class="dashboard-desktop-label">Borang KEW.PA-10 ialah untuk aduan aset alih. Butiran yang tiada perlu dilengkapkan secara manual.</span><span class="dashboard-mobile-only">Borang KEW.PA-10</span></p>
+        @php
+            $showReportSubmission = $panel['details'] || $panel['isBlankForm'];
+        @endphp
         <form method="get" action="{{ route('report.index') }}" data-report-fragment="reportGenerator" data-report-reset-page="reports_page">
             <input type="hidden" name="section" value="laporan">
             @foreach ($panel['reportListParameters'] as $name => $value)
@@ -31,6 +33,13 @@
                         @endforeach
                     </select>
                 </label>
+                @if ($showReportSubmission)
+                    {{-- Nama dan butang ini dikaitkan dengan borang jana laporan di bawah. --}}
+                    <label>Nama laporan
+                        <input form="report-generate-form" name="name" maxlength="150" value="{{ old('name') }}" required>
+                    </label>
+                    <button form="report-generate-form" class="urus-btn report-submit-button" type="submit">Jana laporan</button>
+                @endif
             </div>
             <noscript><button type="submit" class="report-year-button">Papar</button></noscript>
         </form>
@@ -46,8 +55,8 @@
         @endif
 
         {{-- Kedua-dua jenis laporan menggunakan borang yang sama. Hanya laporan berisi menghantar ID. --}}
-        @if ($panel['details'] || $panel['isBlankForm'])
-            <form method="post" action="{{ route('report.generated.store') }}" class="report-fields report-submit">
+        @if ($showReportSubmission)
+            <form id="report-generate-form" method="post" action="{{ route('report.generated.store') }}" class="report-submit">
                 @csrf
                 <input type="hidden" name="form_type" value="{{ $panel['formType'] }}">
                 @foreach ($panel['reportListParameters'] as $name => $value)
@@ -57,10 +66,6 @@
                     <input type="hidden" name="asset_id" value="{{ $details->asset_ID }}">
                     <input type="hidden" name="complaint_id" value="{{ $details->c_ID }}">
                 @endif
-                <label>Nama laporan
-                    <input name="name" maxlength="150" value="{{ old('name') }}" required>
-                </label>
-                <button class="urus-btn" type="submit">Jana laporan</button>
             </form>
         @elseif ($panel['assetId'] && $panel['complaintId'])
             <p>Aduan tidak sepadan dengan aset yang dipilih. Sila pilih semula.</p>

@@ -233,6 +233,13 @@ body {
     font-weight: 650;
 }
 
+@media (width > 700px) {
+    .complaint-details-toggle {
+        width: 80px;
+        font-size: 1.125rem;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .portal-ui .urus-body .complaint-details-toggle {
         transition: none;

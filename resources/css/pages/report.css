@@ -320,7 +320,7 @@
     }
 }
 
-.report-submit .urus-btn {
+.report-generator .report-submit-button {
     min-height: 46px;
     padding: 8px 18px;
     border: 1px solid;
@@ -330,7 +330,7 @@
 }
 
 /* Bezakan butang jana semasa penapis sedang dimuatkan, dengan saiz yang sama. */
-.portal-ui .report-submit .urus-btn:disabled {
+.portal-ui .report-generator .report-submit-button:disabled {
     border-color: #cbd6e7;
     background: #e9eef5;
     color: #52657e;

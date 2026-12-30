@@ -199,7 +199,7 @@ export function initReportFilters(showSystemAlert, showChartError, chartsReady =
         const pendingPanel = document.getElementById(panelId);
         pendingPanel?.setAttribute('aria-busy', 'true');
         if (panelId === 'reportGenerator' && !listChanged) {
-            const submitButton = pendingPanel?.querySelector('.report-submit button[type="submit"]');
+            const submitButton = pendingPanel?.querySelector('.report-submit-button');
             if (submitButton) {
                 // Elakkan penjanaan berdasarkan pratonton penapis sebelumnya.
                 submitButton.disabled = true;

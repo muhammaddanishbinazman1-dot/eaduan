@@ -123,11 +123,11 @@
                                 <thead role="rowgroup">
                                     <tr role="row">
                                         <th role="columnheader" scope="col" class="complaint-number">Bil.</th>
-                                        <th role="columnheader" scope="col" class="complaint-title-column">Tajuk aduan</th>
-                                        <th role="columnheader" scope="col" class="complaint-table-wide">Kod aset</th>
-                                        <th role="columnheader" scope="col" class="complaint-table-wide">Tarikh aduan</th>
-                                        <th role="columnheader" scope="col">Status</th>
-                                        <th role="columnheader" scope="col" class="table-heading-end">Butiran Lengkap Aduan</th>
+                                        <th role="columnheader" scope="col" class="complaint-title-column">Tajuk aduan:</th>
+                                        <th role="columnheader" scope="col" class="complaint-table-wide">Kod aset:</th>
+                                        <th role="columnheader" scope="col" class="complaint-table-wide">Tarikh aduan:</th>
+                                        <th role="columnheader" scope="col">Status:</th>
+                                        <th role="columnheader" scope="col" class="table-heading-end">Tindakan:</th>
                                     </tr>
                                 </thead>
                                 <tbody role="rowgroup">
@@ -193,11 +193,12 @@
                                         <td role="cell" class="complaint-card-action">
                                             <button
                                                 type="button"
+                                                title="Butiran Lengkap Aduan"
                                                 class="complaint-details-toggle urus-btn"
                                                 aria-label="Butiran aduan {{ $complaintNumber }}"
                                                 aria-haspopup="dialog"
                                                 aria-controls="butiran-aduan-{{ $complaint->c_ID }}"
-                                            >Butiran</button>
+                                            >📄</button>
                                             <dialog
                                                 class="complaint-details-dialog"
                                                 id="butiran-aduan-{{ $complaint->c_ID }}"
