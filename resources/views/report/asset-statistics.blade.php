@@ -1,7 +1,7 @@
 {{-- Data HTML kekal boleh dibaca jika Chart.js atau JavaScript tidak tersedia. --}}
 <div class="lower report-asset-statistics">
     <section class="snap report-chart" aria-labelledby="assetInventoryStatusHeading" data-asset-inventory>
-        <h3 id="assetInventoryStatusHeading">Status semasa aset ICT</h3>
+        <h3 id="assetInventoryStatusHeading">Status Semasa Aset ICT:</h3>
         @php
             $panelAset = [
                 'Hardware_Accessories' => 'reportMainAssetStatus',

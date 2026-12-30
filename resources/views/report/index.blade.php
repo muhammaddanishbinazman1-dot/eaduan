@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Laporan dan Analisis aset aduan</title>
+    <title>Laporan dan Analisis</title>
     @include('partials.portal-session-guard')
     @vite(['resources/css/entries/report.css', 'resources/js/app.js'])
 </head>

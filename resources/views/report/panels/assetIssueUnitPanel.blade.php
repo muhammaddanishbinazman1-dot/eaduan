@@ -1,6 +1,5 @@
     <section id="assetIssueUnitPanel" class="snap report-chart" aria-labelledby="assetIssueUnitHeading">
-        <h3 id="assetIssueUnitHeading"><span class="dashboard-desktop-label">Unit Bahagian dengan aset ICT yang masih bermasalah dan diproses penyelenggaraan.</span><span class="dashboard-mobile-only">Aset terjejas mengikut unit</span></h3>
-        <p class="dashboard-desktop-label">Rujukan untuk melihat bilangan aset yang sedang bermasalah dan belum diselenggara untuk setiap unit bahagian.</p>
+        <h3 id="assetIssueUnitHeading">Aset Yang Masih Terjejas Di Setiap Jabatan/Bahagian/Unit:</h3>
         <form method="GET" action="{{ route('report.index') }}" class="report-aging-filter report-asset-statistics-filter"
             data-report-fragment="assetIssueUnitPanel" data-report-reset-page="unit_page">
             <input type="hidden" name="section" value="analisis">
@@ -19,10 +18,6 @@
             <noscript><button type="submit" class="report-year-button">Papar</button></noscript>
         </form>
 
-        @if ($tahunUnitDipilih !== 'all')
-            <p class="dashboard-desktop-label">Meliputi aset terjejas yang menerima aduan pada tahun {{ $tahunUnitDipilih }}.</p>
-        @endif
-
         @if ($unitAsetBermasalah->total() === 0)
             <p>Tiada aset terjejas dengan Unit Bahagian yang direkodkan.</p>
         @else
@@ -32,7 +27,7 @@
                     <thead role="rowgroup">
                         <tr role="row">
                             <th role="columnheader" scope="col">Kedudukan</th>
-                            <th role="columnheader" scope="col">Unit Bahagian</th>
+                            <th role="columnheader" scope="col">Jabatan/Bahagian/Unit</th>
                             <th role="columnheader" scope="col">Aset terjejas</th>
                         </tr>
                     </thead>

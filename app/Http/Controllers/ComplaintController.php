@@ -194,7 +194,15 @@ class ComplaintController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'Nama' => 'required|string|max:100',
-            'department' => ['required', 'string', Rule::in(config('departments.list'))],
+            'department' => [
+            'required',
+            'string',
+            'max:100',
+             Rule::in(array_merge(
+                config('departments.list', []),
+                config('departments.asset_units', []),
+            )),
+         ],
             'c_reporter_position' => ['required', 'string', 'max:100'],
             'c_damage_date' => ['required', 'date_format:Y-m-d'],
             'c_title' => 'required|string|max:150',

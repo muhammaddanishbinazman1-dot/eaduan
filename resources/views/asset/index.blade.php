@@ -117,7 +117,7 @@
 
                     <div class="staff-heading">
                         <div class="maklumat-kecil dashboard-desktop-label">
-                            <h2>Penyelenggaraan berat ialah penyelenggaraan aset yang mempunyai kos penyelenggaraan melebihi RM0.</h2>
+                            @include('partials.portal-inline-notice', ['message' => 'Penyelenggaraan berat ialah penyelenggaraan aset yang mempunyai kos penyelenggaraan melebihi RM0.'])
                         </div>
 
                         @if ($bolehUrus && ! $isMaintenanceOverview)

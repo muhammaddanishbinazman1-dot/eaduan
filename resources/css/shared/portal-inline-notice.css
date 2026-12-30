@@ -1,0 +1,39 @@
+.portal-ui .portal-inline-notice {
+    display: inline-flex;
+    justify-self: start;
+    align-items: center;
+    gap: 6px;
+    min-block-size: var(--portal-notice-height, 32px);
+    font-weight: 700;
+    cursor: default;
+}
+
+.portal-ui .portal-inline-notice-icon {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: #fff;
+    color: #fff;
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.portal-ui .portal-inline-notice:focus-visible {
+    outline: 2px solid var(--portal-blue-dark);
+    outline-offset: 2px;
+}
+
+/* Besarkan ikon dan teks bersama apabila penuding berada di atasnya. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .portal-ui .portal-inline-notice {
+        transition: transform 160ms ease-out;
+        transform-origin: left center;
+    }
+
+    .portal-ui .portal-inline-notice:hover {
+        transform: scale(1.1);
+    }
+}

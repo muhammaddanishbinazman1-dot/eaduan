@@ -373,6 +373,7 @@ class ReportControllerTest extends TestCase
         $response->assertViewHas('aduanMengikutAsetUtama', fn ($assets): bool => $assets->pluck('asset_ID')->all() === [
             'M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8',
         ]);
+        $response->assertSee('<h3>8 Perkakasan Dan Aksesori Dengan Aduan Tertinggi:</h3>', false);
         $response->assertSee('id="assetComplaintChart"', false);
         $response->assertSee('Komputer 01 (M1): 1 aduan');
         $response->assertDontSee('Komputer 09 (M9): 1 aduan');
@@ -401,7 +402,7 @@ class ReportControllerTest extends TestCase
         $response->assertSee('cdnjs.cloudflare.com/ajax/libs/Chart.js/4.6.1/chart.umd.min.js', false);
         $response->assertSee('Lihat data aduan bulanan');
         $response->assertSee('Jan: 0 aduan');
-        $response->assertSee('Tiada aduan terhadap aset ICT direkodkan pada tahun ini.');
+        $response->assertViewHas('jumlahAduanBulananTertinggi', 0);
         $response->assertSee('aria-controls="reportSection" aria-pressed="false"', false);
         $response->assertSee('aria-controls="analysisSection" aria-pressed="true"', false);
     }
@@ -484,7 +485,10 @@ class ReportControllerTest extends TestCase
 
         $this->assertStringContainsString(trim($panel->getContent()), $full->getContent());
         $this->assertLessThanOrEqual(5, count($queries));
-        $panel->assertSee('RM 250.00')->assertSee('Januari dan Julai', false);
+        $panel->assertSee('Jan: RM 125.00')
+            ->assertSee('Jul: RM 125.00')
+            ->assertViewHas('jumlahKosTahunan', 250.0)
+            ->assertViewHas('bulanKosTertinggi', fn ($months): bool => $months->all() === ['Januari', 'Julai']);
         $sql = strtolower(implode("\n", $queries));
         $this->assertStringContainsString('sum(', $sql);
         $this->assertStringNotContainsString('status_per_aduan', $sql);
@@ -523,8 +527,8 @@ class ReportControllerTest extends TestCase
             'last_activity' => time(),
         ])->get(route('report.index', ['section' => 'analisis', 'year' => 2025]));
 
-        $response->assertSee('Jumlah aduan bulanan untuk tahun 2025.');
-        $response->assertSee('Bulan dengan aduan aset ICT yang paling banyak ialah pada bulan Mac, iaitu sebanyak 2 aduan.');
+        $response->assertSee('<h3>Aduan Bulanan:</h3>', false);
+        $response->assertDontSee('Bulan dengan aduan aset ICT yang paling banyak');
         $response->assertSee('Mac: 2 aduan');
         $response->assertSee('Apr: 0 aduan');
         $response->assertSee('Graf tidak dapat dimuatkan.');
@@ -534,7 +538,7 @@ class ReportControllerTest extends TestCase
 
         $this->get(route('report.index', ['year' => 2026]), ['X-Report-Fragment' => 'monthlyComplaintPanel'])
             ->assertOk()
-            ->assertSee('Bulan dengan aduan aset ICT yang paling banyak ialah pada bulan November, iaitu sebanyak 1 aduan.')
+            ->assertDontSee('Bulan dengan aduan aset ICT yang paling banyak')
             ->assertSee('Nov: 1 aduan');
     }
 
@@ -625,6 +629,8 @@ class ReportControllerTest extends TestCase
             'last_activity' => time(),
         ])->get(route('report.index', ['section' => 'analisis']));
 
+        $response->assertSee('<h3>Aduan Mengikut Kategori Aset:</h3>', false);
+        $response->assertDontSee('Kategori yang paling banyak menerima aduan');
         $response->assertSee('id="aduanKategoriChart"', false);
         $response->assertSee('id="aduanKategoriCanvas"', false);
         $response->assertSee('https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.6.1/chart.umd.min.js', false);
@@ -731,10 +737,14 @@ class ReportControllerTest extends TestCase
             'department_month' => 3,
         ]));
 
-        $response->assertSee('Aduan aset ICT mengikut jabatan pengadu');
-        $response->assertSee(
-            'Jabatan Khidmat Pengurusan, Jabatan Perancangan Pembangunan Dan Landskap, Jabatan Penilaian Dan Pengurusan Harta dan Jabatan Kesihatan Awam Dan Perlesenan tidak menghantar sebarang aduan pada bulan Mac 2025.'
-        );
+        $response->assertSee('Aduan Aset ICT Mengikut Jabatan/Bahagian/Unit Pengadu:');
+        $response->assertDontSee('tidak menghantar sebarang aduan pada');
+        $response->assertViewHas('jabatanTiadaAduan', fn ($departments): bool => $departments->all() === [
+            'Jabatan Khidmat Pengurusan',
+            'Jabatan Perancangan Pembangunan Dan Landskap',
+            'Jabatan Penilaian Dan Pengurusan Harta',
+            'Jabatan Kesihatan Awam Dan Perlesenan',
+        ]);
         $response->assertViewHas('tahunJabatanDipilih', 2025);
         $response->assertViewHas('bulanJabatanDipilih', 3);
         $response->assertViewHas('jumlahAduanJabatanTertinggi', 2);
@@ -784,9 +794,14 @@ class ReportControllerTest extends TestCase
             'department_month' => 0,
         ]));
 
-        $response->assertSee(
-            'Jabatan Khidmat Pengurusan, Jabatan Perbendaharaan, Jabatan Perancangan Pembangunan Dan Landskap, Jabatan Penilaian Dan Pengurusan Harta dan Jabatan Kesihatan Awam Dan Perlesenan tidak menghantar sebarang aduan pada tahun 2025.'
-        );
+        $response->assertDontSee('tidak menghantar sebarang aduan pada');
+        $response->assertViewHas('jabatanTiadaAduan', fn ($departments): bool => $departments->all() === [
+            'Jabatan Khidmat Pengurusan',
+            'Jabatan Perbendaharaan',
+            'Jabatan Perancangan Pembangunan Dan Landskap',
+            'Jabatan Penilaian Dan Pengurusan Harta',
+            'Jabatan Kesihatan Awam Dan Perlesenan',
+        ]);
     }
 
     public function test_report_shows_empty_message_when_no_department_complaints_match_the_selected_month(): void
@@ -820,7 +835,7 @@ class ReportControllerTest extends TestCase
         $response->assertViewHas('aduanMengikutJabatan', fn ($departments): bool => $departments->isEmpty());
     }
 
-    public function test_report_explains_annual_maintenance_cost_and_highest_months_in_a_tie(): void
+    public function test_report_preserves_annual_maintenance_cost_and_highest_months_in_a_tie(): void
     {
         $this->travelTo('2026-11-04 12:00:00');
         $this->createReportTables();
@@ -845,23 +860,21 @@ class ReportControllerTest extends TestCase
             'last_activity' => time(),
         ])->get(route('report.index', ['section' => 'analisis', 'maintenance_year' => 2025]));
 
-        $response->assertSee(
-            'Jumlah kos penyelenggaraan aset ICT pada tahun 2025 ialah <strong>RM 1,150.00</strong>.',
-            false
-        );
-        $response->assertSee(
-            'Kos penyelenggaraan aset ICT paling tinggi pada tahun 2025 yang dicatatkan ialah pada bulan <strong>April, iaitu sebanyak RM 900.00</strong>.',
-            false
-        );
+        $response->assertSee('Apr: RM 900.00')
+            ->assertDontSee('Jumlah kos penyelenggaraan aset ICT pada tahun')
+            ->assertDontSee('Kos penyelenggaraan aset ICT paling tinggi')
+            ->assertViewHas('jumlahKosTahunan', 1150.0)
+            ->assertViewHas('kosBulananMaksimum', 900.0)
+            ->assertViewHas('bulanKosTertinggi', fn ($months): bool => $months->all() === ['April']);
 
         // Kekalkan liputan apabila dua bulan mempunyai jumlah kos tertinggi yang sama.
         DB::table('maintenance')->where('m_date', '2025-02-15')->update(['m_cost' => 900.00]);
 
         $response = $this->get(route('report.index', ['section' => 'analisis', 'maintenance_year' => 2025]));
-        $response->assertSee(
-            'Kos penyelenggaraan aset ICT paling tinggi pada tahun 2025 yang dicatatkan ialah pada bulan <strong>Februari dan April, iaitu sebanyak RM 900.00 setiap bulan</strong>.',
-            false
-        );
+        $response->assertSee('Feb: RM 900.00')
+            ->assertSee('Apr: RM 900.00')
+            ->assertViewHas('jumlahKosTahunan', 1950.0)
+            ->assertViewHas('bulanKosTertinggi', fn ($months): bool => $months->all() === ['Februari', 'April']);
     }
 
     public function test_report_explains_when_no_completed_maintenance_cost_is_recorded_for_the_year(): void

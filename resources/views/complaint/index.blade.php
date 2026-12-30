@@ -59,17 +59,14 @@
 
             <div class="urus-content">
                 <div class="urus-body">
-                    {{-- Ringkasan aduan dan mesej --}}
-                    <div class="urus-info">
-                        <div class="urus-info-text dashboard-desktop-label">
-                            Makluman-status aduan dan maklumat penyelenggaraan aset perlulah ditukar oleh juruteknik IT MDM setiap kali tindakan diambil.
-                        </div>
+                    <div class="urus-info complaint-info">
+                        @include('partials.portal-inline-notice', ['message' => 'Status aduan dan maklumat penyelenggaraan aset perlulah ditukar oleh juruteknik IT MDM setiap kali tindakan diambil.'])
+
                         <div class="urus-info-count">
                             {{-- Carian mengemas kini angka sahaja supaya label responsif kekal. --}}
                             <b>@fragment('complaintSummary')<span id="complaintSummary">{{ $complaints->total() }}</span>@endfragment<span class="dashboard-desktop-label"> jumlah aduan direkodkan</span><span class="dashboard-mobile-only"> aduan</span></b>
                         </div>
                     </div>
-
                     {{-- Carian aduan dan penapis status dikemas kini automatik oleh app.js. --}}
                     <form
                         id="complaint-search-form"
@@ -220,7 +217,7 @@
 
                                                         {{-- Maklumat penyelenggaraan --}}
                                                         <div>
-                                                            <div class="meta-label">Jabatan:</div>
+                                                            <div class="meta-label">Jabatan/Bahagian/Unit:</div>
                                                             <div class="meta-value">{{ $complaint->department }}</div>
                                                         </div>
 

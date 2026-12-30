@@ -1,17 +1,6 @@
                     <div class="snap report-chart" id="monthlyComplaintPanel">
-                        <h3><span class="dashboard-desktop-label">Statistik menunjukkan Aduan Bulanan</span><span class="dashboard-mobile-only">Aduan bulanan</span></h3>
-                        <p class="dashboard-desktop-label">Jumlah aduan bulanan untuk tahun {{ $tahunDipilih }}.</p>
-                        {{-- Susun ayat ringkasan menggunakan statistik tahun pilihan. --}}
-                        <p class="dashboard-desktop-label">
-                            <strong>
-                                @if ($jumlahAduanBulananTertinggi > 0)
-                                    Bulan dengan aduan aset ICT yang paling banyak ialah pada bulan {{ $bulanAduanTertinggi->implode(', ') }}, iaitu sebanyak {{ $jumlahAduanBulananTertinggi }} aduan.
-                                @else
-                                    Tiada aduan terhadap aset ICT direkodkan pada tahun ini.
-                                @endif
-                            </strong>
-                        </p>
-                        
+                        <h3>Aduan Bulanan:</h3>
+
                         @if ($paparPilihanTahun)
                         <form
                             method="GET"
@@ -39,13 +28,11 @@
                                 'jumlah' => $bulan->jumlahAduan,
                             ])->values()) !!}
                         </script>
-                        <p class="dashboard-desktop-label" id="monthlyComplaintChartHelp">Sentuh graf untuk melihat jumlah aduan. Data penuh boleh dilihat di bawah graf.</p>
                         <div class="report-monthly-chart" id="monthlyComplaintChartContainer">
                             <canvas
                                 id="monthlyComplaintChart"
                                 role="img"
                                 aria-label="Graf garis aduan bulanan bagi tahun {{ $tahunDipilih }}"
-                                aria-describedby="monthlyComplaintChartHelp"
                             ></canvas>
                         </div>
                         <p id="monthlyComplaintChartError" role="alert" hidden>Graf tidak dapat dimuatkan. Data aduan bulanan masih tersedia di bawah.</p>

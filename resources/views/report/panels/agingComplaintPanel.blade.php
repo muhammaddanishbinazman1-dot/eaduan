@@ -1,5 +1,5 @@
                         <div class="snap report-chart report-aging-chart" id="agingComplaintPanel">
-                            <h3><span class="dashboard-desktop-label">Senarai aduan yang belum selesai mengikut tempoh hari</span><span class="dashboard-mobile-only">Tempoh aduan belum selesai</span></h3>
+                            <h3>Tempoh Aduan Belum Selesai:</h3>
 
                             <form
                                 method="GET"

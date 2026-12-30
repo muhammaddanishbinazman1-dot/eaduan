@@ -214,6 +214,18 @@
     font-weight: 600;
 }
 
+@media (min-width: 900px) {
+    /* Simpan ruang untuk butang walaupun nama aset atau tajuk aduan panjang. */
+    #reportGenerator .report-fields:has(> .report-submit-button) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 1.5fr)) minmax(0, 1fr) max-content;
+    }
+
+    #reportGenerator .report-fields:has(> .report-submit-button) > label {
+        min-width: 0;
+    }
+}
+
 .report-fields :is(select, input, .report-select-trigger) {
     min-height: 46px;
     max-width: 100%;
@@ -509,6 +521,7 @@
 .portal-ui .dash-content .report-chart,
 .portal-ui .dash-content .report-chart :is(h3, h4, p, label, select, option, li, summary, strong, span) {
     color: #000;
+    font-size: 18px;
 }
 
 /* Hadkan tinggi senarai Analisis supaya tajuk dan penapis kekal di tempat asal. */
@@ -808,7 +821,7 @@
 
 .snap.report-aging-chart > h3 {
     font-size: 16px;
-    text-align: center;
+    text-align: left;
 }
 
 .report-department-summary {

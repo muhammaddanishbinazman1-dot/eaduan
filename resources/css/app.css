@@ -527,6 +527,106 @@ body.portal-ui {
     background: #f4f7fc;
 }
 
+@supports (appearance: base-select) and selector(::picker(select)) {
+    @media (width > 700px) {
+        /* Kekalkan satu baris pada medan tertutup dan hadkan panel pilihan sahaja. */
+        :is(.portal-complaint #department, .asset-page #asset_sub_unit, .asset-page #editAssetSubUnit) {
+            appearance: base-select;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        :is(.portal-complaint #department, .asset-page #asset_sub_unit, .asset-page #editAssetSubUnit)::picker(select) {
+            appearance: base-select;
+            max-block-size: min(12rem, 60dvh);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            border: 1px solid #cbd6e7;
+            border-radius: 9px;
+            background: #fff;
+            color: #172f54;
+            box-shadow: 0 4px 12px rgb(16 41 79 / 14%);
+            white-space: normal;
+        }
+
+        /* Guna anak panah Bootstrap yang sudah dipaparkan pada borang aduan. */
+        .portal-complaint #department::picker-icon {
+            display: none;
+        }
+
+        :is(.portal-complaint #department, .asset-page #asset_sub_unit, .asset-page #editAssetSubUnit) option {
+            padding: 6px 12px;
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+
+        /* Paparkan teks arahan seperti teks biasa dalam senarai. */
+        :is(.portal-complaint #department, .asset-page #asset_sub_unit, .asset-page #editAssetSubUnit) option[value=""] {
+            color: inherit;
+            font-weight: 400;
+            opacity: 1;
+        }
+
+        :is(.portal-complaint #department, .asset-page #asset_sub_unit, .asset-page #editAssetSubUnit) option::checkmark {
+            display: none;
+        }
+    }
+
+    @media (max-width: 700px) {
+        :is(.portal-complaint #department, .asset-page #asset_sub_unit) {
+            appearance: base-select;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Samakan tulisan senarai dan kekalkan ruang skrol pada skrin kecil. */
+        :is(.portal-complaint #department, .asset-page #asset_sub_unit)::picker(select) {
+            appearance: base-select;
+            max-block-size: min(14rem, 55dvh);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            border: 1px solid #cbd6e7;
+            border-radius: 9px;
+            background: #fff;
+            color: #172f54;
+            box-shadow: 0 4px 12px rgb(16 41 79 / 14%);
+            font: 400 1rem / 1.4 system-ui, sans-serif;
+            white-space: normal;
+        }
+
+        .portal-complaint #department::picker-icon {
+            display: none;
+        }
+
+        :is(.portal-complaint #department, .asset-page #asset_sub_unit) option {
+            display: block;
+            align-content: center;
+            min-block-size: 44px;
+            margin-inline: 0;
+            padding: 8px 12px;
+            font-weight: 400;
+            text-align: start;
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+
+        :is(.portal-complaint #department, .asset-page #asset_sub_unit) option[value=""] {
+            color: inherit;
+            opacity: 1;
+        }
+
+        :is(.portal-complaint #department, .asset-page #asset_sub_unit) option:checked:not([value=""]) {
+            background: #e7eef8;
+        }
+
+        :is(.portal-complaint #department, .asset-page #asset_sub_unit) option::checkmark {
+            display: none;
+        }
+    }
+}
+
 .portal-ui .kenalan {
     background: #e7edf6;
     color: #435773;
@@ -1204,5 +1304,29 @@ body.portal-complaint {
         min-height: 22px;
         font-size: 0.95rem;
         white-space: nowrap;
+    }
+}
+
+/* Padankan tinggi minimum header putih dengan navigasi desktop. */
+@media (width > 1100px) {
+    .portal-ui .portal-header > .topbar {
+        min-height: 96px;
+        padding-block: 12px;
+    }
+
+    /* Sediakan ruang supaya anak panah tidak bertindih dengan butang lain. */
+    .portal-ui .portal-header:has(> .portal-header-toggle:not([hidden])) > .topbar {
+        padding-inline-end: calc(var(--portal-header-toggle-size) + 24px);
+    }
+}
+
+/* Apabila ditutup, tinggalkan ruang setinggi butang buka semula. */
+@media (width > 700px) {
+    .portal-ui .portal-header:has(> .portal-header-toggle[aria-expanded="false"]:not([hidden])) {
+        min-height: var(--portal-header-toggle-size);
+    }
+
+    .portal-ui .portal-header > .portal-header-toggle[aria-expanded="false"] {
+        inset-block-start: 0;
     }
 }

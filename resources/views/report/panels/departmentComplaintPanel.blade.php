@@ -1,5 +1,5 @@
                 <div class="snap report-chart report-aging-chart" id="departmentComplaintPanel">
-                <h3>Aduan aset ICT mengikut jabatan pengadu</h3>
+                <h3>Aduan Aset ICT Mengikut Jabatan/Bahagian/Unit Pengadu:</h3>
 
                 <form
                     method="GET"
@@ -51,26 +51,6 @@
                         @endif
                     </p>
                 @else
-                    <p class="report-department-summary dashboard-desktop-label">
-                        Jabatan yang paling banyak menghantar aduan aset ICT
-                        @if ($bulanJabatanDipilih === 0)
-                            sepanjang tahun {{ $tahunJabatanDipilih }}
-                        @else
-                            pada bulan {{ $bulanJabatanPilihan[$bulanJabatanDipilih] }}
-                            {{ $tahunJabatanDipilih }}
-                        @endif
-                        ialah
-                        <strong>{{ $jabatanAduanTertinggi->join(' dan ') }}</strong>
-                        dengan
-                        <strong>{{ $jumlahAduanJabatanTertinggi }} aduan</strong>.
-                    </p>
-
-                    @if ($jabatanTiadaAduan->isNotEmpty())
-                        <p class="report-department-summary report-department-no-complaints dashboard-desktop-label">
-                            {{ $jabatanTiadaAduan->join(', ', ' dan ') }} tidak menghantar sebarang aduan pada {{ $tempohJabatanDipilih }}.
-                        </p>
-                    @endif
-
                     <ol class="report-aging-list">
                         @foreach ($aduanMengikutJabatan as $jabatan)
                             <li>

@@ -92,6 +92,35 @@ body {
     white-space: nowrap;
 }
 
+/* Rapatkan baris Makluman dan jumlah aduan ke bahagian atas. */
+.complaint-page .urus-content > .urus-body {
+    padding-block-start: 8px;
+}
+
+.complaint-page .urus-info.complaint-info {
+    --portal-notice-height: 32px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px;
+    margin-block-end: 6px;
+}
+
+.complaint-info .urus-info-count {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--portal-notice-height);
+    text-align: end;
+    white-space: normal;
+}
+
+@media (max-width: 700px) {
+    .complaint-page .urus-info.complaint-info {
+        /* Kekalkan ruang sentuhan walaupun jarak antara baris dirapatkan. */
+        --portal-notice-height: 44px;
+    }
+}
+
 /* ===== Carian ===== */
 .urus-search {
     display: flex;

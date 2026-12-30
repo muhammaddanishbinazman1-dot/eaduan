@@ -2,22 +2,11 @@
                 <div class="lower">
                     {{-- Paparkan ringkasan aduan mengikut kategori aset. --}}
                     <div class="snap report-chart">
-                        <h3><span class="dashboard-desktop-label">Carta Pai bilangan aduan mengikut kategori aset ICT</span><span class="dashboard-mobile-only">Aduan mengikut kategori aset</span></h3>
+                        <h3>Aduan Mengikut Kategori Aset:</h3>
 
                         @if ($aduanMengikutKategori->sum('jumlahAduan') === 0)
                         <p>Tiada data dari rekod aduan untuk dipaparkan setakat ini.</p>
                         @else
-                        <p><span class="dashboard-desktop-label">Kategori yang paling banyak menerima aduan ialah:</span><span class="dashboard-mobile-only">Kategori tertinggi:</span>
-                            <strong>{{ $aduanMengikutKategori->first()->kategoriAset }}
-                                ({{ $aduanMengikutKategori->first()->jumlahAduan }} aduan)</strong></p>
-                        @if ($asetUtamaPalingBanyakAduan !== null)
-                        <p>
-                            <span class="dashboard-desktop-label">Perkakasan dan Aksesori yang paling banyak menerima aduan:</span><span class="dashboard-mobile-only">Perkakasan dan Aksesori tertinggi:</span>
-                            <strong>{{ $asetUtamaPalingBanyakAduan->asset_name }}
-                                ({{ $asetUtamaPalingBanyakAduan->jumlahAduan }} aduan)</strong>
-                        </p>
-                        @endif
-
                         <div class="report-pie-layout">
                             <div
                                 id="aduanKategoriChart"
@@ -47,8 +36,7 @@
                     </div>
                     {{-- Senaraikan Perkakasan dan Aksesori yang paling banyak menerima aduan. --}}
                     <div class="snap report-chart">
-                        <h4 class="dashboard-desktop-label">Carta bar untuk kategori Perkakasan dan Aksesori</h4>
-                        <h3><span class="dashboard-desktop-label">Berikut ialah 8 bilangan Perkakasan dan Aksesori yang paling banyak menerima Aduan</span><span class="dashboard-mobile-only">8 Perkakasan dan Aksesori dengan aduan tertinggi</span></h3>
+                        <h3>8 Perkakasan Dan Aksesori Dengan Aduan Tertinggi:</h3>
 
                         @if ($aduanMengikutAsetUtama->isEmpty())
                         <p>Tiada aduan untuk Perkakasan dan Aksesori buat masa ini.</p>
@@ -93,7 +81,7 @@
         <div class="lower">
             {{-- Paparkan carta bilangan aduan mengikut kategori dan status. --}}
             <div class="snap report-chart">
-                <h3><span class="dashboard-desktop-label">Carta Bar menunjukkan status pengurusan pada setiap kategori aduan.</span><span class="dashboard-mobile-only">Status aduan mengikut kategori</span></h3>
+                <h3>Status Aduan Mengikut Kategori:</h3>
 
                 @if ($jumlahAduanCartaStatus === 0)
                    <p>Tiada data aduan untuk dipaparkan setakat ini.</p>

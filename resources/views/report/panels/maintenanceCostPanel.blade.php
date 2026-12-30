@@ -1,14 +1,8 @@
                         <div class="snap report-chart" id="maintenanceCostPanel">
-                            <h3>Trend Kos Penyelenggaraan Bulanan</h3>
+                            <h3>Trend Kos Penyelenggaraan Bulanan:</h3>
                             @if ($jumlahKosTahunan <= 0)
                             <p>Tiada kos penyelenggaraan aset ICT yang direkodkan  untuk tahun {{ $tahunPenyelenggaraanDipilih }}.</p>
-                            @else
-                              @php($formattedAnnualMaintenanceCost = number_format($jumlahKosTahunan, 2, '.', ','))
-                              <p class="dashboard-desktop-label">Jumlah kos penyelenggaraan aset ICT pada tahun {{ $tahunPenyelenggaraanDipilih }} ialah <strong>RM {{ $formattedAnnualMaintenanceCost }}</strong>.</p>
-                              <p class="dashboard-mobile-only">Jumlah tahun {{ $tahunPenyelenggaraanDipilih }} <strong>RM {{ $formattedAnnualMaintenanceCost }}</strong></p>
-
-                          <p class="dashboard-desktop-label">Kos penyelenggaraan aset ICT paling tinggi pada tahun {{ $tahunPenyelenggaraanDipilih }} yang dicatatkan ialah pada bulan <strong>{{ $bulanKosTertinggi->join(' dan ') }}, iaitu sebanyak RM {{ number_format($kosBulananMaksimum, 2, '.', ',') }}{{ $bulanKosTertinggi->count() > 1 ? ' setiap bulan' : '' }}</strong>.</p>
-                          @endif
+                            @endif
                             <form
                                 method="GET"
                                 action="{{ route('report.index') }}"

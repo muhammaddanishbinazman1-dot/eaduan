@@ -94,7 +94,7 @@
                             </div>
 
                             <div class="col-12 col-md-6">
-                                <label class="form-label" for="department">Jabatan: <span class="asterisk-color" aria-hidden="true">*</span></label>
+                                <label class="form-label" for="department">Jabatan/Bahagian/Unit: <span class="asterisk-color" aria-hidden="true">*</span></label>
                                 <select
                                     class="departments form-select"
                                     id="department"
@@ -103,10 +103,15 @@
                                     aria-invalid="{{ $errors->has('department') ? 'true' : 'false' }}"
                                     @error('department') aria-describedby="departmentError" @enderror
                                 >
-                                    <option value="" disabled @selected(old('department') === null)>Pilih Jabatan anda</option>
-                                    @foreach ($departments as $jabatan)
-                                        <option value="{{ $jabatan }}" @selected(old('department') === $jabatan)> {{ $jabatan }} </option>
-                                    @endforeach
+                                    <option value="" @selected(old('department') === null)>
+                                        Pilih jabatan/Bahagian
+                                    </option>
+
+                                    {{-- Guna senarai yang sama seperti borang aset dan pulihkan pilihan jika validasi gagal. --}}
+                                    @include('asset.organisation-options', [
+                                        'organisationDepartments' => $departments,
+                                        'selectedOrganisation' => old('department'),
+                                    ])
                                 </select>
                                 @error('department')
                                     <span id="departmentError" class="public-mobile-field-error public-mobile-only">{{ $message }}</span>
