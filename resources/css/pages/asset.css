@@ -735,16 +735,6 @@
     .asset-page #asset-list-search > input[type="search"] {
         grid-column: 1 / -1;
     }
-
-    .asset-page .asset-mobile-sort-links {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 12px;
-    }
-
-    .asset-page .asset-mobile-sort-links .asset-column-sort {
-        min-height: 44px;
-    }
 }
 
 .asset-page .staff-heading h2 {

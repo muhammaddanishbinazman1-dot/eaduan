@@ -6,6 +6,12 @@
     display: none;
 }
 
+@media (width > 700px) {
+    .portal-records-mobile:is(.asset-page, .complaint-page) .mobile-records-panel {
+        display: contents;
+    }
+}
+
 @media (max-width: 700px) {
     .maintenance-overview-table .maintenance-number-desktop {
         display: none;
@@ -19,6 +25,14 @@
         --record-card-radius: 12px;
         --record-card-text: 0.875rem;
         --record-card-label: 0.8125rem;
+    }
+
+    /* Satukan pautan susunan dan kad rekod dalam satu panel. */
+    .portal-records-mobile:is(.asset-page, .complaint-page) .mobile-records-panel {
+        padding: var(--record-card-padding);
+        border: 1px solid var(--portal-border);
+        border-radius: var(--record-card-radius);
+        background-color: var(--portal-surface);
     }
 
     /* Kekalkan ruang kandungan supaya penapis boleh memulihkan posisi asal. */

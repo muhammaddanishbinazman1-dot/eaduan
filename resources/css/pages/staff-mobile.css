@@ -30,6 +30,15 @@
 }
 
 @media (max-width: 700px) {
+    /* Letakkan susunan dan kad staf dalam satu panel. */
+    .staff-page #staffResults {
+        min-inline-size: 0;
+        padding: 12px;
+        border: 1px solid var(--portal-border);
+        border-radius: 12px;
+        background-color: var(--portal-surface);
+    }
+
     .staff-page .staff-search-controls {
         display: grid;
         grid-template-columns: minmax(0, 1fr);

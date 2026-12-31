@@ -118,55 +118,21 @@
 
                     {{-- Senarai aduan --}}
                     {{-- Kemas kini automatik menghantar ringkasan dan senarai sahaja. --}}
+                    <div class="mobile-records-panel">
                     @fragment('complaintResults')
                     <div id="complaintResults" data-async-results>
+                        <div class="dashboard-mobile-only">
+                            <nav class="mobile-records-sort" aria-label="Susun senarai aduan">
+                                @include('complaint.sort-controls', ['mobile' => true])
+                            </nav>
+                        </div>
                         {{-- Dialog rujukan mengekalkan maklumat penuh tanpa memanjangkan jadual. --}}
                         <div class="complaint-table-wrap">
                             <table class="complaint-table" role="table" aria-label="Senarai aduan ICT">
                                 <thead role="rowgroup">
                                     <tr role="row">
                                         <th role="columnheader" scope="col" class="complaint-number">Bil.</th>
-                                        @php
-                                            $sortableColumns = [
-                                                'id' => ['ID aduan', 'complaint-table-wide'],
-                                                'title' => ['Tajuk aduan', 'complaint-title-column'],
-                                                'asset' => ['Kod aset', 'complaint-table-wide'],
-                                                'date' => ['Tarikh aduan', 'complaint-table-wide'],
-                                                'status' => ['Status', ''],
-                                            ];
-                                            // Kekalkan penapis apabila pengguna menukar susunan dari halaman pertama.
-                                            $sortFilters = [
-                                                'q' => $carian,
-                                                'status' => $statusFilter,
-                                                'year' => $tahunDipilih,
-                                                'per_page' => $complaints->perPage(),
-                                            ];
-                                        @endphp
-                                        @foreach ($sortableColumns as $key => [$label, $class])
-                                            @php
-                                                $active = $sortBy === $key;
-                                                $nextSort = match (true) {
-                                                    ! $active => ['sort_by' => $key, 'sort' => 'asc'],
-                                                    $sortDirection === 'asc' => ['sort_by' => $key, 'sort' => 'desc'],
-                                                    default => [],
-                                                };
-                                                $icon = $active ? ($sortDirection === 'asc' ? '▲' : '▼') : '↕';
-                                                $action = match ($nextSort['sort'] ?? null) {
-                                                    'asc' => "Susun {$label} menaik",
-                                                    'desc' => "Susun {$label} menurun",
-                                                    default => "Kembali ke susunan asal daripada {$label}",
-                                                };
-                                            @endphp
-                                            <th role="columnheader" scope="col" class="{{ $class }}"
-                                                @if ($active) aria-sort="{{ $sortDirection === 'asc' ? 'ascending' : 'descending' }}" @endif
-                                            >
-                                                <a class="complaint-column-sort" href="{{ route('complaint.index', $sortFilters + $nextSort) }}"
-                                                    aria-label="{{ $action }}"
-                                                >
-                                                    {{ $label }}: <span class="complaint-column-sort-icon" aria-hidden="true">{{ $icon }}</span>
-                                                </a>
-                                            </th>
-                                        @endforeach
+                                        @include('complaint.sort-controls', ['mobile' => false])
                                         <th role="columnheader" scope="col" class="table-heading-end">Tindakan:</th>
                                     </tr>
                                 </thead>
@@ -399,6 +365,7 @@
                         </div>
                     </div>
                     @endfragment
+                    </div>
                 </div>
           
                 <div class="footer">

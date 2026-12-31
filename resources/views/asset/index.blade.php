@@ -270,6 +270,7 @@
                     @endfragment
 
                     {{-- Guna satu sumber kemas kini bagi setiap senarai untuk mengelakkan permintaan berganda. --}}
+                    <div class="mobile-records-panel">
                     @fragment('assetResults')
                     <div id="assetResults" data-async-results data-live-category="{{ $category }}"
                         @if (! $hasAssetSearch)
@@ -279,12 +280,9 @@
                                                         @if ($statusFilter !== 'all' || $tahunDipilih !== 'all') data-live-last-page="{{ $assets->lastPage() }}" @endif
                         @endif>
                     <div class="dashboard-mobile-only">
-                        <details class="asset-mobile-sort">
-                            <summary>Susun aset</summary>
-                            <div class="asset-mobile-sort-links">
-                                @include('asset.sort-controls', ['mobile' => true])
-                            </div>
-                        </details>
+                        <nav class="mobile-records-sort" aria-label="Susun senarai aset">
+                            @include('asset.sort-controls', ['mobile' => true])
+                        </nav>
                     </div>
                     @if ($isMaintenanceOverview)
                         @include('asset.maintenance-overview')
@@ -312,7 +310,7 @@
                                         <th>Jenama:</th>
                                         <th class="table-heading-end">Kos Asal:</th>
                                         <th>Status Aduan:</th>
-                                        <th>Tarikh perolehan aset:</th>
+                                        <th>Tarikh Perolehan Aset:</th>
                                         <th class="table-heading-start">Dimasukkan oleh:</th>
                                         <th class="table-heading-end">{{ $hasComplaintSelection ? 'Kos / jumlah kos penyelenggaraan:' : 'Jumlah kos penyelenggaraan:' }}</th>
                                         @if ($hasComplaintSelection)
@@ -685,6 +683,7 @@
                     @endif
                     </div>
                     @endfragment
+                    </div>
                 </div>
 
                 <div class="footer">

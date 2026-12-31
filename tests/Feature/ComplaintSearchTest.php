@@ -527,9 +527,9 @@ class ComplaintSearchTest extends TestCase
         $secondPageResponse->assertSee('aria-label="Halaman sebelumnya"', false);
     }
 
-    #[TestWith(['Tajuk aduan', [42, 43], [43, 42]])]
-    #[TestWith(['Kod aset', [42, 43], [43, 42]])]
-    #[TestWith(['Tarikh aduan', [43, 42], [42, 43]])]
+    #[TestWith(['Tajuk Aduan', [42, 43], [43, 42]])]
+    #[TestWith(['Kod Aset', [42, 43], [43, 42]])]
+    #[TestWith(['Tarikh Aduan', [43, 42], [42, 43]])]
     #[TestWith(['Status', [43, 42], [43, 42]])]
     public function test_complaint_column_links_cycle_through_three_sort_states(string $label, array $ascending, array $descending): void
     {
@@ -547,8 +547,11 @@ class ComplaintSearchTest extends TestCase
         ] as [$action, $state, $ids]) {
             $document = new DOMDocument;
             $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
-            $href = (new DOMXPath($document))->evaluate('string(//thead//a[@aria-label="'.$action.'"]/@href)');
+            $xpath = new DOMXPath($document);
+            $href = $xpath->evaluate('string(//thead//a[@aria-label="'.$action.'"]/@href)');
+            $mobileHref = $xpath->evaluate('string(//*[@id="complaintResults"]//nav[@aria-label="Susun senarai aduan"]/a[@aria-label="'.$action.'"]/@href)');
             $this->assertNotSame('', $href);
+            $this->assertSame($href, $mobileHref);
 
             $response = $this->get($href)->assertOk();
             $complaints = $response->viewData('complaints');

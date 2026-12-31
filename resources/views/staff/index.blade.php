@@ -105,13 +105,12 @@
                         data-search-status-target="staffSearchStatus"
                         data-search-loading
                     >
-                        <label for="staffSearch">Carian staf</label>
-
                         <div class="staff-search-controls">
                             <input
                                 id="staffSearch"
                                 type="search"
                                 name="q"
+                                aria-label="Carian staf"
                                 placeholder="Buat Carian."
                                 value="{{ $carian }}"
                                 data-auto-submit-query
@@ -127,48 +126,15 @@
 
                     {{-- Klik baris untuk melihat maklumat dan tindakan staf. --}}
                     <div id="staffResults" data-async-results>
+                        <nav class="dashboard-mobile-only staff-mobile-sort" aria-label="Susun senarai staf">
+                            @include('staff.sort-controls', ['mobile' => true])
+                        </nav>
                         <div class="staff-table-wrap">
                         <table class="staff-table">
                             <thead>
                                 <tr>
                                     <th scope="col">Bil.</th>
-                                    @php
-                                        $sortableHeaders = [
-                                            'name' => 'Nama',
-                                            'position' => 'Jawatan',
-                                            'role' => 'Akses',
-                                            'email' => 'E-mel',
-                                            'phone' => 'Telefon',
-                                            'status' => 'Status',
-                                        ];
-                                        // Kekalkan carian dan saiz halaman apabila susunan bertukar.
-                                        $sortFilters = ['q' => $carian, 'per_page' => $senaraiStaff->perPage()];
-                                    @endphp
-                                    @foreach ($sortableHeaders as $key => $label)
-                                        @php
-                                            $active = $sortBy === $key;
-                                            $nextSort = match (true) {
-                                                ! $active => ['sort_by' => $key, 'sort' => 'asc'],
-                                                $sortDirection === 'asc' => ['sort_by' => $key, 'sort' => 'desc'],
-                                                default => [],
-                                            };
-                                            $icon = $active ? ($sortDirection === 'asc' ? '▲' : '▼') : '↕';
-                                            $action = match ($nextSort['sort'] ?? null) {
-                                                'asc' => "Susun {$label} menaik",
-                                                'desc' => "Susun {$label} menurun",
-                                                default => "Kembali ke susunan asal daripada {$label}",
-                                            };
-                                        @endphp
-                                        <th scope="col"
-                                            @if ($active) aria-sort="{{ $sortDirection === 'asc' ? 'ascending' : 'descending' }}" @endif
-                                        >
-                                            <a class="staff-column-sort" href="{{ route('staff.index', $sortFilters + $nextSort) }}"
-                                                aria-label="{{ $action }}"
-                                            >
-                                                {{ $label }}: <span class="staff-column-sort-icon" aria-hidden="true">{{ $icon }}</span>
-                                            </a>
-                                        </th>
-                                    @endforeach
+                                    @include('staff.sort-controls', ['mobile' => false])
                                 </tr>
                             </thead>
 

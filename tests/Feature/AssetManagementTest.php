@@ -916,8 +916,11 @@ class AssetManagementTest extends TestCase
         ] as [$action, $state, $ids]) {
             $document = new DOMDocument;
             $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
-            $href = (new DOMXPath($document))->evaluate('string(//thead//a[@aria-label="'.$action.'"]/@href)');
+            $xpath = new DOMXPath($document);
+            $href = $xpath->evaluate('string(//thead//a[@aria-label="'.$action.'"]/@href)');
+            $mobileHref = $xpath->evaluate('string(//*[@id="assetResults"]//nav[@aria-label="Susun senarai aset"]/a[@aria-label="'.$action.'"]/@href)');
             $this->assertNotSame('', $href);
+            $this->assertSame($href, $mobileHref);
 
             $response = $this->get($href)->assertOk()->assertViewHas('sortBy', $state === null ? null : $key);
             $paginator = match ($category) {

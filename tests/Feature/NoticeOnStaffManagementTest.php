@@ -996,8 +996,11 @@ class NoticeOnStaffManagementTest extends TestCase
         ] as [$action, $state, $ids]) {
             $document = new DOMDocument;
             $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
-            $href = (new DOMXPath($document))->evaluate('string(//table[@class="staff-table"]//thead//a[@aria-label="'.$action.'"]/@href)');
+            $xpath = new DOMXPath($document);
+            $href = $xpath->evaluate('string(//table[@class="staff-table"]//thead//a[@aria-label="'.$action.'"]/@href)');
+            $mobileHref = $xpath->evaluate('string(//*[@id="staffResults"]//nav[@aria-label="Susun senarai staf"]/a[@aria-label="'.$action.'"]/@href)');
             $this->assertNotSame('', $href);
+            $this->assertSame($href, $mobileHref);
 
             $response = $this->get($href)->assertOk()->assertViewHas('carian', 'Staff');
             $staff = $response->viewData('senaraiStaff');
