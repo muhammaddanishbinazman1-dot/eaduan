@@ -194,6 +194,7 @@
                         {{-- Tab Semua tiada tapisan status kerana jenis status berbeza mengikut kategori. --}}
                         @if (! $isMaintenanceOverview && $category !== 'all')
                             <select
+                                data-desktop-picker
                                 name="status"
                                 aria-label="Tapis mengikut status aset"
                                 data-auto-submit-filter
@@ -215,8 +216,8 @@
                         {{-- Penapis tahun aset diterima, untuk tab inventori sahaja. --}}
                         @if (! $isMaintenanceOverview)
                             @fragment('assetYearOptions')
-                            <select id="asset-year-filter" name="year" aria-label="Tapis mengikut tahun aset diterima" data-auto-submit-filter>
-                                <option value="all" @selected($tahunDipilih === 'all')>Semua tahun</option>
+                            <select id="asset-year-filter" name="year" aria-label="Tapis mengikut tahun aset diterima" data-auto-submit-filter data-desktop-picker>
+                                <option value="all" @selected($tahunDipilih === 'all')>Semua Tahun</option>
                                 @foreach ($tahunPilihan as $tahun)
                                     <option id="assetYearCount-{{ $tahun }}" data-live-search-value value="{{ $tahun }}" @selected($tahunDipilih === (string) $tahun)>{{ $tahun }} ({{ $jumlahAsetMengikutTahun[$tahun] ?? 0 }})</option>
                                 @endforeach
@@ -439,7 +440,7 @@
                                                             <input type="hidden" name="complaint_id[{{ $selectedAssetId }}]" value="{{ $selectedComplaintId }}">
                                                         @endif
                                                     @endforeach
-                                                    <select id="complaint_list_{{ $asset->asset_ID }}" name="complaint_id[{{ $asset->asset_ID }}]" aria-label="Kod aduan untuk {{ $asset->asset_name }}" class="{{ $asset->complaint_filter !== 'all' && $asset->selected_complaint_status !== 'Selesai' ? 'complaint-code-open' : '' }}" onchange="this.form.submit()">
+                                                    <select id="complaint_list_{{ $asset->asset_ID }}" name="complaint_id[{{ $asset->asset_ID }}]" aria-label="Kod aduan untuk {{ $asset->asset_name }}" class="{{ $asset->complaint_filter !== 'all' && $asset->selected_complaint_status !== 'Selesai' ? 'complaint-code-open' : '' }}" onchange="this.form.submit()" data-desktop-picker>
                                                         <option value="all" @selected($asset->complaint_filter === 'all')>Semua</option>
                                                         @foreach ($complaintOptionsByAsset->get($asset->asset_ID, collect()) as $complaintOption)
                                                             <option

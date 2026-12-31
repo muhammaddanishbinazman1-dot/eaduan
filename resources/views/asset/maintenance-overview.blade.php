@@ -90,7 +90,7 @@
                 </dl>
                 <section class="asset-detail-section">
                     <h3>Senarai kod aduan</h3>
-                    <select id="{{ $dialogId }}-complaint" aria-label="Kod aduan untuk {{ $asset->asset_name }}" data-maintenance-complaint-select>
+                    <select id="{{ $dialogId }}-complaint" aria-label="Kod aduan untuk {{ $asset->asset_name }}" data-maintenance-complaint-select data-desktop-picker>
                         <option value="">Pilih kod aduan</option>
                         @foreach ($complaints as $complaintId => $records)
                             <option value="{{ $complaintId }}">AD-{{ str_pad((string) $complaintId, 4, '0', STR_PAD_LEFT) }} — {{ $records->first()->c_title }}</option>

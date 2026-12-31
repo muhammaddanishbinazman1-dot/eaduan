@@ -156,9 +156,33 @@ body {
 }
 
 @media (width > 700px) {
+    /* Padankan saiz medan carian desktop dengan halaman Aset. */
+    #complaint-search-form > :is(input[type="search"], select) {
+        min-height: 40px;
+    }
+
+    #complaint-search-form > input[type="search"] {
+        border-radius: 9px;
+    }
+
     .complaint-page .urus-search select:is([name="status"], [name="sort"], [name="year"]),
     .complaint-page-size {
         width: 9rem;
+    }
+
+    #complaint-search-form > select {
+        max-width: 100%;
+    }
+
+    /* Gunakan fon yang sama untuk kedua-dua penapis desktop. */
+    #complaint-search-form > select:is([name="status"], [name="year"]) {
+        font-family: Arial, sans-serif;
+    }
+
+    @supports (appearance: base-select) and selector(::picker(select)) {
+        #complaint-search-form > select:is([name="status"], [name="year"])::picker(select) {
+            font: inherit;
+        }
     }
 }
 

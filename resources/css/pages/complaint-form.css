@@ -496,6 +496,35 @@ body {
     }
 }
 
+/* Simpan ruang untuk anak panah Bootstrap di kanan. */
+.portal-complaint #department {
+    padding-inline-end: 2.25rem;
+}
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+    @media (width > 700px) {
+        .portal-complaint #department > button {
+            display: block;
+            inline-size: 100%;
+            min-inline-size: 0;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            text-align: start;
+        }
+
+        /* Pendekkan teks pilihan desktop apabila ruang tidak cukup. */
+        .portal-complaint #department > button > selectedcontent {
+            display: block;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+    }
+}
+
 @media (max-width: 600px) {
     .hero-banner {
         min-height: 0;

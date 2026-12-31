@@ -11,7 +11,7 @@
         @endphp
         <div class="report-aging-filter report-asset-statistics-filter" data-asset-status-switch hidden>
             <label for="reportAssetStatusCategory">Kategori aset:</label>
-            <select id="reportAssetStatusCategory" aria-controls="{{ implode(' ', $panelAset) }} reportLicenseStatus">
+            <select id="reportAssetStatusCategory" aria-controls="{{ implode(' ', $panelAset) }} reportLicenseStatus" data-desktop-picker>
                 @foreach ($panelAset as $kategori => $panelId)
                     <option value="{{ $panelId }}" @selected($loop->first)>{{ $statusMengikutKategoriAset[$kategori]['nama'] }}</option>
                 @endforeach

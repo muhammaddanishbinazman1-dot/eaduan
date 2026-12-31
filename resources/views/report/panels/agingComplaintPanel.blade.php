@@ -13,7 +13,7 @@
                                   <input type="hidden" name="department_year" value="{{ $tahunJabatanDipilih }}">
                                   <input type="hidden" name="department_month" value="{{ $bulanJabatanDipilih }}">
             <label for="agingCategory">Kategori aset:</label>
-            <select id="agingCategory" name="aging_category">
+            <select id="agingCategory" name="aging_category" data-desktop-picker>
                 <option value="all" @selected($kategoriUmurDipilih === 'all')>
                     Semua kategori
                 </option>

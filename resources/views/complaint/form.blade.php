@@ -103,8 +103,12 @@
                                     aria-invalid="{{ $errors->has('department') ? 'true' : 'false' }}"
                                     @error('department') aria-describedby="departmentError" @enderror
                                 >
+                                   <button type="button">
+                                   <selectedcontent></selectedcontent>
+                                   </button>
+
                                     <option value="" @selected(old('department') === null)>
-                                        Pilih jabatan/Bahagian
+                                        Pilih Jabatan/Bahagian/Unit
                                     </option>
 
                                     {{-- Guna senarai yang sama seperti borang aset dan pulihkan pilihan jika validasi gagal. --}}
@@ -207,7 +211,7 @@
                                             id="asset_ID"
                                             type="text"
                                             name="asset_ID"
-                                            placeholder="Cari kod siri atau nama aset"
+                                            placeholder="Cari Kod Aset Atau Nama Aset"
                                             autocomplete="off"
                                             role="combobox"
                                             aria-autocomplete="list"

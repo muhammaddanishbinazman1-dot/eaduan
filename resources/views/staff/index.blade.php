@@ -83,7 +83,7 @@
                                 @if ($bolehHantarNotis)
                                     <button
                                         type="button"
-                                        class="urus-btn"
+                                        class="urus-btn staff-send-notice"
                                         onclick="document.getElementById('noticeDialog').showModal()"
                                     >
                                         <b>Hantar Notis</b>
@@ -246,7 +246,7 @@
                                 <p class="record-pagination-summary">Tiada rekod untuk dipaparkan.</p>
                             @endif
                             {{-- Kekalkan pilihan saiz bersama carian dan susunan selepas hasil diganti. --}}
-                            <select name="per_page" form="staff-list-search" class="staff-page-size" aria-label="Rekod setiap halaman" data-staff-page-size>
+                            <select name="per_page" form="staff-list-search" class="staff-page-size" aria-label="Rekod setiap halaman" data-staff-page-size data-desktop-picker>
                                 @foreach ($pageSizes as $size)
                                     <option value="{{ $size }}" @selected($senaraiStaff->perPage() === $size)>{{ $size }}</option>
                                 @endforeach
@@ -297,7 +297,7 @@
     @if ($bolehUrus)
         {{-- Pembaca skrin menggunakan tajuk yang berubah antara tambah dan kemaskini. --}}
         <dialog id="staffDialog" class="staff-dialog" aria-labelledby="staffDialogTitle">
-            <form id="staffForm" method="POST" action="{{ route('staff.store') }}"
+            <form id="staffForm" data-staff-mode="create" method="POST" action="{{ route('staff.store') }}"
                 data-update-url="{{ route('staff.update', ['staffId' => '__STAFF_ID__']) }}">
                 @csrf
                 <input type="hidden" name="_method" id="staffMethod" value="">
@@ -309,7 +309,7 @@
                 <input id="staffName" name="Staff_Name" type="text" maxlength="100" required>
 
                 <label for="staffPosition">Jawatan: <span class="asterisk-color staff-required-mark" aria-hidden="true">*</span></label>
-                <select id="staffPosition" name="Staff_Position" required>
+                <select id="staffPosition" name="Staff_Position" required data-desktop-picker>
                     <option value="">Pilih jawatan</option>
                     @foreach ($jawatanOptions as $position)
                         <option value="{{ $position }}">{{ $position }}</option>
@@ -318,7 +318,7 @@
 
                 {{-- Peranan menentukan akses. Jawatan hanya menerangkan tugas staf. --}}
                 <label for="staffRole">Peranan: </label>
-                <select id="staffRole" name="Staff_Role" required>
+                <select id="staffRole" name="Staff_Role" required data-desktop-picker>
                     @foreach ($roleOptions as $role)
                         <option value="{{ $role }}" @selected($role === \App\Models\StaffRole::Staff->value)>{{ $role }}</option>
                     @endforeach
@@ -331,7 +331,7 @@
                 <input id="staffPhone" name="PhoneNo" type="tel" maxlength="12" autocomplete="username" required>
 
                 <label for="staffStatus">Status: </label>
-                <select id="staffStatus" name="Staff_Status" required>
+                <select id="staffStatus" name="Staff_Status" required data-desktop-picker>
                     @foreach ($statusOptions as $status)
                         <option value="{{ $status }}">{{ $status }}</option>
                     @endforeach

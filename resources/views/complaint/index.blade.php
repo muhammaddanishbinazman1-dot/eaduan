@@ -92,8 +92,8 @@
                             value="{{ $carian }}"
                             data-auto-submit-query
                         >
-                        <select name="status" aria-label="Tapis mengikut status" data-auto-submit-filter>
-                            <option value="all" @selected($statusFilter === 'all')>Semua status</option>
+                        <select name="status" aria-label="Tapis mengikut status" data-auto-submit-filter data-desktop-picker>
+                            <option value="all" @selected($statusFilter === 'all')>Semua Status</option>
                             <option value="new" @selected($statusFilter === 'new')>Belum diurus</option>
                             <option value="processing" @selected($statusFilter === 'processing')>Sedang diproses</option>
                             <option value="completed" @selected($statusFilter === 'completed')>Siap</option>
@@ -106,8 +106,8 @@
                            
                              {{-- Penapis tahun: senarai dijana oleh backend, hantar automatik bila ditukar. --}}
                         @fragment('complaintYearOptions')
-                        <select id="complaint-year-filter" name="year" aria-label="Tapis mengikut tahun" data-auto-submit-filter>
-                            <option value="all" @selected($tahunDipilih === 'all')>Semua tahun</option>
+                        <select id="complaint-year-filter" name="year" aria-label="Tapis mengikut tahun" data-auto-submit-filter data-desktop-picker>
+                            <option value="all" @selected($tahunDipilih === 'all')>Semua Tahun</option>
                             @foreach ($tahunPilihan as $tahun)
                                 <option value="{{ $tahun }}" @selected($tahunDipilih === (string) $tahun)>{{ $tahun }}</option>
                             @endforeach
@@ -359,7 +359,7 @@
                                     <p class="record-pagination-summary">Tiada rekod untuk dipaparkan.</p>
                                 @endif
                                 {{-- Kekalkan kawalan dalam serpihan pagination dan hantar nilainya bersama tapisan aduan. --}}
-                                <select name="per_page" form="complaint-search-form" class="complaint-page-size" aria-label="Rekod setiap halaman" data-complaint-page-size>
+                                <select name="per_page" form="complaint-search-form" class="complaint-page-size" aria-label="Rekod setiap halaman" data-complaint-page-size data-desktop-picker>
                                     @foreach ($pilihanRekodSetiapMuka as $saiz)
                                         <option value="{{ $saiz }}" @selected($complaints->perPage() === $saiz)>{{ $saiz }}</option>
                                     @endforeach

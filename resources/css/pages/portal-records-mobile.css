@@ -583,14 +583,15 @@
         min-width: 0;
     }
 
-    .report-page .report-action .urus-btn {
+        .report-page .report-action .urus-btn {
         display: flex;
         width: 100%;
         height: auto;
+        min-height: 44px;
         flex-direction: column;
-        justify-content: flex-start;
-        gap: 4px;
-        padding: 8px 4px;
+        justify-content: center;
+        gap: 2px;
+        padding: 4px;
         font-size: 0.8125rem;
         line-height: 1.25;
         text-align: center;

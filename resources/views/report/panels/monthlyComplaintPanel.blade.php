@@ -13,7 +13,7 @@
                             <input type="hidden" name="department_year" value="{{ $tahunJabatanDipilih }}">
                             <input type="hidden" name="department_month" value="{{ $bulanJabatanDipilih }}">
                             <label for="reportYear">Tahun:</label>
-                            <select id="reportYear" name="year">
+                            <select id="reportYear" name="year" data-desktop-picker>
                                 @foreach ($tahunPilihan as $tahun)
                                 <option value="{{ $tahun }}" @selected($tahunDipilih === $tahun)> {{ $tahun }} </option>
                                 @endforeach

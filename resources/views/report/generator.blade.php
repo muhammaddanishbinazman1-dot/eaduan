@@ -12,7 +12,7 @@
             @endforeach
             <div class="report-fields">
                 <label>Jenis borang
-                    <select name="form_type">
+                    <select name="form_type" data-desktop-picker>
                         <option value="KEW.PA-10" @selected(! $panel['isBlankForm'])>KEW.PA-10(Diisi)</option>
                         <option value="KEW.PA-10(Kosong)" @selected($panel['isBlankForm'])>KEW.PA-10(Kosong)</option>
                     </select>
@@ -243,7 +243,7 @@
                     <p class="record-pagination-summary">Tiada rekod untuk dipaparkan.</p>
                 @endif
                 {{-- Kekal di sebelah ringkasan, tetapi dihantar bersama pilihan susunan. --}}
-                <select name="per_page" form="report-list-filters" class="report-list-filter" aria-label="Rekod setiap halaman">
+                <select name="per_page" form="report-list-filters" class="report-list-filter" aria-label="Rekod setiap halaman" data-desktop-picker>
                     @foreach ($panel['reportPageSizes'] as $pageSize)
                         <option value="{{ $pageSize }}" @selected($reports->perPage() === $pageSize)>{{ $pageSize }}</option>
                     @endforeach

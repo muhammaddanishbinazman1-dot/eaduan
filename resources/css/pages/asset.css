@@ -669,6 +669,28 @@
     color: #b91c1c;
 }
 
+@supports (appearance: base-select) and selector(::picker(select)) {
+    @media (width > 700px) {
+        /* Hadkan tinggi senarai Kod aduan pada desktop. */
+        .asset-page [data-asset-detail-complaint-filter] > select,
+        .asset-page [data-asset-detail-complaint-filter] > select::picker(select) {
+            appearance: base-select;
+        }
+
+        .asset-page [data-asset-detail-complaint-filter] > select::picker(select) {
+            max-block-size: min(14rem, 45dvh);
+            overflow-y: auto;
+            overscroll-behavior-y: contain;
+            border: 1px solid var(--asset-border);
+            border-radius: 9px;
+        }
+
+        .asset-page [data-asset-detail-complaint-filter] > select option::checkmark {
+            display: none;
+        }
+    }
+}
+
 /* Asset page layout and visual theme. */
 .asset-page {
     --asset-ink: var(--portal-ink);
@@ -998,6 +1020,17 @@
     justify-content: flex-end;
     gap: 10px;
     margin-top: 4px;
+}
+
+/* Gunakan hijau untuk menghantar borang daftar aset. */
+.asset-page .asset-create-actions .urus-btn[data-asset-submit] {
+    background-color: #0f766e;
+    border-color: #0f766e;
+}
+
+.asset-page .asset-create-actions .urus-btn[data-asset-submit]:enabled:hover {
+    background-color: #115e59;
+    border-color: #115e59;
 }
 
 .asset-page .asset-edit-dialog {

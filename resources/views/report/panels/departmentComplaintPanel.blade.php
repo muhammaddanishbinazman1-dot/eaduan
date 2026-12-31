@@ -12,7 +12,7 @@
                     <input type="hidden" name="aging_category" value="{{ $kategoriUmurDipilih }}">
 
                     <label for="departmentReportYear">Tahun:</label>
-                    <select id="departmentReportYear" name="department_year">
+                    <select id="departmentReportYear" name="department_year" data-desktop-picker>
                         @foreach ($tahunPilihan as $tahun)
                             <option
                                 value="{{ $tahun }}"
@@ -24,7 +24,7 @@
                     </select>
 
                     <label for="departmentReportMonth">Bulan:</label>
-                    <select id="departmentReportMonth" name="department_month">
+                    <select id="departmentReportMonth" name="department_month" data-desktop-picker>
                         @foreach ($bulanJabatanPilihan as $bulan => $namaBulan)
                             <option
                                 value="{{ $bulan }}"

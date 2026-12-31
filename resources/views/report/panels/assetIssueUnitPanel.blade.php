@@ -9,7 +9,7 @@
             <input type="hidden" name="department_month" value="{{ $bulanJabatanDipilih }}">
             <input type="hidden" name="aging_category" value="{{ $kategoriUmurDipilih }}">
             <label for="assetIssueUnitYear">Tahun:</label>
-            <select id="assetIssueUnitYear" name="unit_year">
+            <select id="assetIssueUnitYear" name="unit_year" data-desktop-picker>
                 <option value="all" @selected($tahunUnitDipilih === 'all')>Semua tahun</option>
                 @foreach ($tahunPilihan as $tahun)
                     <option value="{{ $tahun }}" @selected((string) $tahun === $tahunUnitDipilih)>{{ $tahun }}</option>
@@ -28,7 +28,7 @@
                         <tr role="row">
                             <th role="columnheader" scope="col">Kedudukan</th>
                             <th role="columnheader" scope="col">Jabatan/Bahagian/Unit</th>
-                            <th role="columnheader" scope="col">Aset terjejas</th>
+                            <th role="columnheader" scope="col">Aset Terjejas</th>
                         </tr>
                     </thead>
                     <tbody role="rowgroup">

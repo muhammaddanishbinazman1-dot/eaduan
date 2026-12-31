@@ -58,7 +58,7 @@
 
             <div class="asset-create-field">
                 <label for="asset_category">Kategori aset:</label>
-                <select id="asset_category" name="asset_category" required>
+                <select id="asset_category" name="asset_category" required data-desktop-picker>
                     <option value="Hardware_Accessories" @selected(old('asset_category', 'Hardware_Accessories') === 'Hardware_Accessories')>
                         Lain-lain[Perkakasan dan Aksesori]
                     </option>
@@ -128,7 +128,7 @@
             <div id="assetStatusField" class="asset-create-field asset-create-field-wide" @if (old('asset_category') === 'license') hidden @endif>
                 <div id="assetStandardStatusField" class="asset-create-field">
                     <label for="asset_status">Status aset:</label>
-                    <select id="asset_status" name="asset_status" required>
+                    <select id="asset_status" name="asset_status" required data-desktop-picker>
                         @foreach ($newAssetStatuses as $status)
                             <option value="{{ $status }}" @selected(old('asset_status', 'Baik') === $status)>
                                 {{ $status }}
@@ -161,7 +161,7 @@
                     </div>
                     <div class="asset-create-field">
                         <label for="hardware_status">Status perkakasan</label>
-                        <select id="hardware_status" name="hardware_status" disabled>
+                        <select id="hardware_status" name="hardware_status" disabled data-desktop-picker>
                             @foreach ($networkHardwareStatuses as $status)
                                 <option value="{{ $status }}" @selected(old('hardware_status', 'Baik') === $status)>
                                     {{ $status }}
@@ -256,6 +256,7 @@
                 <div class="asset-create-field">
                     <label for="server_performance">Prestasi Pelayan: <span class="asterisk-color" aria-hidden="true">*</span></label>
                     <select
+                        data-desktop-picker
                         id="server_performance"
                         name="server_performance"
                         @if (old('asset_category') !== 'server') disabled @else required @endif>

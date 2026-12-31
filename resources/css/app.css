@@ -529,6 +529,27 @@ body.portal-ui {
 
 @supports (appearance: base-select) and selector(::picker(select)) {
     @media (width > 700px) {
+        /* Hadkan tinggi senarai untuk dropdown desktop yang ditandakan. */
+        select[data-desktop-picker]:not([multiple], [size], .report-select-source),
+        select[data-desktop-picker]:not([multiple], [size], .report-select-source)::picker(select) {
+            appearance: base-select;
+        }
+
+        select[data-desktop-picker]:not([multiple], [size], .report-select-source) {
+            align-items: center;
+        }
+
+        select[data-desktop-picker]:not([multiple], [size], .report-select-source)::picker(select) {
+            max-block-size: min(14rem, 45dvh);
+            overflow-y: auto;
+            overscroll-behavior-y: contain;
+            background-color: var(--portal-surface);
+            border: 1px solid var(--portal-border);
+            border-radius: 9px;
+        }
+    }
+
+    @media (width > 700px) {
         /* Kekalkan satu baris pada medan tertutup dan hadkan panel pilihan sahaja. */
         :is(.portal-complaint #department, .asset-page #asset_sub_unit, .asset-page #editAssetSubUnit) {
             appearance: base-select;
@@ -574,15 +595,21 @@ body.portal-ui {
     }
 
     @media (max-width: 700px) {
-        :is(.portal-complaint #department, .asset-page #asset_sub_unit) {
+        .asset-page #asset_sub_unit {
             appearance: base-select;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
 
+        /* Tengahkan teks pilihan dan anak panah dalam medan Unit Bahagian. */
+        .asset-page #asset_sub_unit {
+            display: flex;
+            align-items: center;
+        }
+
         /* Samakan tulisan senarai dan kekalkan ruang skrol pada skrin kecil. */
-        :is(.portal-complaint #department, .asset-page #asset_sub_unit)::picker(select) {
+        .asset-page #asset_sub_unit::picker(select) {
             appearance: base-select;
             max-block-size: min(14rem, 55dvh);
             overflow-y: auto;
@@ -596,11 +623,7 @@ body.portal-ui {
             white-space: normal;
         }
 
-        .portal-complaint #department::picker-icon {
-            display: none;
-        }
-
-        :is(.portal-complaint #department, .asset-page #asset_sub_unit) option {
+        .asset-page #asset_sub_unit option {
             display: block;
             align-content: center;
             min-block-size: 44px;
@@ -612,16 +635,16 @@ body.portal-ui {
             overflow-wrap: anywhere;
         }
 
-        :is(.portal-complaint #department, .asset-page #asset_sub_unit) option[value=""] {
+        .asset-page #asset_sub_unit option[value=""] {
             color: inherit;
             opacity: 1;
         }
 
-        :is(.portal-complaint #department, .asset-page #asset_sub_unit) option:checked:not([value=""]) {
+        .asset-page #asset_sub_unit option:checked:not([value=""]) {
             background: #e7eef8;
         }
 
-        :is(.portal-complaint #department, .asset-page #asset_sub_unit) option::checkmark {
+        .asset-page #asset_sub_unit option::checkmark {
             display: none;
         }
     }

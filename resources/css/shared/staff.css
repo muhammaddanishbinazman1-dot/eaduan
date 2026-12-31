@@ -158,6 +158,19 @@
     background: #0b3d62;
 }
 
+/* Gunakan hijau untuk membuka dan menghantar notis. */
+.staff-page .staff-heading-actions .urus-btn.staff-send-notice,
+.staff-page .notice-dialog .urus-btn[data-notice-submit] {
+    background-color: #0f766e;
+    border-color: #0f766e;
+}
+
+.staff-page .staff-heading-actions .urus-btn.staff-send-notice:enabled:hover,
+.staff-page .notice-dialog .urus-btn[data-notice-submit]:enabled:hover {
+    background-color: #115e59;
+    border-color: #115e59;
+}
+
 .staff-dialog {
     width: min(460px, calc(100% - 32px));
     max-height: calc(100vh - 32px);
@@ -198,6 +211,11 @@
     background: #fff;
     color: #1a2233;
     font: inherit;
+}
+
+/* Kekalkan rupa medan Peranan tanpa anak panah apabila akses dikunci. */
+#staffRole:disabled {
+    appearance: none;
 }
 
 .staff-dialog [hidden] {
@@ -286,6 +304,17 @@
     place-items: center;
     padding: 0;
     border: 1px solid;
+}
+
+.notice-dialog .notice-file-list button.urus-btn {
+    background-color: #b4232f;
+    border-color: #b4232f;
+    color: #fff;
+}
+
+.notice-dialog .notice-file-list button.urus-btn:hover {
+    background-color: #8f1d27;
+    border-color: #8f1d27;
 }
 
 .notice-file-list button svg {

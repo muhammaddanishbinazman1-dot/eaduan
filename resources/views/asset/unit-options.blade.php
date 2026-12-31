@@ -1,4 +1,4 @@
-<option value="">Pilih jabatan, bahagian atau unit</option>
+<option value="">Pilih Jabatan, Bahagian atau Unit</option>
 
 @include('asset.organisation-options', [
     'selectedOrganisation' => $selectedUnit ?? null,

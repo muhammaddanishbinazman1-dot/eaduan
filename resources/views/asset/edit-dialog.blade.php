@@ -74,7 +74,7 @@
                     @enderror
 
                     <label for="editServerPerformance">Prestasi Pelayan:</label>
-                    <select id="editServerPerformance" name="server_performance" disabled>
+                    <select id="editServerPerformance" name="server_performance" disabled data-desktop-picker>
                         <option value="">Pilih prestasi</option>
                         @foreach (['Baik', 'Sederhana', 'Kritikal'] as $performance)
                             <option value="{{ $performance }}">{{ $performance }}</option>
@@ -93,7 +93,7 @@
                     <div id="editAssetStatusField" class="asset-edit-field asset-edit-field-wide">
                     <div id="editAssetStandardStatusField">
                         <label for="editAssetStatus">Status aset</label>
-                        <select id="editAssetStatus" name="asset_status" required>
+                        <select id="editAssetStatus" name="asset_status" required data-desktop-picker>
                             @foreach ($assetStatuses as $status)
                                 <option value="{{ $status }}">{{ $status }}</option>
                             @endforeach
@@ -120,7 +120,7 @@
                         @error('ip_address') <span class="asset-error">{{ $message }}</span> @enderror
                         <div id="editHardwareStatusControlField">
                             <label for="editHardwareStatus">Status perkakasan</label>
-                            <select id="editHardwareStatus" name="hardware_status" disabled>
+                            <select id="editHardwareStatus" name="hardware_status" disabled data-desktop-picker>
                                 @foreach ($assetStatuses as $status)
                                     <option value="{{ $status }}">{{ $status }}</option>
                                 @endforeach
@@ -175,7 +175,7 @@
                     <p id="editMaintenanceHint">Pilih kod aduan untuk mengemas kini tarikh dan kos penyelenggaraan.</p>
                     <div id="editMaintenanceRecordField">
                         <label for="editMaintenanceRecord">Kod aduan</label>
-                        <select id="editMaintenanceRecord" name="maintenance_record_id">
+                        <select id="editMaintenanceRecord" name="maintenance_record_id" data-desktop-picker>
                             <option value="">Pilih kod aduan aset untuk kemaskini maklumat tertentu.</option>
                         </select>
                         @error('maintenance_record_id')
@@ -186,7 +186,7 @@
 
                     <div id="editSelectedComplaintStatusField" class="asset-edit-maintenance-status" hidden>
                         <label for="editSelectedComplaintStatus">Status aduan</label>
-                        <select id="editSelectedComplaintStatus" name="maintenance_status" disabled>
+                        <select id="editSelectedComplaintStatus" name="maintenance_status" disabled data-desktop-picker>
                             @foreach (['Baru', 'Akan dijadualkan', 'Dalam Proses Penyelenggaraan', 'Dalam Proses Gantian', 'Selesai'] as $status)
                                 <option value="{{ $status }}">{{ $status }}</option>
                             @endforeach

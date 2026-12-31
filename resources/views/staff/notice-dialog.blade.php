@@ -68,7 +68,7 @@
                     {{-- Label dan senarai penerima bergerak bersama ketika ruang menegak terhad. --}}
                     <div class="notice-form-recipients">
                         <label for="noticeAudience">Penerima:</label>
-                        <select id="noticeAudience" name="audience" required>
+                        <select id="noticeAudience" name="audience" required data-desktop-picker>
                             <option value="all" @selected(old('audience', 'all') === 'all')>
                                 Semua staf aktif
                             </option>
