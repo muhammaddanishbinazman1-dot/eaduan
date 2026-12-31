@@ -509,13 +509,13 @@
     font-weight: 700;
 }
 
-.asset-detail-actions .staff-delete {
+.asset-page .asset-detail-actions .urus-btn.staff-delete {
     border-color: #b4232f;
     background: #b4232f;
     color: #fff;
 }
 
-.asset-detail-actions .staff-delete:hover {
+.asset-page .asset-detail-actions .urus-btn.staff-delete:enabled:hover {
     border-color: #8f1d27;
     background: #8f1d27;
 }

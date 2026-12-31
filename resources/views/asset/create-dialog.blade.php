@@ -276,7 +276,7 @@
             <div class="staff-dialog-actions asset-create-actions">
                 <button
                     type="button"
-                    class="urus-btn"
+                    class="urus-btn action-cancel"
                     onclick="document.getElementById('assetCreateDialog').close()"
                 >
                     Batal

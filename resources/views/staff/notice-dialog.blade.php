@@ -109,7 +109,7 @@
                 <div class="staff-dialog-actions">
                     <button
                         type="button"
-                        class="urus-btn"
+                        class="urus-btn action-cancel"
                         onclick="document.getElementById('noticeDialog').close()"
                     >
                         Batal

@@ -51,17 +51,17 @@
         height: 48px;
         grid-area: 1 / 3;
         place-items: center;
-        border: 1px solid var(--portal-border);
+        border: 1px solid var(--portal-neutral-action-border);
         border-radius: 8px;
-        background: #fff;
-        color: var(--portal-navy);
+        background-color: var(--portal-neutral-action-background);
+        color: var(--portal-neutral-action-text);
         font-size: 1.375rem;
         line-height: 1;
         text-decoration: none;
     }
 
-    /* Padankan maklum balas ikon menu dan kembali dengan warna kawalan portal. */
-    .notice-page :is(.dashboard-drawer-open, .notice-back-icon):is(:hover, :focus-visible, :active) {
+    /* Kekalkan maklum balas biru untuk ikon menu portal. */
+    .notice-page .dashboard-drawer-open:is(:hover, :focus-visible, :active) {
         border-color: var(--portal-navy);
         background: #e8f0fa;
         color: var(--portal-navy);

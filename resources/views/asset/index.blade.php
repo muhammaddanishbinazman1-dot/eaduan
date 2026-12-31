@@ -124,7 +124,7 @@
                             <div class="staff-heading-actions">
                                 <button
                                     type="button"
-                                    class="urus-btn"
+                                    class="urus-btn action-create"
                                     onclick="document.getElementById('assetCreateDialog').showModal()"
                                 >
                                     <b>Tambah Aset</b>
@@ -540,7 +540,7 @@
                                             <td role="cell" data-label="Tindakan" class="asset-actions">
                                                 <button
                                                     type="button"
-                                                    class="urus-btn"
+                                                    class="urus-btn action-edit"
                                                     data-asset-id="{{ $asset->asset_ID }}"
                                                     data-update-url="{{ route('asset.update', ['assetId' => '__ASSET_ID__']) }}"
                                                     data-asset-version="{{ $asset->edit_version }}"

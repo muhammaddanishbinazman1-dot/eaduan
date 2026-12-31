@@ -158,19 +158,6 @@
     background: #0b3d62;
 }
 
-/* Gunakan hijau untuk membuka dan menghantar notis. */
-.staff-page .staff-heading-actions .urus-btn.staff-send-notice,
-.staff-page .notice-dialog .urus-btn[data-notice-submit] {
-    background-color: #0f766e;
-    border-color: #0f766e;
-}
-
-.staff-page .staff-heading-actions .urus-btn.staff-send-notice:enabled:hover,
-.staff-page .notice-dialog .urus-btn[data-notice-submit]:enabled:hover {
-    background-color: #115e59;
-    border-color: #115e59;
-}
-
 .staff-dialog {
     width: min(460px, calc(100% - 32px));
     max-height: calc(100vh - 32px);
@@ -568,6 +555,46 @@
     font: inherit;
     font-size: 13px;
     cursor: pointer;
+}
+
+/* Warna tindakan khusus untuk modul Staf dan Aset. */
+.portal-ui:is(.staff-page, .asset-page) .urus-btn:is(.action-create, .action-edit, .action-save) {
+    --action-background: #0f766e;
+    --action-border: #0f766e;
+    --action-text: #fff;
+    --action-hover: #115e59;
+}
+
+.portal-ui.staff-page .urus-btn.action-delete {
+    --action-background: #b4232f;
+    --action-border: #b4232f;
+    --action-text: #fff;
+    --action-hover: #8f1d27;
+}
+
+.portal-ui:is(.staff-page, .asset-page) .urus-btn.action-cancel {
+    --action-background: var(--portal-neutral-action-background);
+    --action-border: var(--portal-neutral-action-border);
+    --action-text: var(--portal-neutral-action-text);
+    --action-hover: #f1f5f9;
+}
+
+.portal-ui:is(.staff-page, .asset-page)
+.urus-btn:is(.action-create, .action-edit, .action-save, .action-delete, .action-cancel) {
+    background-color: var(--action-background);
+    border-color: var(--action-border);
+    color: var(--action-text);
+}
+
+.portal-ui:is(.staff-page, .asset-page)
+.urus-btn:is(.action-create, .action-edit, .action-save, .action-delete, .action-cancel):enabled:hover {
+    background-color: var(--action-background);
+}
+
+/* Samakan warna Batal pada tetingkap pengesahan Staf dan Aset. */
+.portal-ui:is(.staff-page, .asset-page) .swal2-container .swal2-cancel {
+    background-color: var(--portal-neutral-action-background);
+    color: var(--portal-neutral-action-text);
 }
 
 @media (max-width: 600px) {

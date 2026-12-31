@@ -279,12 +279,12 @@
                 <div class="staff-dialog-actions asset-edit-actions">
                     <button
                         type="button"
-                        class="urus-btn"
+                        class="urus-btn action-cancel"
                         onclick="document.getElementById('assetEditDialog').close()"
                     >
                         Batal
                     </button>
-                    @include('asset.submit-button', ['label' => 'Simpan Kemaskini'])
+                    @include('asset.submit-button', ['label' => 'Simpan Kemaskini', 'extraClass' => 'action-save'])
                 </div>
             </form>
         </dialog>

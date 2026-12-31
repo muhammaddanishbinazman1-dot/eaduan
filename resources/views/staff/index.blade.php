@@ -75,7 +75,7 @@
                         @if ($bolehUrus || $bolehHantarNotis)
                             <div class="staff-heading-actions">
                                 @if ($bolehUrus)
-                                    <button type="button" class="urus-btn" data-create-staff>
+                                    <button type="button" class="urus-btn action-create" data-create-staff>
                                         <b>Tambah Staf</b>
                                     </button>
                                 @endif
@@ -83,7 +83,7 @@
                                 @if ($bolehHantarNotis)
                                     <button
                                         type="button"
-                                        class="urus-btn staff-send-notice"
+                                        class="urus-btn"
                                         onclick="document.getElementById('noticeDialog').showModal()"
                                     >
                                         <b>Hantar Notis</b>
@@ -346,14 +346,14 @@
                 <div class="staff-dialog-actions">
                     <button
                         type="button"
-                        class="urus-btn"
+                        class="urus-btn action-cancel"
                         onclick="document.getElementById('staffDialog').close()"
                     >
                         Batal
                     </button>
                     <button
                         type="submit"
-                        class="urus-btn"
+                        class="urus-btn action-save"
                         data-staff-submit
                         data-submit-loading
                         data-loading-text="Sedang diproses..."

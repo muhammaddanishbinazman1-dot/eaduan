@@ -48,12 +48,12 @@
                 <div class="staff-dialog-actions">
                     <button
                         type="button"
-                        class="urus-btn"
+                        class="urus-btn action-cancel"
                         onclick="document.getElementById('assetLicenseRenewDialog').close()"
                     >
                         Batal
                     </button>
-                    @include('asset.submit-button', ['label' => 'Simpan Pembaharuan'])
+                    @include('asset.submit-button', ['label' => 'Simpan Pembaharuan', 'extraClass' => 'action-save'])
                 </div>
             </form>
         </dialog>

@@ -17,7 +17,7 @@
                                 </dl>
                                 @if ($bolehUrus && ($bolehPadamStaf || $staff->Staff_Role !== \App\Models\StaffRole::PrimaryAdministrator->value))
                                     <div class="staff-detail-actions">
-                                        <button type="button" class="urus-btn"
+                                        <button type="button" class="urus-btn action-edit"
                                             data-id="{{ $staff->Staff_ID }}"
                                             data-name="{{ $staff->Staff_Name }}"
                                             data-position="{{ $staff->Staff_Position }}"
@@ -33,7 +33,7 @@
                                             <form method="POST" action="{{ route('staff.destroy', $staff->Staff_ID) }}" data-sweet-alert-staff-delete onsubmit="return window.staffDeleteConfirmationReady === true || confirm('Padam staf ini?')">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button type="submit" class="urus-btn staff-delete">Padam</button>
+                                                <button type="submit" class="urus-btn staff-delete action-delete">Padam</button>
                                             </form>
                                         @endif
                                     </div>

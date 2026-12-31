@@ -455,15 +455,9 @@
         margin-top: 24px !important;
     }
 
-    /* Kongsi biru tindakan portal untuk borang awam pada telefon. */
+    /* Kekalkan saiz butang utama pada telefon. */
     .portal-login .btn-login,
     .portal-complaint .butanghantar {
-        --bs-btn-bg: var(--portal-primary);
-        --bs-btn-border-color: var(--portal-primary);
-        --bs-btn-hover-bg: var(--portal-primary-hover);
-        --bs-btn-hover-border-color: var(--portal-primary-hover);
-        --bs-btn-active-bg: var(--portal-primary-hover);
-        --bs-btn-active-border-color: var(--portal-primary-hover);
         width: 100%;
         min-height: 52px;
         border-radius: 12px;

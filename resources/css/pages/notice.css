@@ -409,9 +409,16 @@ body {
     color: #fff;
 }
 
-.notice-button-secondary {
-    background: #0d6efd;
-    color: #fff;
+.notice-page .notice-desktop-return {
+    background-color: var(--portal-neutral-action-background);
+    border-color: var(--portal-neutral-action-border);
+    color: var(--portal-neutral-action-text);
+}
+
+.notice-page :is(.notice-desktop-return, .notice-back-icon):is(:hover, :focus-visible, :active) {
+    background-color: #cbd5e1;
+    border-color: var(--portal-neutral-action-border);
+    color: var(--portal-neutral-action-text);
 }
 
 .notice-actions .notice-button:first-child {

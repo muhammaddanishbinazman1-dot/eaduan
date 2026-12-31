@@ -40,8 +40,8 @@
         </div>
 
         <div class="staff-dialog-actions asset-edit-actions">
-            <button type="button" class="urus-btn" data-close-dialog="assetDisposalDialog">Batal</button>
-            @include('asset.submit-button', ['label' => 'Simpan Pelupusan'])
+            <button type="button" class="urus-btn action-cancel" data-close-dialog="assetDisposalDialog">Batal</button>
+            @include('asset.submit-button', ['label' => 'Simpan Pelupusan', 'extraClass' => 'action-save'])
         </div>
     </form>
 </dialog>

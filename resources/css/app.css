@@ -3,6 +3,9 @@
     --portal-banner-blue: #254a82;
     --portal-primary: #2454d8;
     --portal-primary-hover: #1d46b8;
+    --portal-neutral-action-background: #e2e8f0;
+    --portal-neutral-action-border: #64748b;
+    --portal-neutral-action-text: #334155;
     --portal-nav-tile: #1c3b6e;
     --portal-nav-tile-hover: #224477;
     --portal-nav-tile-active: darkgrey;
@@ -817,16 +820,43 @@ body.portal-complaint {
     color: var(--portal-ink);
 }
 
-.portal-login .back-link,
-.portal-complaint .kembali {
-    color: var(--portal-blue);
+/* Warna tindakan utama pada halaman awam. */
+.portal-login .btn-login,
+.portal-complaint .butanghantar {
+    --public-action-bg: var(--portal-primary);
+    --public-action-border: var(--portal-primary);
+    --public-action-hover: var(--portal-primary-hover);
+    --public-action-text: #fff;
 }
 
-.portal-login .back-link:hover,
-.portal-login .back-link:focus-visible,
-.portal-complaint .kembali:hover,
-.portal-complaint .kembali:focus-visible {
-    color: var(--portal-navy);
+/* Gunakan kelabu portal untuk pautan Kembali. */
+.portal-login .back-link,
+.portal-complaint .kembali {
+    --public-action-bg: var(--portal-neutral-action-background);
+    --public-action-border: var(--portal-neutral-action-border);
+    --public-action-hover: #cbd5e1;
+    --public-action-text: var(--portal-neutral-action-text);
+}
+
+.portal-login :is(.btn-login, .back-link),
+.portal-complaint :is(.butanghantar, .kembali) {
+    --bs-btn-color: var(--public-action-text);
+    --bs-btn-bg: var(--public-action-bg);
+    --bs-btn-border-color: var(--public-action-border);
+    --bs-btn-hover-color: var(--public-action-text);
+    --bs-btn-hover-bg: var(--public-action-hover);
+    --bs-btn-hover-border-color: var(--public-action-border);
+    --bs-btn-active-color: var(--public-action-text);
+    --bs-btn-active-bg: var(--public-action-hover);
+    --bs-btn-active-border-color: var(--public-action-border);
+    --bs-btn-disabled-color: var(--public-action-text);
+    --bs-btn-disabled-bg: var(--public-action-bg);
+    --bs-btn-disabled-border-color: var(--public-action-border);
+}
+
+.portal-login .back-link:is(:hover, :focus-visible),
+.portal-complaint .kembali:is(:hover, :focus-visible) {
+    color: var(--bs-btn-hover-color);
     text-decoration: underline;
     text-underline-offset: 3px;
 }
